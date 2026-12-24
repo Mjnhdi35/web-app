@@ -1,6 +1,6 @@
 # web-app
 
-A headless backend in a Node.js monorepo, inspired by Directus and Strapi. Developers can self-host it or use a hosted cloud service.
+Headless backend for developers. Self-host it or use the hosted cloud.
 
 > The project is at an early stage: the API only answers a health check.
 
