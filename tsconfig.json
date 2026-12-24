@@ -1,7 +1,13 @@
 {
-  "extends": "./tsconfig.base.json",
+  "extends": "@web-app/tsconfig/base.json",
   "compilerOptions": {
     "noEmit": true
   },
-  "include": ["scripts", ".claude/hooks/**/*.ts", "eslint.config.js", "vitest.config.ts"]
+  "include": [
+    "scripts",
+    ".claude/hooks/**/*.ts",
+    "tooling/**/*.js",
+    "eslint.config.js",
+    "vitest.config.ts"
+  ]
 }

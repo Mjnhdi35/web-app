@@ -4,6 +4,10 @@
 
 `pnpm --filter @web-app/api dev` (Node runs the TypeScript directly, restarts on change), `build`, then `start` runs `dist/`.
 
+`lint` checks this app alone.
+
+TypeScript and ESLint rules come from `tooling/`; change them there, not here.
+
 ## Layout
 
 - `src/main.ts`: process entry. Reads the config and listens.

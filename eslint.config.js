@@ -1,20 +1,3 @@
-import js from '@eslint/js';
-import prettier from 'eslint-config-prettier';
-import { defineConfig, globalIgnores } from 'eslint/config';
-import tseslint from 'typescript-eslint';
+import { createConfig } from '@web-app/eslint-config';
 
-export default defineConfig(
-  globalIgnores(['**/dist/**', 'coverage/**']),
-  js.configs.recommended,
-  tseslint.configs.strictTypeChecked,
-  {
-    languageOptions: {
-      parserOptions: { projectService: true, tsconfigRootDir: import.meta.dirname },
-    },
-    rules: {
-      // An assertion needs an eslint-disable comment that states why.
-      '@typescript-eslint/consistent-type-assertions': ['error', { assertionStyle: 'never' }],
-    },
-  },
-  prettier,
-);
+export default createConfig(import.meta.dirname);

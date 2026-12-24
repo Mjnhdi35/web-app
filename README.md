@@ -29,6 +29,11 @@ pnpm run test
 pnpm run build
 ```
 
+## Layout
+
+- `apps/api`: the HTTP API
+- `tooling/typescript`, `tooling/eslint`: configuration shared by the root and the apps
+
 ## Stack
 
 pnpm workspaces, TypeScript, Express 5. PostgreSQL through Knex is planned, with other SQL and NoSQL databases later. Decisions are recorded in [docs/adr](docs/adr).

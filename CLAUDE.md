@@ -10,6 +10,7 @@ Headless backend for developers, inspired by Directus and Strapi: open source, s
 | ---------- | ---------- | ------------------------------------ |
 | `api`      | `apps/api` | HTTP server (Express 5)              |
 | repo tools | `scripts/` | CI checks and code shared with hooks |
+| tooling    | `tooling/` | Shared TypeScript and ESLint config  |
 
 No `core` or database adapter package exists yet; adding one needs an accepted ADR.
 
