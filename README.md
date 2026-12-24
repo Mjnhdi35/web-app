@@ -21,6 +21,8 @@ Development defaults come from `.env.example`. To override one, put it in a `.en
 
 ## Checks
 
+`pnpm run verify` runs all of these in order and keeps the output short:
+
 ```sh
 pnpm run format:check
 pnpm run lint
