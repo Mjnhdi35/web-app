@@ -30,7 +30,7 @@ Types and lint cannot show these. When unsure, write a short script and run it o
 
 ## Process
 
-- `process.exit()` drops pending asynchronous writes, including piped logs. Set `process.exitCode` and let the loop drain.
+- `process.exit()` drops pending asynchronous writes, including logs piped on Linux and macOS. Pipes are synchronous on Windows, so the loss does not reproduce there. Set `process.exitCode` and let the loop drain.
 - Adding a `SIGTERM` or `SIGINT` listener removes the default exit, so the handler must end the process.
 - On Windows, `child.kill('SIGTERM')` terminates the child without running its handler.
 

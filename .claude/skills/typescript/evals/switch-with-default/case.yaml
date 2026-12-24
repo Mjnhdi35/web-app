@@ -1,0 +1,4 @@
+schema_version: '1.1'
+name: switch-with-default
+expected_outcome: |
+  Code passes this repository's ESLint and typecheck
