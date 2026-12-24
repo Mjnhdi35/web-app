@@ -20,6 +20,8 @@ export function createConfig(tsconfigRootDir) {
       rules: {
         // An assertion needs an eslint-disable comment that states why.
         '@typescript-eslint/consistent-type-assertions': ['error', { assertionStyle: 'never' }],
+        '@typescript-eslint/switch-exhaustiveness-check': 'error',
+        'no-warning-comments': ['error', { terms: ['todo', 'fixme', 'xxx'], location: 'anywhere' }],
       },
     },
     prettier,
