@@ -1,13 +1,38 @@
 # web-app
 
-A headless backend in a Node.js monorepo, inspired by Directus and Strapi.
+A headless backend in a Node.js monorepo, inspired by Directus and Strapi. Developers can self-host it or use a hosted cloud service.
 
-> The project is at an early stage: there is no code yet.
+> The project is at an early stage: the API only answers a health check.
 
-## Planned stack
+## Requirements
 
-- pnpm workspaces
-- TypeScript and JavaScript
-- Express 5
-- PostgreSQL with Knex, aiming to support multiple database systems (SQL and NoSQL)
-- Docker
+- Node.js 26.13.1 or later 26.x
+- pnpm 12.26.0
+
+## Getting started
+
+```sh
+pnpm install
+pnpm --filter @web-app/api dev
+curl http://localhost:3000/health
+```
+
+Set `PORT` to listen on another port.
+
+## Checks
+
+```sh
+pnpm run format:check
+pnpm run lint
+pnpm run typecheck
+pnpm run test
+pnpm run build
+```
+
+## Stack
+
+pnpm workspaces, TypeScript, Express 5. PostgreSQL through Knex is planned, with other SQL and NoSQL databases later. Decisions are recorded in [docs/adr](docs/adr).
+
+## License
+
+No license has been chosen yet.
