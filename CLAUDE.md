@@ -16,7 +16,7 @@ No `core` or database adapter package exists yet; adding one needs an accepted A
 
 ## Commands (run at the root)
 
-`pnpm install`, then `pnpm run format:check`, `lint`, `typecheck`, `test`, `build`. `pnpm run format` rewrites files.
+`pnpm install`, then `pnpm run format:check`, `lint`, `typecheck`, `test`, `build`, `smoke` (runs the built API; needs `build`). `pnpm run format` rewrites files.
 One test file: `pnpm test apps/api/src/config.test.ts`. One test by name: `pnpm test -t "PORT"`.
 
 ## Constraints (warn the user before anything that would break one)

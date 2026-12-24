@@ -27,6 +27,7 @@ pnpm run lint
 pnpm run typecheck
 pnpm run test
 pnpm run build
+pnpm run smoke
 ```
 
 ## Layout
