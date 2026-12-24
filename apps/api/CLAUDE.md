@@ -4,6 +4,10 @@
 
 `pnpm --filter @web-app/api dev` (Node runs the TypeScript directly, restarts on change), `build`, then `start` runs `dist/`.
 
+`lint` checks this app alone.
+
+TypeScript and ESLint rules come from `tooling/`; change them there, not here.
+
 ## Layout
 
 - `src/main.ts`: process entry. Reads the config and listens.
@@ -13,5 +17,6 @@
 
 ## Invariants
 
+- A new environment variable is added to the root `.env.example`, with a safe development default, in the same change. `dev` loads that file, then `.env`; `start` loads neither.
 - Relative imports end in `.ts`; the compiler rewrites them to `.js`.
 - Only erasable TypeScript syntax (no `enum`, no parameter properties), because Node strips types without compiling.

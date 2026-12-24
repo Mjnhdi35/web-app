@@ -10,12 +10,13 @@ Headless backend for developers, inspired by Directus and Strapi: open source, s
 | ---------- | ---------- | ------------------------------------ |
 | `api`      | `apps/api` | HTTP server (Express 5)              |
 | repo tools | `scripts/` | CI checks and code shared with hooks |
+| tooling    | `tooling/` | Shared TypeScript and ESLint config  |
 
 No `core` or database adapter package exists yet; adding one needs an accepted ADR.
 
 ## Commands (run at the root)
 
-`pnpm install`, then `pnpm run format:check`, `lint`, `typecheck`, `test`, `build`. `pnpm run format` rewrites files.
+`pnpm install`, then `pnpm run verify`: every check with short output, full logs in `.logs/`. Single steps: `format:check`, `lint`, `typecheck`, `test`, `build`, `smoke` (runs the built API). `pnpm run format` rewrites files.
 One test file: `pnpm test apps/api/src/config.test.ts`. One test by name: `pnpm test -t "PORT"`.
 
 ## Constraints (warn the user before anything that would break one)

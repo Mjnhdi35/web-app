@@ -17,9 +17,11 @@ pnpm --filter @web-app/api dev
 curl http://localhost:3000/health
 ```
 
-Set `PORT` to listen on another port.
+Development defaults come from `.env.example`. To override one, put it in a `.env` file at the root; for example `PORT=8080`.
 
 ## Checks
+
+`pnpm run verify` runs all of these in order and keeps the output short:
 
 ```sh
 pnpm run format:check
@@ -27,7 +29,13 @@ pnpm run lint
 pnpm run typecheck
 pnpm run test
 pnpm run build
+pnpm run smoke
 ```
+
+## Layout
+
+- `apps/api`: the HTTP API
+- `tooling/typescript`, `tooling/eslint`: configuration shared by the root and the apps
 
 ## Stack
 

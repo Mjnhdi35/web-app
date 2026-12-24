@@ -1,4 +1,10 @@
 packages:
   - 'apps/*'
+  - 'tooling/*'
+
+# Versions shared by several packages.
+catalog:
+  eslint: ^10.17.0
+  typescript: ~6.0.3
 
 engineStrict: true
