@@ -42,6 +42,7 @@
       "PowerShell(docker system prune *)"
     ],
     "deny": [
+      "Agent",
       "Read(**/.env)",
       "Read(**/.env.local)",
       "Read(**/.env.*.local)",

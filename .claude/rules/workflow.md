@@ -10,7 +10,7 @@
 - CI runs static checks, tests and the build; it does not start the app.
 - No `any` or `!`. A type assertion needs an `eslint-disable` comment with the reason.
 - Before anything that loses data, is hard to undo or publishes something: state the action, the consequence and how to undo it, then wait.
-- Delegate only when the result is much shorter than what must be read. A brief states goal, files, constraints, check command and a short report format. One writer at a time. Use `reviewer` for diffs touching core, adapters, auth or migrations. No agent teams.
+- No subagents and no agent teams: each costs many tokens. `.claude/settings.json` denies the `Agent` tool; do the work in the main session.
 - Add a skill only after a task has repeated and has a step that is easy to get wrong.
 - A change to rules, commands or layout updates `CLAUDE.md`, rules and README in the same change.
 - Report commands, exit codes, tests passed and failed, and what was not run and why.
