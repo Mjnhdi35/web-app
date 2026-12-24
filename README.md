@@ -1,13 +1,13 @@
 # web-app
 
-Headless backend trong một monorepo Node.js, lấy cảm hứng từ Directus và Strapi.
+A headless backend in a Node.js monorepo, inspired by Directus and Strapi.
 
-> Dự án đang ở giai đoạn khởi tạo, chưa có code.
+> The project is at an early stage: there is no code yet.
 
-## Stack dự kiến
+## Planned stack
 
 - pnpm workspaces
-- TypeScript và JavaScript
+- TypeScript and JavaScript
 - Express 5
-- PostgreSQL với Knex, hướng tới hỗ trợ nhiều hệ database (SQL và NoSQL)
+- PostgreSQL with Knex, aiming to support multiple database systems (SQL and NoSQL)
 - Docker
