@@ -17,7 +17,7 @@ pnpm --filter @web-app/api dev
 curl http://localhost:3000/health
 ```
 
-Set `PORT` to listen on another port.
+Development defaults come from `.env.example`. To override one, put it in a `.env` file at the root; for example `PORT=8080`.
 
 ## Checks
 
