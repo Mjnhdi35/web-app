@@ -24,8 +24,9 @@ if (typeof name !== 'string') throw invalid;
 
 ## Types
 
-- No `any`, `!` or `as`. Narrow with `typeof`, `in`, `instanceof` or a discriminant.
-- Model states as a discriminated union, not optional fields that are only valid together. Switches over a union are checked for missing cases.
+- No `any` or `!`. Narrow with `typeof`, `in`, `instanceof` or a discriminant.
+- `as const` is fine. Any other `as` fails lint; when nothing can narrow the value, disable `@typescript-eslint/consistent-type-assertions` on that line and give the reason after `--`.
+- Model states as a discriminated union, not optional fields that are only valid together. A switch over a union must list every member; a `default` branch does not count.
 - Let inference type locals. Annotate parameters and the return type of exports.
 - `satisfies` checks a literal without widening it.
 - A generic earns its place when it links two positions (input to output). Used once, it is a disguised assertion.
