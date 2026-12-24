@@ -22,7 +22,7 @@ One test file: `pnpm test apps/api/src/config.test.ts`. One test by name: `pnpm 
 
 1. Core code never imports Knex or SQL types; only a database adapter does. PostgreSQL is first, other SQL and NoSQL systems are a goal.
 2. Adapters declare their capabilities (transactions, joins, schema changes). Core assumes none of them.
-3. No automatic schema change at startup. A destructive change needs a preview and the user's confirmation.
+3. No automatic schema change at startup. A destructive change needs a preview and the user's confirmation. The database is the authority for the content schema; snapshot files are applied only by command (ADR 0003).
 4. Migrations are versioned files run by an explicit command, after a backup in production.
 5. Self-host and cloud share one code base. Configuration comes from the environment and is validated at startup.
 6. The repository is public: no secrets or env values in diffs or logs.
