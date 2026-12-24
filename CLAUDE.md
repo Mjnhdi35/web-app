@@ -2,28 +2,30 @@
 
 This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.
 
-## Project
+Headless backend for developers, inspired by Directus and Strapi: open source, self-hosted or run as the owner's cloud service. Do not assume feature parity with either, and do not copy Directus code (its license forbids competing use). The user writes in Vietnamese; reply in Vietnamese.
 
-A headless backend in a Node.js monorepo, inspired by Directus and Strapi. The user has said there are further requirements that are not defined yet, so do not assume feature parity with either product.
+## Apps
 
-The user writes in Vietnamese; reply in Vietnamese.
+| App        | Path       | Work here for                        |
+| ---------- | ---------- | ------------------------------------ |
+| `api`      | `apps/api` | HTTP server (Express 5)              |
+| repo tools | `scripts/` | CI checks and code shared with hooks |
 
-## Decided stack
+No `core` or database adapter package exists yet; adding one needs an accepted ADR.
 
-- Monorepo: pnpm workspaces only. No Turborepo.
-- Language: TypeScript and JavaScript.
-- HTTP: Express 5.
-- Database: PostgreSQL first, accessed through Knex.
-- Docker is part of the setup.
+## Commands (run at the root)
 
-## Architectural constraint: multiple databases
+`pnpm install`, then `pnpm run format:check`, `lint`, `typecheck`, `test`, `build`. `pnpm run format` rewrites files.
+One test file: `pnpm test apps/api/src/config.test.ts`. One test by name: `pnpm test -t "PORT"`.
 
-The project aims to support several database systems, both SQL and NoSQL. PostgreSQL is only the first. Knex covers SQL dialects only, so the core (content modeling, services, API layer) must depend on a database-neutral adapter interface, with Knex and PostgreSQL specifics kept inside a SQL adapter. Do not let Knex query builders or SQL types leak above that boundary.
+## Constraints (warn the user before anything that would break one)
 
-## Current state
+1. Core code never imports Knex or SQL types; only a database adapter does. PostgreSQL is first, other SQL and NoSQL systems are a goal.
+2. Adapters declare their capabilities (transactions, joins, schema changes). Core assumes none of them.
+3. No automatic schema change at startup. A destructive change needs a preview and the user's confirmation.
+4. Migrations are versioned files run by an explicit command, after a backup in production.
+5. Self-host and cloud share one code base. Configuration comes from the environment and is validated at startup.
+6. The repository is public: no secrets or env values in diffs or logs.
+7. There is no license yet. Do not invite outside contributions or publish releases before one is chosen.
 
-The repository has no code yet (as of 2026-12-24), so there are no build, lint or test commands.
-
-Not yet decided: test runner (Vitest was proposed, not confirmed), content modeling approach, API styles (REST, GraphQL), auth and permissions, admin UI, which databases follow PostgreSQL. Agree on these with the user when the work first depends on them.
-
-When scaffolding lands, add the real commands (including how to run a single test) and the package layout.
+Decisions are in `docs/adr/`, approved plans in `docs/plans/`, working rules in `.claude/rules/`.
