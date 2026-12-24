@@ -10,6 +10,7 @@
 - Add a skill only after a task has repeated and has a step that is easy to get wrong.
 - A change to rules, commands or layout updates `CLAUDE.md`, rules and README in the same change.
 - Report commands, exit codes, tests passed and failed, and what was not run and why.
+- Everything committed to the repository (docs, plans, ADRs, comments, commit and pull request text) is in English. Chat with the user in Vietnamese, and translate a plan written for them before saving it.
 - Ask one question at a time, only when the decision is the user's.
 
 Check: `pnpm run format:check && pnpm run lint && pnpm run typecheck && pnpm run test` exits 0.
