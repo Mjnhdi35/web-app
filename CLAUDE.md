@@ -28,5 +28,6 @@ One test file: `pnpm test apps/api/src/config.test.ts`. One test by name: `pnpm 
 5. Self-host and cloud share one code base. Configuration comes from the environment and is validated at startup.
 6. The repository is public: no secrets or env values in diffs or logs.
 7. There is no license yet. Do not invite outside contributions or publish releases before one is chosen.
+8. Do not copy or translate code, text or assets of another product; learn from its public documentation only (`.claude/rules/legal.md`).
 
-Decisions are in `docs/adr/`, approved plans in `docs/plans/`, working rules in `.claude/rules/`, coding skills in `.claude/skills/`.
+Decisions are in `docs/adr/`, approved plans in `docs/plans/`, requirements in `docs/requirements/`, research in `docs/research/`, working rules in `.claude/rules/`, coding skills in `.claude/skills/`.
