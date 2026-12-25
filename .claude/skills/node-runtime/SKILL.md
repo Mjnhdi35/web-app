@@ -1,6 +1,6 @@
 ---
 name: node-runtime
-description: How JavaScript and Node.js behave at runtime (event loop, promises, events, HTTP server, signals, process exit). Use before writing or debugging code that touches servers, requests, streams, timers, signals, child processes or async work, and whenever a test is unexpectedly slow, hangs or is flaky.
+description: How JavaScript and Node.js behave at runtime (event loop, promises, events, HTTP server, signals, process exit). Use before writing or debugging code that touches servers, requests, streams, timers, signals, child processes or async work, and whenever a test is unexpectedly slow, hangs or is flaky. Also use it to explain why a process or server is slow to exit, does not stop after SIGTERM or SIGINT, or loses output, even when only an explanation is asked.
 ---
 
 # Node.js at runtime

@@ -1,6 +1,6 @@
 ---
 name: typescript
-description: How TypeScript is written in this repository. Use before writing, changing or reviewing any .ts file, including tests and scripts, even for a small edit.
+description: How TypeScript is written in this repository. Use before writing, changing, reviewing or showing any TypeScript, including a .ts file, a test, a script or a snippet answered only in chat, such as a function or a switch over a union, even when it looks trivial. This repository's lint rules reject common habits.
 ---
 
 # TypeScript
