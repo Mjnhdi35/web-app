@@ -85,6 +85,9 @@ describe('parseSchema', () => {
         'finished_at',
       ],
       sys_schema_change_steps: ['id', 'change_id', 'position', 'operation', 'status', 'error'],
+      sys_users: ['id', 'email', 'password_hash', 'disabled', 'failed_sign_ins', 'locked_until'],
+      sys_sessions: ['id', 'user_id', 'token_digest', 'expires_at'],
+      sys_tokens: ['id', 'user_id', 'name', 'token_digest', 'expires_at'],
     });
   });
 

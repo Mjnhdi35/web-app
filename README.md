@@ -2,7 +2,7 @@
 
 Headless backend for developers. Self-host it or use the hosted cloud.
 
-> The project is at an early stage: tables are defined at run time and read and written over HTTP, but there are no users or permissions yet. Use it for development only.
+> The project is at an early stage: tables are defined at run time and read and written over HTTP, and users can sign in, but there are no roles or permissions yet. Use it for development only.
 
 ## Requirements
 
@@ -18,7 +18,7 @@ pnpm --filter @web-app/api dev
 curl http://localhost:3000/health
 ```
 
-The server does not start without `ADMIN_TOKEN` (at least 32 characters); put one in `.env`, as `.env.example` shows. Every path except `/health` needs it as `Authorization: Bearer <token>`. It grants everything, so until users and permissions exist the server is for development only.
+The server does not start without `ADMIN_TOKEN` (at least 32 characters); put one in `.env`, as `.env.example` shows. Every path except `/health` and `/auth/sign-in` needs it, or a user's token, as `Authorization: Bearer <token>`. The administrator token grants everything, so until permissions exist the server is for development only.
 
 ## Database
 
@@ -45,6 +45,22 @@ Development defaults come from `.env.example`. To override one, put it in a `.en
 | `POST /data/:table/query`                 | Fields, filters, sorting, pages and related records                |
 
 A new table has its `/data` endpoints at once. System tables (`sys_*`) can be read, not written.
+
+## Users
+
+`db:migrate` also creates the user tables. The administrator token makes the first user:
+
+| Path                     | What it does                                                  | Who           |
+| ------------------------ | ------------------------------------------------------------- | ------------- |
+| `POST /users`            | Creates a user from `email` and `password` (8 characters up)  | Administrator |
+| `PATCH /users/:id`       | Sets a new `password`, or `disabled`                          | Administrator |
+| `POST /users/:id/tokens` | Makes a machine token from `name` and `expiresAt`; shown once | Administrator |
+| `DELETE /tokens/:id`     | Revokes a machine token                                       | Administrator |
+| `POST /auth/sign-in`     | Answers a session token; 10 failures lock for 15 minutes      | Anyone        |
+| `GET /auth/me`           | Reads the own record                                          | A user        |
+| `POST /auth/sign-out`    | Ends the session                                              | A user        |
+
+A signed-in user can do nothing else until roles exist. A session lasts `SESSION_DAYS` days, 7 by default.
 
 ## Checks
 

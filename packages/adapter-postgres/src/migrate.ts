@@ -1,6 +1,7 @@
 import { readFile } from 'node:fs/promises';
 import { parseSchema, TABLES } from '@web-app/core';
 import type { Knex } from 'knex';
+import { addSystemTables, type Records } from './add-system-tables.ts';
 import { createSystemTables } from './bootstrap.ts';
 
 export interface Migration {
@@ -12,6 +13,13 @@ export interface Migration {
  * Applied in this order. A released migration is never changed: a change to
  * `bootstrap.json` in the core is a new migration here.
  */
+// Frozen copies: the current model in the core moves on, these do not.
+async function recordsOf(name: string): Promise<Records> {
+  const file = new URL(`../migrations/${name}.json`, import.meta.url);
+  // eslint-disable-next-line @typescript-eslint/consistent-type-assertions -- `parseSchema` checks it
+  return JSON.parse(await readFile(file, 'utf8')) as Records;
+}
+
 export const migrations: readonly Migration[] = [
   {
     name: '001-system-tables',
@@ -21,9 +29,21 @@ export const migrations: readonly Migration[] = [
           `${TABLES} exists but was not created by a migration; use an empty database`,
         );
       }
-      // A frozen copy: the current model in the core moves on, this one does not.
-      const file = new URL('../migrations/001-system-tables.json', import.meta.url);
-      await createSystemTables(db, parseSchema(JSON.parse(await readFile(file, 'utf8'))));
+      await createSystemTables(db, parseSchema(await recordsOf('001-system-tables')));
+    },
+  },
+  {
+    name: '002-users',
+    up: async (db) => {
+      const existing = await recordsOf('001-system-tables');
+      const added = await recordsOf('002-users');
+      const merged = Object.fromEntries(
+        Object.keys({ ...existing, ...added }).map((key) => [
+          key,
+          [...(existing[key] ?? []), ...(added[key] ?? [])],
+        ]),
+      );
+      await addSystemTables(db, parseSchema(merged), existing, added);
     },
   },
 ];

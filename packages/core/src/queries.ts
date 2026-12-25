@@ -7,6 +7,7 @@ import { SchemaError, ValidationError } from './errors.ts';
 import { MAX_CONDITIONS, tooManyConditions, type Condition } from './filter.ts';
 import { condition as leafCondition } from './changes.ts';
 import type { RelationModel, Row, TableDefinition } from './schema.ts';
+import { withoutSecrets } from './secrets.ts';
 
 const LIMITS = { page: 100, maxPage: 1000, depth: 3, related: 1000 };
 
@@ -61,7 +62,7 @@ export function createQueries(adapter: Adapter, definitions: DefinitionCache): Q
     const definition = await definitions.get(table);
     if (definition === undefined)
       throw new SchemaError(`${table}: no table with that name`, 'not_found');
-    return definition;
+    return withoutSecrets(definition);
   };
 
   /** Checks a filter and replaces each relation in it by what the database has to look up. */

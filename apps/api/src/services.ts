@@ -1,13 +1,15 @@
 import {
+  createAuth,
   createCatalog,
   createDefinitionCache,
   createQueries,
   createSchemaChanges,
   createWriter,
   type Adapter,
+  type AuthOptions,
 } from '@web-app/core';
 
-export function createServices(adapter: Adapter) {
+export function createServices(adapter: Adapter, options: AuthOptions = { sessionDays: 7 }) {
   const definitions = createDefinitionCache(adapter);
   const changes = createSchemaChanges(adapter);
   const schema: typeof changes = {
@@ -19,6 +21,7 @@ export function createServices(adapter: Adapter) {
     },
   };
   return {
+    auth: createAuth(adapter, definitions, options),
     catalog: createCatalog(adapter),
     schema,
     queries: createQueries(adapter, definitions),
