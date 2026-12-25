@@ -1,8 +1,8 @@
 import { readSystemModel, type TableModel } from '@web-app/core';
 import knex, { type Knex } from 'knex';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { createSystemTables } from './bootstrap.ts';
 import { loadTable } from './load-table.ts';
+import { migrate } from './migrate.ts';
 
 const url = process.env['DATABASE_URL'];
 
@@ -24,7 +24,7 @@ describe.skipIf(url === undefined)('system tables', () => {
     trx = await db.transaction();
     await trx.raw('create schema system_tables_test');
     await trx.raw('set local search_path to system_tables_test');
-    await createSystemTables(trx, model);
+    await migrate(trx);
   });
 
   afterAll(async () => {
@@ -41,10 +41,6 @@ describe.skipIf(url === undefined)('system tables', () => {
 
   it('returns nothing for an unknown table', async () => {
     await expect(loadTable(trx, 'sys_missing')).resolves.toBeUndefined();
-  });
-
-  it('changes nothing on a second run', async () => {
-    await expect(createSystemTables(trx, model)).resolves.toBe(false);
   });
 
   it('numbers new records after the described ones', async () => {

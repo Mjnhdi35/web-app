@@ -1,0 +1,87 @@
+import { readSystemModel, type TableModel } from '@web-app/core';
+import knex, { type Knex } from 'knex';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { loadTable } from './load-table.ts';
+import { migrate, migrations } from './migrate.ts';
+
+const url = process.env['DATABASE_URL'];
+
+/** Stands for a later release. */
+const later = {
+  name: '999-test',
+  up: async (db: Knex) => {
+    await db.raw('alter table sys_tables add column note text');
+  },
+};
+
+// Needs a real PostgreSQL. Each test works in its own schema inside a rolled-back transaction.
+describe.skipIf(url === undefined)('migrate', () => {
+  let db: Knex;
+  let trx: Knex.Transaction;
+  let model: TableModel[];
+  let schemas = 0;
+
+  const emptySchema = async () => {
+    schemas += 1;
+    const schema = `migrate_test_${String(schemas)}`;
+    await trx.raw('create schema ??', [schema]);
+    await trx.raw('set local search_path to ??', [schema]);
+    return schema;
+  };
+
+  /** Columns, constraints and indexes as the database catalog has them. */
+  const shapeOf = async (schema: string) => {
+    const result: { rows: unknown[] } = await trx.raw(
+      `select 'column' as kind, table_name || '.' || column_name || ' ' || data_type || ' ' || is_nullable as item
+         from information_schema.columns where table_schema = :schema
+       union all
+       select 'constraint', conname || ' ' || replace(pg_get_constraintdef(oid), :schema || '.', '')
+         from pg_constraint where connamespace = :schema::regnamespace
+       union all
+       select 'index', replace(indexdef, :schema || '.', '') from pg_indexes where schemaname = :schema
+       order by 1, 2`,
+      { schema },
+    );
+    return result.rows;
+  };
+
+  beforeAll(async () => {
+    db = knex({ client: 'pg', connection: url ?? '' });
+    model = await readSystemModel();
+    trx = await db.transaction();
+  });
+
+  afterAll(async () => {
+    await trx.rollback();
+    await db.destroy();
+  });
+
+  it('brings an empty database to the current model', async () => {
+    await emptySchema();
+    await expect(migrate(trx)).resolves.toEqual(['001-system-tables']);
+    for (const { name, columns, constraints, indexes, rows } of model) {
+      const definition = { name, columns, constraints, indexes };
+      await expect(loadTable(trx, name)).resolves.toEqual(definition);
+      const stored: unknown[] = await trx(name).select('*').orderBy('id');
+      expect(stored).toMatchObject(rows);
+    }
+    await expect(migrate(trx)).resolves.toEqual([]);
+  });
+
+  it('brings an older database to the same schema as an empty one', async () => {
+    const older = await emptySchema();
+    await migrate(trx);
+    await expect(migrate(trx, [...migrations, later])).resolves.toEqual(['999-test']);
+    const olderShape = await shapeOf(older);
+
+    const fresh = await emptySchema();
+    await migrate(trx, [...migrations, later]);
+    await expect(shapeOf(fresh)).resolves.toEqual(olderShape);
+  });
+
+  it('refuses system tables that no migration made', async () => {
+    await emptySchema();
+    await trx.raw('create table sys_tables (id integer)');
+    await expect(migrate(trx)).rejects.toThrow('not created by a migration');
+  });
+});

@@ -2,5 +2,6 @@
 
 The PostgreSQL implementation of the adapter interface in `@web-app/core`; the only package that uses Knex and SQL.
 
-- `src/bootstrap.ts` creates the system tables with their keys, checks and indexes; `src/condition.ts` writes a neutral condition as SQL; `src/load-table.ts` reads one table definition; `src/index.ts` is the adapter.
+- `src/migrate.ts` runs the system table migrations and records them in `sys_migrations`. Migration 001 reads `migrations/001-system-tables.json`, a frozen copy of the model. Never change a released migration: a change to the core's `bootstrap.json` needs a new one, and `migrate.test.ts` fails until it exists. A killed run can leave `sys_migrations_lock` set.
+- `src/bootstrap.ts` creates tables with their keys, checks and indexes; `src/condition.ts` writes a neutral condition as SQL; `src/load-table.ts` reads one table definition; `src/index.ts` is the adapter.
 - Tests that touch the database need `DATABASE_URL` in the shell and are skipped without it, except in CI, where the run fails. Each one works in a transaction that is rolled back.

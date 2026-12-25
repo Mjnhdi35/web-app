@@ -22,10 +22,10 @@ curl http://localhost:3000/health
 
 ```sh
 docker compose up -d --wait
-pnpm --filter @web-app/api db:bootstrap
+pnpm --filter @web-app/api db:migrate
 ```
 
-`db:bootstrap` creates the system tables described in `packages/core/bootstrap.json`. It changes nothing when they already exist.
+`db:migrate` creates the system tables, or upgrades them to this version. It changes nothing when they are current, and never runs by itself. Back up a production database before running it.
 
 Development defaults come from `.env.example`. To override one, put it in a `.env` file at the root; for example `PORT=8080`.
 

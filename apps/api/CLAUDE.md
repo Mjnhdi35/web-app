@@ -15,8 +15,8 @@ TypeScript and ESLint rules come from `tooling/`; change them there, not here.
 - `src/errors.ts`: the JSON 404 and error handlers. Every error answers `{"error":{"message":"<status text>"}}`.
 - `src/shutdown.ts`: closes the server, then cuts connections that outlive the time limit.
 - `src/config.ts`: the only place that reads environment variables.
-- `src/bootstrap-command.ts`: `db:bootstrap`. Database work goes through the adapter from `@web-app/adapter-postgres`; the API holds no Knex or SQL.
-- `dev` and `db:bootstrap` run the source of workspace packages (`--conditions=source`); `start` runs their `dist/`.
+- `src/migrate-command.ts`: `db:migrate`. Database work goes through the adapter from `@web-app/adapter-postgres`; the API holds no Knex or SQL.
+- `dev` and `db:migrate` run the source of workspace packages (`--conditions=source`); `start` runs their `dist/`.
 - Tests sit next to the code as `*.test.ts`; the build excludes them.
 
 ## Invariants

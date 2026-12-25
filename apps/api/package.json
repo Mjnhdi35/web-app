@@ -9,7 +9,7 @@
     "build": "tsc -p tsconfig.build.json",
     "start": "node dist/main.js",
     "lint": "eslint . --max-warnings 0",
-    "db:bootstrap": "node --conditions=source --env-file=../../.env.example --env-file-if-exists=../../.env src/bootstrap-command.ts"
+    "db:migrate": "node --conditions=source --env-file=../../.env.example --env-file-if-exists=../../.env src/migrate-command.ts"
   },
   "dependencies": {
     "@web-app/adapter-postgres": "workspace:*",

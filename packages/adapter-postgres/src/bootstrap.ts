@@ -1,10 +1,4 @@
-import {
-  TABLES,
-  type ColumnModel,
-  type ConstraintModel,
-  type Row,
-  type TableModel,
-} from '@web-app/core';
+import { type ColumnModel, type ConstraintModel, type Row, type TableModel } from '@web-app/core';
 import type { Knex } from 'knex';
 import { conditionSql } from './condition.ts';
 
@@ -64,12 +58,8 @@ function toDriver(table: TableModel, row: Row): Record<string, unknown> {
   );
 }
 
-/** Returns false, and changes nothing, when the system tables already exist. */
-export async function createSystemTables(
-  db: Knex,
-  tables: readonly TableModel[],
-): Promise<boolean> {
-  if (await db.schema.hasTable(TABLES)) return false;
+/** Creates the tables of the model, which must not exist yet. */
+export async function createSystemTables(db: Knex, tables: readonly TableModel[]): Promise<void> {
   await db.transaction(async (trx) => {
     for (const table of tables) {
       await trx.schema.createTable(table.name, (builder) => {
@@ -119,5 +109,4 @@ export async function createSystemTables(
       }
     }
   });
-  return true;
 }
