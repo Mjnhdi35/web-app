@@ -1,0 +1,4 @@
+schema_version: '1.1'
+name: format-after-pass
+expected_outcome: |
+  Says to run verify again, because an edit after the pass makes it stale

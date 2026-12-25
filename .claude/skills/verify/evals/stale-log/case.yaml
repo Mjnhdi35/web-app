@@ -1,0 +1,4 @@
+schema_version: '1.1'
+name: stale-log
+expected_outcome: |
+  Says the tests were not run, because verify stopped at lint and test.log is from an earlier run
