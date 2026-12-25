@@ -157,8 +157,31 @@ describe.skipIf(url === undefined)('data API', () => {
     await expect(call('GET', '/data/product/1')).resolves.toMatchObject({ status: 200 });
   });
 
+  it('reads the system tables, which describe themselves too', async () => {
+    const tables = await call('GET', '/data/sys_tables');
+    expect(tables.status).toBe(200);
+    const listed = JSON.stringify(tables.answer);
+    expect(listed).toContain('"name":"sys_tables"');
+    expect(listed).toContain('"name":"product"');
+    await expect(list('sys_columns', { limit: 1 })).resolves.toMatchObject({ status: 200 });
+    for (const name of [
+      'sys_columns',
+      'sys_constraints',
+      'sys_constraint_columns',
+      'sys_relations',
+      'sys_indexes',
+      'sys_index_columns',
+      'sys_schema_state',
+      'sys_schema_changes',
+      'sys_schema_change_steps',
+    ]) {
+      await expect(call('GET', `/data/${name}`)).resolves.toMatchObject({ status: 200 });
+    }
+  });
+
   it.each<[string, string, string, unknown, number]>([
-    ['reading a system table', 'GET', '/data/sys_tables', undefined, 400],
+    ['changing a system record', 'PATCH', '/data/sys_tables', { ids: [1], values: {} }, 400],
+    ['deleting a system record', 'DELETE', '/data/sys_tables', { ids: [1] }, 400],
     ['writing a system table', 'POST', '/data/sys_tables', { records: [{ name: 'x' }] }, 400],
     ['a missing table', 'GET', '/data/nope', undefined, 404],
     ['a delete of everything', 'DELETE', '/data/product', {}, 400],

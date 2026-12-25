@@ -187,7 +187,6 @@ describe.skipIf(url === undefined)('queries', () => {
 
   const leaf = { column: 'id', op: 'gt', value: 0 };
   it.each<[string, string, object, string]>([
-    ['a system table', 'sys_tables', {}, 'system'],
     ['an unknown table', 'nope', {}, 'no table'],
     ['an unknown field', 'order', { fields: ['colour'] }, 'colour'],
     ['an unknown sort field', 'order', { sort: [{ field: 'id; drop' }] }, 'id; drop'],

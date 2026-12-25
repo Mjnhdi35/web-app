@@ -25,6 +25,8 @@ On branch `feat/system-tables-bootstrap`, not committed: `compose.yaml` (Postgre
 
 The server gets HTTP endpoints for schema and data before users and permissions exist, protected by one administrator token from the environment. Every endpoint except `/health` refuses a request without it, and the server refuses to start when it is unset. Plan 0003 allowed no data endpoint before permissions.
 
+Changed by the owner on 2026-12-25, against the T14 row: system tables can be read through the API, including by `GET /data/sys_tables`. They still cannot be written or changed. Secrets added to system tables later (T15) are never returned.
+
 ## Tasks
 
 One task is one branch and one pull request, in this order. A task starts only when the one it depends on is merged.
@@ -44,7 +46,7 @@ One task is one branch and one pull request, in this order. A task starts only w
 | T11 | Query engine: fields, filter, sort, pagination, relations                                    | T9            | U9 passes; limits of N2 enforced; values are always parameters                                  |
 | T12 | HTTP foundation: administrator token, errors, body limit, request log                        | T4            | a request without the token gets 401; no secret or record value in logs                         |
 | T13 | Admin API for schema changes                                                                 | T9, T12       | preview and apply work over HTTP; system tables cannot be changed                               |
-| T14 | Data API                                                                                     | T10, T11, T13 | the use cases pass over HTTP; system tables are not exposed                                     |
+| T14 | Data API                                                                                     | T10, T11, T13 | the use cases pass over HTTP; system tables are read-only                                       |
 | T15 | ADR 0006, then users, sessions and machine tokens                                            | T14           | sign-in, sign-out, revocation and token expiry tested                                           |
 | T16 | Roles and permissions, down to rows and fields                                               | T15           | access is denied by default, including through relations and filters                            |
 | T17 | ADR, then extensions: hooks and custom endpoints                                             | T16           | an example extension adds a rule and an endpoint without changing core                          |

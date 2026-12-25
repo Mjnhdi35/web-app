@@ -58,7 +58,6 @@ function relationOf(table: TableDefinition, name: string): RelationModel {
 
 export function createQueries(adapter: Adapter, definitions: DefinitionCache): Queries {
   const definitionOf = async (table: string): Promise<TableDefinition> => {
-    if (table.startsWith('sys_')) throw new SchemaError(`${table}: system tables are not read`);
     const definition = await definitions.get(table);
     if (definition === undefined)
       throw new SchemaError(`${table}: no table with that name`, 'not_found');

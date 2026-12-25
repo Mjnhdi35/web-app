@@ -42,6 +42,10 @@ The administrator token stays and is how the first user is made. A signed-in use
 
 An unknown email and a wrong password get the same answer. After 10 failures in a row the user is locked for 15 minutes. The count is in the database, so it holds with several instances.
 
+### System tables stay readable
+
+System tables can be read through the API. `password_hash` and token digests are never returned, and cannot be used in a filter or a sort.
+
 ## Not chosen
 
 - Signed stateless tokens (JWT): they stay valid until they expire, even after sign-out or a password change.

@@ -59,8 +59,10 @@ describe.skipIf(url === undefined)('schema API', () => {
       status: 200,
       answer: { baseVersion: 0, destructive: false, steps: [{ cost: 'instant' }] },
     });
-    // System tables are not among the tables.
-    await expect(call('/tables')).resolves.toEqual({ status: 200, answer: { data: [] } });
+    // The list has the system tables, and no product yet.
+    const listed = await call('/tables');
+    expect(JSON.stringify(listed.answer)).toContain('"name":"sys_columns"');
+    expect(JSON.stringify(listed.answer)).not.toContain('"name":"product"');
     await expect(call('/tables/product')).resolves.toMatchObject({ status: 404 });
 
     await expect(call('/apply', { plan: plan.answer })).resolves.toEqual({
@@ -120,7 +122,10 @@ describe.skipIf(url === undefined)('schema API', () => {
     expect(refused.answer).toHaveProperty('error.message');
   });
 
-  it('does not describe system tables', async () => {
-    await expect(call('/tables/sys_tables')).resolves.toMatchObject({ status: 400 });
+  it('describes a system table', async () => {
+    await expect(call('/tables/sys_tables')).resolves.toMatchObject({
+      status: 200,
+      answer: { name: 'sys_tables' },
+    });
   });
 });
