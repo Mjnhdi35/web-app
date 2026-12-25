@@ -59,6 +59,17 @@ export function storedFilter(columnName: (id: number) => string): z.ZodType<Filt
   return filter;
 }
 
+/** Requirement N2: how many conditions one filter may hold, `and`, `or` and `not` included. */
+export const MAX_CONDITIONS = 50;
+
+export const tooManyConditions = `a filter may hold ${String(MAX_CONDITIONS)} conditions at most`;
+
+export function countConditions(filter: Filter): number {
+  if ('not' in filter) return 1 + countConditions(filter.not);
+  const parts = 'and' in filter ? filter.and : 'or' in filter ? filter.or : [];
+  return parts.reduce((total, part) => total + countConditions(part), 1);
+}
+
 export function filterColumns(filter: Filter): string[] {
   if ('not' in filter) return filterColumns(filter.not);
   if ('and' in filter) return [...new Set(filter.and.flatMap(filterColumns))];

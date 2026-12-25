@@ -148,6 +148,34 @@ describe.skipIf(url === undefined)('schema changes', () => {
     ]);
   });
 
+  it.each(['a?b', 'a\\?b', 'a\\\\?b', "it's \\ ?"])(
+    'keeps %s unchanged as a default and in a check',
+    async (text) => {
+      const note = (name: string) => ({ ...column(name), default: text });
+      await apply([{ kind: 'create_table', table: 'note', columns: [note('first')] }]);
+      await trx.raw('insert into note default values');
+      // The check is counted against the record already there before it is added.
+      await apply([
+        { kind: 'add_column', table: 'note', column: note('second') },
+        { kind: 'add_column', table: 'note', column: column('third') },
+        {
+          kind: 'add_constraint',
+          table: 'note',
+          constraint: { kind: 'check', condition: { column: 'first', op: 'in', value: [text] } },
+        },
+      ]);
+      await apply([{ kind: 'alter_column', table: 'note', column: 'third', default: text }]);
+      await trx.raw('insert into note default values');
+      await expect(trx('note').orderBy('id').select('first', 'second', 'third')).resolves.toEqual([
+        { first: text, second: text, third: null },
+        { first: text, second: text, third: text },
+      ]);
+      await expect(
+        trx.transaction((inner) => inner('note').insert({ first: 'other' })),
+      ).rejects.toThrow('check');
+    },
+  );
+
   it.each<[string, SchemaChange, string]>([
     ['a system table', { kind: 'delete_table', table: 'sys_tables' }, 'system'],
     ['a system name', { kind: 'create_table', table: 'sys_x', columns: [] }, 'reserved'],

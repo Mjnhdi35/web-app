@@ -187,6 +187,35 @@ describe.skipIf(url === undefined)('writes', () => {
     await expect(count('product')).resolves.toBe(1);
   });
 
+  it('takes 50 filter conditions in an update or a delete, and refuses 51', async () => {
+    const writer = writerWith();
+    await writer.create('product', [{ title: 'tea' }]);
+    // `not`, `and` and `or` count as conditions, as they do in a query.
+    const filter = (conditions: number) => ({
+      not: {
+        and: [
+          {
+            or: Array.from({ length: conditions - 3 }, () => ({
+              column: 'title',
+              op: 'eq' as const,
+              value: 'none',
+            })),
+          },
+        ],
+      },
+    });
+    const refusal = { message: 'a filter may hold 50 conditions at most' };
+
+    await expect(
+      writer.update('product', { filter: filter(51) }, { price: 1 }),
+    ).rejects.toMatchObject(refusal);
+    await expect(writer.delete('product', { filter: filter(51) })).rejects.toMatchObject(refusal);
+    await expect(writer.update('product', { filter: filter(50) }, { price: 1 })).resolves.toEqual([
+      1,
+    ]);
+    await expect(writer.delete('product', { filter: filter(50) })).resolves.toEqual([1]);
+  });
+
   it('refuses system tables', async () => {
     await expect(writerWith().create('sys_tables', [{ name: 'x' }])).rejects.toThrow('system');
   });
