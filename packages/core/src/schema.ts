@@ -12,8 +12,21 @@ export const CONSTRAINT_COLUMNS = 'sys_constraint_columns';
 export const INDEXES = 'sys_indexes';
 export const INDEX_COLUMNS = 'sys_index_columns';
 export const SCHEMA_STATE = 'sys_schema_state';
+export const SCHEMA_CHANGES = 'sys_schema_changes';
+export const SCHEMA_CHANGE_STEPS = 'sys_schema_change_steps';
 
-export const columnTypes = ['integer', 'string', 'text', 'boolean', 'json', 'datetime'] as const;
+export const columnTypes = [
+  'integer',
+  'bigint',
+  'decimal',
+  'string',
+  'text',
+  'boolean',
+  'date',
+  'datetime',
+  'uuid',
+  'json',
+] as const;
 export type ColumnType = (typeof columnTypes)[number];
 
 export type Row = Readonly<Record<string, unknown>>;
@@ -22,7 +35,11 @@ export interface ColumnModel {
   readonly name: string;
   readonly type: ColumnType;
   readonly length: number | null;
+  readonly precision: number | null;
+  readonly scale: number | null;
   readonly nullable: boolean;
+  /** The value of a record that names none; null when there is no default. */
+  readonly default: unknown;
   /** The database numbers the rows. */
   readonly identity: boolean;
 }
@@ -81,6 +98,9 @@ const columnRecord = namedRecord.extend({
   position: z.int(),
   type: z.enum(columnTypes, { error: 'unknown type' }),
   length: z.int().min(1).nullish(),
+  precision: z.int().min(1).nullish(),
+  scale: z.int().min(0).nullish(),
+  default_value: z.unknown().optional(),
   nullable: z.boolean({ error: 'nullable must be a boolean' }),
   generation: z.literal('identity').nullish(),
 });
@@ -196,7 +216,10 @@ export function buildTable(source: TableRecords): TableDefinition {
       name: column.name,
       type: column.type,
       length: column.length ?? null,
+      precision: column.precision ?? null,
+      scale: column.scale ?? null,
       nullable: column.nullable,
+      default: column.default_value ?? null,
       identity: column.generation === 'identity',
     })),
     constraints,
@@ -204,10 +227,19 @@ export function buildTable(source: TableRecords): TableDefinition {
   };
 }
 
-function valueSchema(column: ColumnModel): z.ZodType {
+/** What a value of this column may be, apart from being missing. */
+export function valueSchema(column: Pick<ColumnModel, 'type' | 'length'>): z.ZodType {
   switch (column.type) {
     case 'integer':
+      return z.int32();
+    case 'bigint':
       return z.int();
+    case 'decimal':
+      return z.number();
+    case 'date':
+      return z.iso.date();
+    case 'uuid':
+      return z.uuid();
     case 'string':
       return column.length === null ? z.string() : z.string().max(column.length);
     case 'text':

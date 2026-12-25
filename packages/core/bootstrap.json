@@ -535,7 +535,18 @@
       "condition": {
         "column_id": 8,
         "op": "in",
-        "value": ["integer", "string", "text", "boolean", "json", "datetime"]
+        "value": [
+          "integer",
+          "bigint",
+          "decimal",
+          "string",
+          "text",
+          "boolean",
+          "date",
+          "datetime",
+          "uuid",
+          "json"
+        ]
       }
     },
     {

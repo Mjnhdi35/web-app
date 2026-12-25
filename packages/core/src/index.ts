@@ -1,4 +1,18 @@
-export type { Adapter, LoadedTable } from './adapter.ts';
+export type {
+  Adapter,
+  Capabilities,
+  LoadedTable,
+  SchemaReader,
+  SchemaWriter,
+  Where,
+} from './adapter.ts';
+export { AdapterError, SchemaError, type AdapterErrorKind } from './errors.ts';
+export {
+  createSchemaChanges,
+  type Plan,
+  type SchemaChange,
+  type SchemaChanges,
+} from './schema-changes.ts';
 export {
   createDefinitionCache,
   type CacheOptions,

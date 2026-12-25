@@ -16,6 +16,13 @@ function isRow(value: unknown): value is Row {
   return typeof value === 'object' && value !== null;
 }
 
+/** What a query answers is not known until it is looked at. */
+export async function selectRows(query: PromiseLike<unknown>, table: string): Promise<Row[]> {
+  const rows: unknown = await query;
+  if (!Array.isArray(rows) || !rows.every(isRow)) throw new Error(`${table}: expected records`);
+  return rows;
+}
+
 /** The keys looked up here are names and ids. */
 function toKey(value: unknown): string | number {
   if (typeof value === 'string' || typeof value === 'number') return value;
@@ -27,12 +34,10 @@ function toKey(value: unknown): string | number {
  * one snapshot, so that the records belong together.
  */
 export async function loadTable(db: Knex, name: string): Promise<TableDefinition | undefined> {
-  const where = async (table: string, column: string, values: unknown[]): Promise<Row[]> => {
-    if (values.length === 0) return [];
-    const rows: unknown = await db(table).whereIn(column, values.map(toKey)).orderBy('id');
-    if (!Array.isArray(rows) || !rows.every(isRow)) throw new Error(`${table}: expected records`);
-    return rows;
-  };
+  const where = async (table: string, column: string, values: unknown[]): Promise<Row[]> =>
+    values.length === 0
+      ? []
+      : selectRows(db(table).whereIn(column, values.map(toKey)).orderBy('id'), table);
   const valuesOf = (rows: Row[], key: string) =>
     [...new Set(rows.map((row) => row[key]))].filter((value) => value !== null);
 

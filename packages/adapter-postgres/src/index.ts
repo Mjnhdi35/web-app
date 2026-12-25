@@ -1,23 +1,55 @@
-import type { Adapter } from '@web-app/core';
-import knex from 'knex';
+import { AdapterError, type Adapter, type SchemaReader, type SchemaWriter } from '@web-app/core';
+import knex, { type Knex } from 'knex';
+import { toAdapterError } from './errors.ts';
 import { loadTable, tableVersion } from './load-table.ts';
 import { migrate } from './migrate.ts';
+import { schemaReader, schemaWriter } from './schema-operations.ts';
 
-export function createPostgresAdapter(url: string): Adapter {
-  const db = knex({ client: 'pg', connection: url });
+/** One key for the whole database, so that only one schema change runs at a time. */
+const LOCK = `select pg_try_advisory_xact_lock(hashtext('web-app schema change')) as taken`;
+
+/** The adapter over an existing Knex connection or transaction. */
+export function adapterFor(db: Knex): Adapter {
+  const snapshot: Knex.TransactionConfig = db.isTransaction
+    ? {}
+    : { isolationLevel: 'repeatable read', readOnly: true };
+
+  const run = async <T>(
+    work: (trx: Knex.Transaction) => Promise<T>,
+    config: Knex.TransactionConfig = {},
+  ): Promise<T> => {
+    try {
+      return await db.transaction(work, config);
+    } catch (error) {
+      throw toAdapterError(error);
+    }
+  };
+
   return {
+    capabilities: { transactions: true, transactionalSchemaChanges: true, joins: true },
     migrate: () => migrate(db),
     loadTable: (name) =>
-      db.transaction(
-        async (trx) => {
-          const version = await tableVersion(trx, name);
-          if (version === undefined) return undefined;
-          const definition = await loadTable(trx, name);
-          return definition === undefined ? undefined : { definition, version };
-        },
-        { isolationLevel: 'repeatable read', readOnly: true },
-      ),
+      run(async (trx) => {
+        const version = await tableVersion(trx, name);
+        if (version === undefined) return undefined;
+        const definition = await loadTable(trx, name);
+        return definition === undefined ? undefined : { definition, version };
+      }, snapshot),
     tableVersion: (name) => tableVersion(db, name),
+    readSchema: <T>(work: (reader: SchemaReader) => Promise<T>) =>
+      run((trx) => work(schemaReader(trx)), snapshot),
+    changeSchema: <T>(work: (writer: SchemaWriter) => Promise<T>) =>
+      run(async (trx) => {
+        const answer: { rows: { taken: boolean }[] } = await trx.raw(LOCK);
+        if (answer.rows[0]?.taken !== true) {
+          throw new AdapterError('busy', 'another schema change is running');
+        }
+        return work(schemaWriter(trx));
+      }),
     close: () => db.destroy(),
   };
+}
+
+export function createPostgresAdapter(url: string): Adapter {
+  return adapterFor(knex({ client: 'pg', connection: url }));
 }
