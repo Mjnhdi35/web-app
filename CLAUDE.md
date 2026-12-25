@@ -19,8 +19,17 @@ The boundary between `core` and adapters is ADR 0005; lint refuses a `knex` or `
 ## Commands (run at the root)
 
 `pnpm install`, then `pnpm run verify`: every check with short output, full logs in `.logs/`. Single steps: `format:check`, `lint`, `typecheck`, `test`, `build`, `smoke` (runs the built API). `pnpm run format` rewrites files.
+`verify` fails on any skipped test. Database tests need `DATABASE_URL`: after `docker compose up -d --wait`, run `DATABASE_URL=postgres://app:app@127.0.0.1:55432/app pnpm run verify` (PowerShell: `$env:DATABASE_URL='postgres://app:app@127.0.0.1:55432/app'; pnpm run verify`).
 Database: `docker compose up -d --wait`, then `pnpm --filter @web-app/api db:migrate` creates or upgrades the system tables.
 One test file: `pnpm test apps/api/src/config.test.ts`. One test by name: `pnpm test -t "PORT"`.
+
+## Roles
+
+The roles are skills: `researcher`, `planner`, `designer`, `tester`, `senior`, `staff`, `reviewer`. Before a task, load one with the Skill tool: the one the user names, otherwise the one that fits the work. Start the answer with `Role: <name>`. One role per turn: when work needs several, do the first, save its result to a file and propose the next. A short question that only needs an answer takes no role.
+
+## Changing agent config
+
+Changes to `.claude/` and any `CLAUDE.md` need the owner's approval; see `docs/process.md`.
 
 ## Constraints (warn the user before anything that would break one)
 
@@ -33,4 +42,4 @@ One test file: `pnpm test apps/api/src/config.test.ts`. One test by name: `pnpm 
 7. There is no license yet. Do not invite outside contributions or publish releases before one is chosen.
 8. Do not copy or translate code, text or assets of another product; learn from its public documentation only (`.claude/rules/legal.md`).
 
-Decisions are in `docs/adr/`, approved plans in `docs/plans/`, requirements in `docs/requirements/`, research in `docs/research/`, working rules in `.claude/rules/`, coding skills in `.claude/skills/`.
+Decisions are in `docs/adr/`, approved plans in `docs/plans/`, requirements in `docs/requirements/`, research in `docs/research/`, how we work in `docs/process.md`, running and releasing in `docs/operations.md`, working rules in `.claude/rules/`, skills in `.claude/skills/`.

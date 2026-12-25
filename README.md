@@ -59,12 +59,21 @@ pnpm run build
 pnpm run smoke
 ```
 
+`verify` fails when a test is skipped, and the database tests are skipped without `DATABASE_URL`. Run it with the database:
+
+```sh
+docker compose up -d --wait
+DATABASE_URL=postgres://app:app@127.0.0.1:55432/app pnpm run verify
+```
+
+In PowerShell the second line is `$env:DATABASE_URL='postgres://app:app@127.0.0.1:55432/app'; pnpm run verify`.
+
 ## Layout
 
 - `apps/api`: the HTTP API
 - `packages/core`: table definitions, change plans, queries and writes, with no SQL
 - `packages/adapter-postgres`: the PostgreSQL adapter
-- `tooling/typescript`, `tooling/eslint`: configuration shared by the root and the apps
+- `tooling/typescript`, `tooling/eslint`: configuration shared by the root, the apps and the packages
 
 ## Stack
 

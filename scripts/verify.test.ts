@@ -63,6 +63,21 @@ describe('runSteps', () => {
     expect(result.passed).toBe(true);
     expect(result.report).toMatch(/^test: exit 0 \(\d+\.\ds\) Tests {2}7 passed \(7\)$/);
   });
+
+  it('fails a run with skipped tests even when the step exits 0', () => {
+    const result = runSteps(
+      [
+        { name: 'test', command: node("console.log('  Tests  7 passed | 2 skipped (9)')") },
+        { name: 'never', command: node('0') },
+      ],
+      root,
+    );
+    expect(result.passed).toBe(false);
+    expect(result.report).toContain('2 skipped');
+    expect(result.report).toContain('docker compose up -d --wait');
+    expect(result.report).toContain('DATABASE_URL=');
+    expect(result.report).not.toContain('never');
+  });
 });
 
 describe('changedCode', () => {

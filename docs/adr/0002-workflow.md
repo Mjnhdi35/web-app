@@ -1,6 +1,6 @@
 # 0002. Workflow: branches, pull requests, merge
 
-- Status: Accepted
+- Status: Superseded by 0009
 - Date: 2026-12-24
 
 ## Context

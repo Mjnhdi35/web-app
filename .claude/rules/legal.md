@@ -1,5 +1,7 @@
 # Other people's work
 
+<!-- prevents: 29, 30 -->
+
 Applies to code, documents, tests, names and designs taken from any other product or repository.
 
 - Learn from public documentation only. Do not open, fetch or install the source of a competing product (Directus, Strapi, Payload and the like) to see how it does something.

@@ -1,5 +1,6 @@
 const messageLine = /^\s*co-authored-by\s*:|^\W*generated with\b/im;
-const anywhere = /co-authored-by\s*:|generated with/i;
+// In a command the message may start after a quote, so a line start is not enough.
+const inCommand = /co-authored-by\s*:|(^|["'])\W*generated with\b/im;
 const writesMessage = /\bgit\b[^;&|\n]*?\scommit\b|\bgh\s+pr\s+(create|edit)\b/;
 
 /** `log` is the output of `git log --format=%H%x00%B%x01`. */
@@ -11,5 +12,5 @@ export function findAttributedCommits(log: string): string[] {
 }
 
 export function isAttributedCommand(command: string): boolean {
-  return writesMessage.test(command) && anywhere.test(command);
+  return writesMessage.test(command) && inCommand.test(command);
 }

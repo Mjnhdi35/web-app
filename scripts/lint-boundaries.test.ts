@@ -33,3 +33,23 @@ describe('database imports', { timeout: 30_000 }, () => {
     ).resolves.not.toContain('no-restricted-imports');
   });
 });
+
+describe('tests and errors', { timeout: 30_000 }, () => {
+  const file = 'packages/core/src/index.ts';
+
+  it.each([
+    "import { it } from 'vitest';\nit.only('a', () => 1);\n",
+    "import { it } from 'vitest';\nit.skip('a', () => 1);\n",
+    "import { describe } from 'vitest';\ndescribe.todo('a');\n",
+    "import { it } from 'vitest';\nit.concurrent.only('a', () => 1);\n",
+    'export function f(): void {\n  try {\n    JSON.parse("1");\n  } catch {\n    // ignored\n  }\n}\n',
+    'export const p = Promise.resolve().catch(() => {\n  // ignored\n});\n',
+  ])('are refused: %j', async (code) => {
+    await expect(rulesBroken(file, code)).resolves.toContain('no-restricted-syntax');
+  });
+
+  it('allows a suite that depends on the environment', async () => {
+    const code = "import { describe } from 'vitest';\ndescribe.skipIf(false)('a', () => 1);\n";
+    await expect(rulesBroken(file, code)).resolves.not.toContain('no-restricted-syntax');
+  });
+});

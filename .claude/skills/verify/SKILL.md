@@ -11,7 +11,16 @@ Run at the root:
 pnpm run verify
 ```
 
-It runs `format-check`, `lint`, `typecheck`, `test`, `build`, `smoke` and stops at the first failure. Exit 0 means all six ran and passed.
+It runs `format-check`, `lint`, `typecheck`, `test`, `build`, `smoke` and stops at the first failure. Exit 0 means all six ran and passed, with no test skipped.
+
+The database tests are skipped without `DATABASE_URL`, and a skipped test fails the run. Start the database and pass the URL:
+
+```sh
+docker compose up -d --wait
+DATABASE_URL=postgres://app:app@127.0.0.1:55432/app pnpm run verify
+```
+
+In PowerShell the second line is `$env:DATABASE_URL='postgres://app:app@127.0.0.1:55432/app'; pnpm run verify`.
 
 ## When a step fails
 
@@ -49,13 +58,18 @@ A temporary file made for an experiment counts too. Keep scripts out of the repo
 `smoke` only calls `GET /health`, and CI does not start the app. When runtime behaviour changed, call the changed path once so it succeeds and once so it fails. In the Bash tool, after `pnpm run build`:
 
 ```sh
+export ADMIN_TOKEN=$(node -e "console.log(require('node:crypto').randomBytes(32).toString('hex'))")
+export DATABASE_URL=postgres://app:app@127.0.0.1:55432/app
 PORT=3917 node apps/api/dist/main.js > .logs/run.log 2>&1 & pid=$!
 sleep 1
 curl -s -w ' %{http_code}\n' http://127.0.0.1:3917/health
 curl -s -w ' %{http_code}\n' http://127.0.0.1:3917/nope
+curl -s -w ' %{http_code}\n' -H "Authorization: Bearer $ADMIN_TOKEN" http://127.0.0.1:3917/nope
 kill $pid; wait $pid
 cat .logs/run.log
 ```
+
+The answers are `200`, then `401` without the token and `404` with it. The database must be running (`docker compose up -d --wait`); a route that reads data also needs `pnpm --filter @web-app/api db:migrate`.
 
 - `run.log` must show `API listening on port 3917`. If it does not, the answers came from some other process on that port.
 - On Windows `kill` ends the process without running the signal handlers, so this cannot show that shutdown works. `apps/api/src/shutdown.test.ts` covers closing the server; say that signal handling was not run.
