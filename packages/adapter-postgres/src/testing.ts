@@ -8,15 +8,19 @@ export async function createSandbox(
 ): Promise<{ adapter: Adapter; discard: () => Promise<void> }> {
   const db = knex({ client: 'pg', connection: url });
   const trx = await db.transaction();
-  await trx.raw('create schema sandbox');
-  await trx.raw('set local search_path to sandbox');
-  const adapter = adapterFor(trx);
-  await adapter.migrate();
-  return {
-    adapter,
-    discard: async () => {
-      await trx.rollback();
-      await db.destroy();
-    },
+  const discard = async () => {
+    await trx.rollback();
+    await db.destroy();
   };
+  const adapter = adapterFor(trx);
+  try {
+    await trx.raw('create schema sandbox');
+    await trx.raw('set local search_path to sandbox');
+    await adapter.migrate();
+  } catch (error) {
+    // Left open, the transaction blocks every later sandbox, and the run never ends.
+    await discard();
+    throw error;
+  }
+  return { adapter, discard };
 }
