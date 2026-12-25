@@ -33,8 +33,8 @@ describe.skipIf(url === undefined)('system tables', () => {
   });
 
   it('reads back every system table as the model describes it', async () => {
-    for (const { name, columns, constraints, indexes } of model) {
-      const definition = { name, columns, constraints, indexes };
+    for (const { name, columns, constraints, indexes, relations } of model) {
+      const definition = { name, columns, constraints, indexes, relations };
       await expect(loadTable(trx, name)).resolves.toEqual(definition);
     }
   });

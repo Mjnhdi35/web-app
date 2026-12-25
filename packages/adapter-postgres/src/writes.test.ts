@@ -1,0 +1,223 @@
+import {
+  createDefinitionCache,
+  createSchemaChanges,
+  createWriter,
+  ValidationError,
+  type SchemaChange,
+  type Writer,
+  type WriteHooks,
+} from '@web-app/core';
+import knex, { type Knex } from 'knex';
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import { adapterFor } from './index.ts';
+import { migrate } from './migrate.ts';
+
+const url = process.env['DATABASE_URL'];
+
+const shop: SchemaChange[] = [
+  {
+    kind: 'create_table',
+    table: 'product',
+    columns: [
+      { name: 'title', type: 'string', length: 10, nullable: false },
+      { name: 'price', type: 'decimal', precision: 8, scale: 2, nullable: true },
+      { name: 'tags', type: 'json', nullable: true },
+    ],
+  },
+  {
+    kind: 'create_table',
+    table: 'order',
+    columns: [{ name: 'status', type: 'string', nullable: false, default: 'new' }],
+  },
+  {
+    kind: 'create_table',
+    table: 'order_item',
+    columns: [
+      { name: 'order_id', type: 'integer', nullable: false },
+      { name: 'product_id', type: 'integer', nullable: false },
+      { name: 'quantity', type: 'integer', nullable: false },
+    ],
+  },
+  {
+    kind: 'add_relation',
+    table: 'order_item',
+    column: 'order_id',
+    target: 'order',
+    name: 'order',
+    reverseName: 'items',
+    onDelete: 'cascade',
+  },
+  {
+    kind: 'add_relation',
+    table: 'order_item',
+    column: 'product_id',
+    target: 'product',
+    name: 'product',
+  },
+  {
+    kind: 'add_constraint',
+    table: 'order_item',
+    constraint: { kind: 'check', condition: { column: 'quantity', op: 'gt', value: 0 } },
+  },
+];
+
+// Needs a real PostgreSQL. Each test runs in a transaction that is rolled back.
+describe.skipIf(url === undefined)('writes', () => {
+  let db: Knex;
+  let trx: Knex.Transaction;
+
+  const writerWith = (hooks?: WriteHooks): Writer => {
+    const adapter = adapterFor(trx);
+    return createWriter(adapter, createDefinitionCache(adapter, { checkEveryMs: 0 }), hooks);
+  };
+  const count = async (table: string) => (await trx(table).select('id')).length;
+
+  beforeAll(() => {
+    db = knex({ client: 'pg', connection: url ?? '' });
+  });
+
+  beforeEach(async () => {
+    trx = await db.transaction();
+    await trx.raw('create schema writes_test');
+    await trx.raw('set local search_path to writes_test');
+    await migrate(trx);
+    const schema = createSchemaChanges(adapterFor(trx));
+    await schema.apply(await schema.plan(shop));
+  });
+
+  afterEach(async () => {
+    await trx.rollback();
+  });
+
+  afterAll(async () => {
+    await db.destroy();
+  });
+
+  it('creates records, filling defaults and storing each type', async () => {
+    const writer = writerWith();
+    await expect(
+      writer.create('product', [
+        { title: 'tea', price: 2.5, tags: ['a'] },
+        { title: 'cup', price: '3.10', tags: 'one' },
+      ]),
+    ).resolves.toEqual([1, 2]);
+    await writer.create('order', [{}]);
+    await expect(trx('product').select('price', 'tags').orderBy('id')).resolves.toEqual([
+      { price: '2.50', tags: ['a'] },
+      { price: '3.10', tags: 'one' },
+    ]);
+    await expect(trx('order').first('status')).resolves.toEqual({ status: 'new' });
+  });
+
+  it('names every bad field and saves nothing', async () => {
+    const refused = await writerWith()
+      .create('product', [
+        { title: 'fine' },
+        { title: 'far too long a title', price: 'x', colour: 'red', id: 7 },
+        {},
+      ])
+      .catch((error: unknown) => error);
+    if (!(refused instanceof ValidationError)) throw new Error('expected a validation error');
+    expect(refused.fields.map((field) => field.path).sort()).toEqual([
+      '1.colour',
+      '1.id',
+      '1.price',
+      '1.title',
+      '2.title',
+    ]);
+    await expect(count('product')).resolves.toBe(0);
+  });
+
+  it('U10: creates an order with its items, or nothing', async () => {
+    const writer = writerWith();
+    await writer.create('product', [{ title: 'tea' }]);
+    await writer.create('order', [{ items: [{ product_id: 1, quantity: 2 }] }]);
+    await expect(trx('order_item').first('order_id', 'quantity')).resolves.toEqual({
+      order_id: 1,
+      quantity: 2,
+    });
+
+    await expect(
+      writer.create('order', [
+        {
+          items: [
+            { product_id: 1, quantity: 1 },
+            { product_id: 1, quantity: 'two' },
+          ],
+        },
+      ]),
+    ).rejects.toMatchObject({ fields: [{ path: '0.items.1.quantity' }] });
+    // Only the database can see this one.
+    await expect(
+      writer.create('order', [{ items: [{ product_id: 99, quantity: 1 }] }]),
+    ).rejects.toMatchObject({ fields: [{ path: '0.items.0.product_id' }] });
+    await expect(count('order')).resolves.toBe(1);
+  });
+
+  it('turns a broken rule of the database into the fields it covers', async () => {
+    const writer = writerWith();
+    await writer.create('product', [{ title: 'tea' }]);
+    await expect(
+      writer.create('order', [{ items: [{ product_id: 1, quantity: 0 }] }]),
+    ).rejects.toMatchObject({ fields: [{ path: '0.items.0.quantity' }] });
+  });
+
+  it('updates and deletes by ids or by a filter', async () => {
+    const writer = writerWith();
+    await writer.create('product', [{ title: 'tea' }, { title: 'cup' }, { title: 'pot' }]);
+    await expect(writer.update('product', { ids: [1, 2] }, { price: 1 })).resolves.toEqual([1, 2]);
+    await expect(
+      writer.delete('product', { filter: { column: 'price', op: 'is_null', value: true } }),
+    ).resolves.toEqual([3]);
+    await expect(
+      writer.delete('product', { filter: { column: 'title', op: 'eq', value: "x' or 1=1" } }),
+    ).resolves.toEqual([]);
+    await expect(count('product')).resolves.toBe(2);
+  });
+
+  it.each([
+    ['no target', {}],
+    ['an empty list of ids', { ids: [] }],
+    ['an empty filter', { filter: { and: [] } }],
+  ])('refuses a delete with %s', async (_case, target) => {
+    const writer = writerWith();
+    await writer.create('product', [{ title: 'tea' }]);
+    // eslint-disable-next-line @typescript-eslint/consistent-type-assertions -- what a caller might send
+    await expect(writer.delete('product', target as { ids: number[] })).rejects.toThrow();
+    await expect(count('product')).resolves.toBe(1);
+  });
+
+  it('refuses system tables', async () => {
+    await expect(writerWith().create('sys_tables', [{ name: 'x' }])).rejects.toThrow('system');
+  });
+
+  it('U11: does not delete a product that an order refers to', async () => {
+    const writer = writerWith();
+    await writer.create('product', [{ title: 'tea' }]);
+    await writer.create('order', [{ items: [{ product_id: 1, quantity: 1 }] }]);
+    await expect(writer.delete('product', { ids: [1] })).rejects.toThrow('referred');
+    await writer.delete('order', { ids: [1] });
+    await expect(count('order_item')).resolves.toBe(0);
+  });
+
+  it('lets a hook change values, or stop the whole write', async () => {
+    const seen: string[] = [];
+    const writer = writerWith({
+      before: ({ table, values }) =>
+        table === 'product'
+          ? { ...values, title: String(values?.['title']).toUpperCase() }
+          : values,
+      after: ({ table, action }) => {
+        seen.push(`${action} ${table}`);
+        if (table === 'order_item') throw new Error('no items today');
+      },
+    });
+    await writer.create('product', [{ title: 'tea' }]);
+    await expect(trx('product').first('title')).resolves.toEqual({ title: 'TEA' });
+    await expect(
+      writer.create('order', [{ items: [{ product_id: 1, quantity: 1 }] }]),
+    ).rejects.toThrow('no items today');
+    await expect(count('order')).resolves.toBe(0);
+    expect(seen).toEqual(['create product', 'create order', 'create order_item']);
+  });
+});

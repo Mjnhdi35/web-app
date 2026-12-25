@@ -10,4 +10,5 @@ Database-neutral code. It holds no SQL and imports no adapter, Knex or driver (A
 - `src/changes.ts`: the changes that can be asked for, validated on entry. `src/planner.ts` checks them against definitions and data and gives each step a cost; `src/apply.ts` runs them; `src/schema-changes.ts` is the service. A plan is rebuilt under the lock before it runs; a failed one is rolled back and recorded.
 - `src/column-types.ts`: which type changes keep the stored values. A test compares it with PostgreSQL.
 - `src/errors.ts`: the neutral errors adapters and the core raise.
+- `src/writes.ts`: creates, updates and deletes records, with field errors, nested one-to-many creates and hooks inside the transaction. Writes take definitions from the cache.
 - `src/adapter.ts`: the interface an adapter implements. Add an operation with its first caller.

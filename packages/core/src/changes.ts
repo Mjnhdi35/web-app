@@ -24,7 +24,7 @@ const columnSpec = z.strictObject({
 
 const scalar = z.union([z.string(), z.number(), z.boolean()]);
 
-const condition: z.ZodType<Filter> = z.lazy(() =>
+export const condition: z.ZodType<Filter> = z.lazy(() =>
   z.union([
     z.strictObject({ and: z.array(condition).min(1) }),
     z.strictObject({ or: z.array(condition).min(1) }),

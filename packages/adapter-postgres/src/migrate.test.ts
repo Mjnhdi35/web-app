@@ -59,8 +59,8 @@ describe.skipIf(url === undefined)('migrate', () => {
   it('brings an empty database to the current model', async () => {
     await emptySchema();
     await expect(migrate(trx)).resolves.toEqual(['001-system-tables']);
-    for (const { name, columns, constraints, indexes, rows } of model) {
-      const definition = { name, columns, constraints, indexes };
+    for (const { name, columns, constraints, indexes, relations, rows } of model) {
+      const definition = { name, columns, constraints, indexes, relations };
       await expect(loadTable(trx, name)).resolves.toEqual(definition);
       const stored: unknown[] = await trx(name).select('*').orderBy('id');
       expect(stored).toMatchObject(rows);

@@ -1,17 +1,10 @@
 /** Checks changes against the definitions and the data, and says what each step costs. */
 import type { SchemaReader } from './adapter.ts';
 import { altered, modelOf, type Change } from './changes.ts';
-import { keepsStorage, sameType } from './column-types.ts';
+import { checkValues, keepsStorage, sameType } from './column-types.ts';
 import { SchemaError } from './errors.ts';
-import { filterColumns, renameColumns, type Filter } from './filter.ts';
-import {
-  CONSTRAINTS,
-  RELATIONS,
-  SCHEMA_STATE,
-  TABLES,
-  valueSchema,
-  type ColumnModel,
-} from './schema.ts';
+import { filterColumns, renameColumns } from './filter.ts';
+import { CONSTRAINTS, RELATIONS, SCHEMA_STATE, TABLES, type ColumnModel } from './schema.ts';
 
 /** What the database does with the existing records. */
 export type Cost = 'instant' | 'scan' | 'rewrite';
@@ -425,18 +418,4 @@ export async function buildPlan(reader: SchemaReader, changes: readonly Change[]
     steps,
     destructive: steps.some((s) => s.destructive),
   };
-}
-
-/** A check may only compare a column with a value that column could hold. */
-function checkValues(filter: Filter, column: (name: string) => ColumnModel): void {
-  if ('not' in filter) checkValues(filter.not, column);
-  else if ('and' in filter) for (const part of filter.and) checkValues(part, column);
-  else if ('or' in filter) for (const part of filter.or) checkValues(part, column);
-  else if (filter.op !== 'is_null') {
-    const model = column(filter.column);
-    const values = filter.op === 'in' ? filter.value : [filter.value];
-    if (values.some((value) => !valueSchema(model).safeParse(value).success)) {
-      throw new SchemaError(`${filter.column}: the check compares with a value of the wrong type`);
-    }
-  }
 }

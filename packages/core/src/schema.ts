@@ -68,11 +68,38 @@ export interface IndexModel {
   readonly columns: readonly { readonly name: string; readonly descending: boolean }[];
 }
 
+/** A way from a record to other records, built on foreign keys. */
+export type RelationModel =
+  | {
+      readonly kind: 'many_to_one';
+      readonly name: string;
+      readonly target: string;
+      /** The column of this table that holds the id of the target. */
+      readonly column: string;
+    }
+  | {
+      readonly kind: 'one_to_many';
+      readonly name: string;
+      readonly target: string;
+      /** The column of the target that holds the id of this record. */
+      readonly targetColumn: string;
+    }
+  | {
+      readonly kind: 'many_to_many';
+      readonly name: string;
+      readonly target: string;
+      /** The junction table, its column for this record and its column for the target. */
+      readonly through: string;
+      readonly column: string;
+      readonly targetColumn: string;
+    };
+
 export interface TableDefinition {
   readonly name: string;
   readonly columns: readonly ColumnModel[];
   readonly constraints: readonly ConstraintModel[];
   readonly indexes: readonly IndexModel[];
+  readonly relations: readonly RelationModel[];
 }
 
 export interface TableModel extends TableDefinition {
@@ -87,6 +114,10 @@ export interface TableRecords {
   readonly constraintColumns: readonly Row[];
   readonly indexes: readonly Row[];
   readonly indexColumns: readonly Row[];
+  /** Relation records of this table, with the constraints and links they rest on. */
+  readonly relations: readonly Row[];
+  readonly relationConstraints: readonly Row[];
+  readonly relationLinks: readonly Row[];
   readonly referencedTables: readonly Row[];
   readonly referencedColumns: readonly Row[];
 }
@@ -123,6 +154,18 @@ const indexColumnRecord = z.object({
   column_id: z.int(),
   position: z.int(),
   descending: z.boolean(),
+});
+
+const relationRecord = z.object({
+  name: nameSchema,
+  constraint_id: z.int(),
+  direction: z.enum(['forward', 'reverse']),
+  through_constraint_id: z.int().nullish(),
+});
+const relatedConstraint = z.object({
+  id: z.int(),
+  table_id: z.int(),
+  referenced_table_id: z.int(),
 });
 
 /** Parses, or throws an error that names what was wrong and where. */
@@ -211,6 +254,47 @@ export function buildTable(source: TableRecords): TableDefinition {
     };
   });
 
+  const relationConstraints = new Map(
+    source.relationConstraints.map((row) => {
+      const constraint = parse(relatedConstraint, row, `${name} relation constraint`);
+      return [constraint.id, constraint];
+    }),
+  );
+  const relationLinks = source.relationLinks.map((row) =>
+    parse(constraintColumnRecord, row, `${name} relation link`),
+  );
+  /** A relation's foreign key, with the one column it starts at. */
+  const foreignKey = (id: number) => {
+    const constraint = relationConstraints.get(id);
+    const link = relationLinks.find((candidate) => candidate.constraint_id === id);
+    if (constraint === undefined || link === undefined) {
+      throw new Error(`${name}: a relation rests on a missing constraint`);
+    }
+    return { ...constraint, column: targetColumn(link.column_id) };
+  };
+  const relations = source.relations.map((row): RelationModel => {
+    const record = parse(relationRecord, row, `${name} relation`);
+    const key = foreignKey(record.constraint_id);
+    if (record.direction === 'forward') {
+      const target = targetTable(key.referenced_table_id);
+      return { kind: 'many_to_one', name: record.name, target, column: key.column };
+    }
+    const through = record.through_constraint_id ?? null;
+    if (through === null) {
+      const target = targetTable(key.table_id);
+      return { kind: 'one_to_many', name: record.name, target, targetColumn: key.column };
+    }
+    const second = foreignKey(through);
+    return {
+      kind: 'many_to_many',
+      name: record.name,
+      target: targetTable(second.referenced_table_id),
+      through: targetTable(key.table_id),
+      column: key.column,
+      targetColumn: second.column,
+    };
+  });
+
   return {
     name,
     columns: columns.map((column) => ({
@@ -225,6 +309,7 @@ export function buildTable(source: TableRecords): TableDefinition {
     })),
     constraints,
     indexes,
+    relations,
   };
 }
 
@@ -333,6 +418,10 @@ export function parseSchema(input: unknown): TableModel[] {
       constraintColumns: ownedBy(links, 'constraint_id', ownConstraints),
       indexes: ownIndexes,
       indexColumns: ownedBy(indexLinks, 'index_id', ownIndexes),
+      // System tables have foreign keys but no named relations.
+      relations: [],
+      relationConstraints: [],
+      relationLinks: [],
       referencedTables: tableRows,
       referencedColumns: columns,
     });

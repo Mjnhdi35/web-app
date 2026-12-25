@@ -54,6 +54,14 @@ export interface SchemaWriter extends SchemaReader {
   dropIndex(name: string): Promise<void>;
 }
 
+/** Changes to the records of one table, inside one transaction. */
+export interface RecordWriter {
+  insert(table: TableDefinition, record: Row): Promise<number>;
+  /** Return the ids of the records touched. */
+  update(table: TableDefinition, filter: Filter, values: Row): Promise<number[]>;
+  delete(table: TableDefinition, filter: Filter): Promise<number[]>;
+}
+
 /** What the core asks of a database (ADR 0005). An operation is added with its first caller. */
 export interface Adapter {
   readonly capabilities: Capabilities;
@@ -66,5 +74,6 @@ export interface Adapter {
   readSchema<T>(work: (reader: SchemaReader) => Promise<T>): Promise<T>;
   /** One transaction, holding the lock that lets one schema change run across all instances. */
   changeSchema<T>(work: (writer: SchemaWriter) => Promise<T>): Promise<T>;
+  writeRecords<T>(work: (writer: RecordWriter) => Promise<T>): Promise<T>;
   close(): Promise<void>;
 }

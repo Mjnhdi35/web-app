@@ -26,5 +26,12 @@ export function toAdapterError(error: unknown): unknown {
     (code.startsWith('22')
       ? (['invalid_value', 'a value does not fit its column'] as const)
       : (['other', `the database refused the operation (code ${code})`] as const));
-  return new AdapterError(kind, message);
+  const text = (key: string) => {
+    const value: unknown = Reflect.get(error, key);
+    return typeof value === 'string' ? value : undefined;
+  };
+  return new AdapterError(kind, message, {
+    constraint: text('constraint'),
+    column: text('column'),
+  });
 }

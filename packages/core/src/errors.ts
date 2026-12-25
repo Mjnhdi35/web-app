@@ -13,10 +13,20 @@ export type AdapterErrorKind =
 export class AdapterError extends Error {
   readonly kind: AdapterErrorKind;
 
-  constructor(kind: AdapterErrorKind, message: string) {
+  /** The constraint or column the database named, to turn into field names. */
+  readonly constraint: string | undefined;
+  readonly column: string | undefined;
+
+  constructor(
+    kind: AdapterErrorKind,
+    message: string,
+    where: { constraint?: string | undefined; column?: string | undefined } = {},
+  ) {
     super(message);
     this.name = 'AdapterError';
     this.kind = kind;
+    this.constraint = where.constraint;
+    this.column = where.column;
   }
 }
 
@@ -25,5 +35,22 @@ export class SchemaError extends Error {
   constructor(message: string) {
     super(message);
     this.name = 'SchemaError';
+  }
+}
+
+export interface FieldError {
+  /** For example `0.items.1.quantity`. */
+  readonly path: string;
+  readonly message: string;
+}
+
+/** A write that is refused. The messages never repeat a value. */
+export class ValidationError extends Error {
+  readonly fields: readonly FieldError[];
+
+  constructor(fields: readonly FieldError[], message?: string) {
+    super(message ?? fields.map((f) => `${f.path}: ${f.message}`).join('; '));
+    this.name = 'ValidationError';
+    this.fields = fields;
   }
 }

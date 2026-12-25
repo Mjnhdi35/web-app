@@ -2,11 +2,25 @@ export type {
   Adapter,
   Capabilities,
   LoadedTable,
+  RecordWriter,
   SchemaReader,
   SchemaWriter,
   Where,
 } from './adapter.ts';
-export { AdapterError, SchemaError, type AdapterErrorKind } from './errors.ts';
+export {
+  AdapterError,
+  SchemaError,
+  ValidationError,
+  type AdapterErrorKind,
+  type FieldError,
+} from './errors.ts';
+export {
+  createWriter,
+  type Target,
+  type WriteEvent,
+  type WriteHooks,
+  type Writer,
+} from './writes.ts';
 export type { SchemaChange } from './changes.ts';
 export { keepsStorage } from './column-types.ts';
 export type { Cost, Plan, Step } from './planner.ts';

@@ -1,8 +1,15 @@
-import { AdapterError, type Adapter, type SchemaReader, type SchemaWriter } from '@web-app/core';
+import {
+  AdapterError,
+  type Adapter,
+  type RecordWriter,
+  type SchemaReader,
+  type SchemaWriter,
+} from '@web-app/core';
 import knex, { type Knex } from 'knex';
 import { toAdapterError } from './errors.ts';
 import { loadTable, tableVersion } from './load-table.ts';
 import { migrate } from './migrate.ts';
+import { recordWriter } from './records.ts';
 import { schemaReader, schemaWriter } from './schema-operations.ts';
 
 /** One key for the whole database, so that only one schema change runs at a time. */
@@ -46,6 +53,8 @@ export function adapterFor(db: Knex): Adapter {
         }
         return work(schemaWriter(trx));
       }),
+    writeRecords: <T>(work: (writer: RecordWriter) => Promise<T>) =>
+      run((trx) => work(recordWriter(trx))),
     close: () => db.destroy(),
   };
 }

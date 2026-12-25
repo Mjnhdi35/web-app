@@ -123,6 +123,19 @@ async function relatedTo(writer: SchemaWriter, constraintIds: number[]): Promise
   return tables;
 }
 
+/** The tables whose definitions name this one or its columns. */
+async function dependents(writer: SchemaWriter, tableId: number): Promise<number[]> {
+  const constraints = [
+    ...(await writer.find(CONSTRAINTS, { table_id: tableId })),
+    ...(await writer.find(CONSTRAINTS, { referenced_table_id: tableId })),
+  ];
+  const related = await relatedTo(
+    writer,
+    constraints.map((c) => Number(c['id'])),
+  );
+  return [...constraints.map((c) => Number(c['table_id'])), ...related];
+}
+
 /** The foreign key of a junction table that starts at this column. */
 async function foreignKeyOn(writer: SchemaWriter, tableId: number, column: string) {
   const columnId = (await columnIds(writer, tableId))(column);
@@ -185,9 +198,7 @@ export async function runStep(
     case 'rename_table': {
       await writer.renameTable(change.table, change.to);
       await writer.update(system(TABLES), { id: tableId }, { name: change.to });
-      // Definitions that refer to this table name it.
-      const referring = await writer.find(CONSTRAINTS, { referenced_table_id: tableId });
-      return [tableId, ...referring.map((c) => Number(c['table_id']))];
+      return [tableId, ...(await dependents(writer, tableId))];
     }
     case 'delete_table': {
       const constraints = await writer.find(CONSTRAINTS, { table_id: tableId });
@@ -221,7 +232,7 @@ export async function runStep(
         { table_id: tableId, name: change.column },
         { name: change.to },
       );
-      break;
+      return [tableId, ...(await dependents(writer, tableId))];
     case 'delete_column':
       await writer.dropColumn(change.table, change.column);
       await writer.remove(COLUMNS, { table_id: tableId, name: change.column });

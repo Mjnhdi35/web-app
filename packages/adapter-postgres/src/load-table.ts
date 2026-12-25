@@ -5,6 +5,7 @@ import {
   CONSTRAINTS,
   INDEX_COLUMNS,
   INDEXES,
+  RELATIONS,
   SCHEMA_STATE,
   TABLES,
   type Row,
@@ -48,6 +49,22 @@ export async function loadTable(db: Knex, name: string): Promise<TableDefinition
   const links = await where(CONSTRAINT_COLUMNS, 'constraint_id', valuesOf(constraints, 'id'));
   const indexes = await where(INDEXES, 'table_id', [table['id']]);
   const indexColumns = await where(INDEX_COLUMNS, 'index_id', valuesOf(indexes, 'id'));
+  const relations = await where(RELATIONS, 'table_id', [table['id']]);
+  const relationKeys = valuesOf(
+    relations.flatMap((r) => [{ id: r['constraint_id'] }, { id: r['through_constraint_id'] }]),
+    'id',
+  );
+  const relationConstraints = await where(CONSTRAINTS, 'id', relationKeys);
+  const relationLinks = await where(CONSTRAINT_COLUMNS, 'constraint_id', relationKeys);
+  const tableIds = [
+    ...valuesOf(constraints, 'referenced_table_id'),
+    ...valuesOf(relationConstraints, 'referenced_table_id'),
+    ...valuesOf(relationConstraints, 'table_id'),
+  ];
+  const columnIds = [
+    ...valuesOf(links, 'referenced_column_id'),
+    ...valuesOf(relationLinks, 'column_id'),
+  ];
   return buildTable({
     table,
     columns,
@@ -55,8 +72,11 @@ export async function loadTable(db: Knex, name: string): Promise<TableDefinition
     constraintColumns: links,
     indexes,
     indexColumns,
-    referencedTables: await where(TABLES, 'id', valuesOf(constraints, 'referenced_table_id')),
-    referencedColumns: await where(COLUMNS, 'id', valuesOf(links, 'referenced_column_id')),
+    relations,
+    relationConstraints,
+    relationLinks,
+    referencedTables: await where(TABLES, 'id', tableIds),
+    referencedColumns: await where(COLUMNS, 'id', columnIds),
   });
 }
 

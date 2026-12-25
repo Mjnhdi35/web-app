@@ -9,7 +9,7 @@ function store() {
   const put = (name: string, version: string) => {
     tables.set(name, {
       version,
-      definition: { name, columns: [], constraints: [], indexes: [] },
+      definition: { name, columns: [], constraints: [], indexes: [], relations: [] },
     });
   };
   return {
