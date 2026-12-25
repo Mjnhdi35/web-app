@@ -3,7 +3,7 @@ import type { Server } from 'node:http';
 import { createSandbox } from '@web-app/adapter-postgres/testing';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { createApp } from './app.ts';
-import { schemaRoutes } from './schema-routes.ts';
+import { addApiRoutes } from './routes.ts';
 import { createServices } from './services.ts';
 
 const url = process.env['DATABASE_URL'];
@@ -19,9 +19,7 @@ describe.skipIf(url === undefined)('schema API', () => {
     const sandbox = await createSandbox(url ?? '');
     discard = sandbox.discard;
     const services = createServices(sandbox.adapter);
-    const app = createApp({ adminToken, log: () => undefined }, (routes) => {
-      routes.use('/schema', schemaRoutes(services));
-    });
+    const app = createApp({ adminToken, log: () => undefined }, addApiRoutes(services));
     server = app.listen(0);
     await once(server, 'listening');
     const address = server.address();

@@ -1,6 +1,7 @@
 import { ValidationError } from '@web-app/core';
 import { Router } from 'express';
 import * as z from 'zod';
+import { bodyOf } from './body.ts';
 import type { Services } from './services.ts';
 
 // The changes themselves are checked by the core; this is only the envelope.
@@ -12,12 +13,6 @@ const applyBody = z.strictObject({
   }),
   confirmDataLoss: z.boolean().optional(),
 });
-
-function bodyOf<T>(schema: z.ZodType<T>, body: unknown, expected: string): T {
-  const result = schema.safeParse(body);
-  if (!result.success) throw new ValidationError([], `the body must be ${expected}`);
-  return result.data;
-}
 
 export function schemaRoutes({ schema, catalog }: Services): Router {
   const router = Router();

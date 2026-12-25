@@ -16,6 +16,8 @@ interface Entry {
 
 export interface DefinitionCache {
   get(name: string): Promise<TableDefinition | undefined>;
+  /** For an instance that has just changed the definitions itself. */
+  clear(): void;
 }
 
 /** Definitions loaded one table at a time, and reloaded only when that table's version moves. */
@@ -35,6 +37,10 @@ export function createDefinitionCache(
   };
 
   return {
+    clear() {
+      entries.clear();
+    },
+
     async get(name) {
       // Taken before asking, so the age never hides the time the question took.
       const askedAt = now();
