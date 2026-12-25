@@ -8,6 +8,7 @@ Headless backend for developers. Self-host it or use the hosted cloud.
 
 - Node.js 26.13.1 or later 26.x
 - pnpm 12.26.0
+- Docker with Compose, for PostgreSQL
 
 ## Getting started
 
@@ -16,6 +17,15 @@ pnpm install
 pnpm --filter @web-app/api dev
 curl http://localhost:3000/health
 ```
+
+## Database
+
+```sh
+docker compose up -d --wait
+pnpm --filter @web-app/api db:bootstrap
+```
+
+`db:bootstrap` creates the system tables described in `apps/api/bootstrap.json`. It changes nothing when they already exist.
 
 Development defaults come from `.env.example`. To override one, put it in a `.env` file at the root; for example `PORT=8080`.
 
@@ -39,7 +49,7 @@ pnpm run smoke
 
 ## Stack
 
-pnpm workspaces, TypeScript, Express 5. PostgreSQL through Knex is planned, with other SQL and NoSQL databases later. Decisions are recorded in [docs/adr](docs/adr).
+pnpm workspaces, TypeScript, Express 5. PostgreSQL through Knex, with other SQL and NoSQL databases later. Decisions are recorded in [docs/adr](docs/adr).
 
 ## License
 

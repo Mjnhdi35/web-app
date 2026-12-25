@@ -10,3 +10,11 @@ export function readConfig(env: NodeJS.ProcessEnv): Config {
   }
   return { port };
 }
+
+export function readDatabaseUrl(env: NodeJS.ProcessEnv): string {
+  const url = env['DATABASE_URL'];
+  if (url === undefined || !/^postgres(ql)?:\/\//.test(url)) {
+    throw new Error('DATABASE_URL must be a postgres:// URL');
+  }
+  return url;
+}
