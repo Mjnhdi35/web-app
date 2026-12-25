@@ -21,6 +21,8 @@ export function createConfig(tsconfigRootDir) {
         // An assertion needs an eslint-disable comment that states why.
         '@typescript-eslint/consistent-type-assertions': ['error', { assertionStyle: 'never' }],
         '@typescript-eslint/switch-exhaustiveness-check': 'error',
+        // Only a database adapter may import these; its own config turns the rule off.
+        'no-restricted-imports': ['error', { patterns: ['knex', 'knex/*', 'pg', 'pg/*'] }],
         'no-warning-comments': ['error', { terms: ['todo', 'fixme', 'xxx'], location: 'anywhere' }],
       },
     },

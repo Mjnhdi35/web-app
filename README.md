@@ -25,7 +25,7 @@ docker compose up -d --wait
 pnpm --filter @web-app/api db:bootstrap
 ```
 
-`db:bootstrap` creates the system tables described in `apps/api/bootstrap.json`. It changes nothing when they already exist.
+`db:bootstrap` creates the system tables described in `packages/core/bootstrap.json`. It changes nothing when they already exist.
 
 Development defaults come from `.env.example`. To override one, put it in a `.env` file at the root; for example `PORT=8080`.
 

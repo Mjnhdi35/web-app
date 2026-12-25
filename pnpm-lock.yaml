@@ -218,9 +218,37 @@ importers:
 
   apps/api:
     dependencies:
+      '@web-app/adapter-postgres':
+        specifier: workspace:*
+        version: link:../../packages/adapter-postgres
+      '@web-app/core':
+        specifier: workspace:*
+        version: link:../../packages/core
       express:
         specifier: ^5.3.0
         version: 5.3.0
+    devDependencies:
+      '@types/express':
+        specifier: ^5.0.6
+        version: 5.0.6
+      '@web-app/eslint-config':
+        specifier: workspace:*
+        version: link:../../tooling/eslint
+      '@web-app/tsconfig':
+        specifier: workspace:*
+        version: link:../../tooling/typescript
+      eslint:
+        specifier: 'catalog:'
+        version: 10.17.0
+      typescript:
+        specifier: 'catalog:'
+        version: 6.0.3
+
+  packages/adapter-postgres:
+    dependencies:
+      '@web-app/core':
+        specifier: workspace:*
+        version: link:../core
       knex:
         specifier: ^3.3.0
         version: 3.3.0(pg@8.23.1)
@@ -228,9 +256,21 @@ importers:
         specifier: ^8.23.1
         version: 8.23.1
     devDependencies:
-      '@types/express':
-        specifier: ^5.0.6
-        version: 5.0.6
+      '@web-app/eslint-config':
+        specifier: workspace:*
+        version: link:../../tooling/eslint
+      '@web-app/tsconfig':
+        specifier: workspace:*
+        version: link:../../tooling/typescript
+      eslint:
+        specifier: 'catalog:'
+        version: 10.17.0
+      typescript:
+        specifier: 'catalog:'
+        version: 6.0.3
+
+  packages/core:
+    devDependencies:
       '@web-app/eslint-config':
         specifier: workspace:*
         version: link:../../tooling/eslint

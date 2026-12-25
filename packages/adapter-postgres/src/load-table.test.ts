@@ -1,12 +1,10 @@
-import { readFileSync } from 'node:fs';
+import { readSystemModel } from '@web-app/core';
 import knex, { type Knex } from 'knex';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { createSystemTables } from './bootstrap.ts';
 import { loadTable } from './load-table.ts';
-import { parseSchema } from './schema.ts';
 
 const url = process.env['DATABASE_URL'];
-const file = new URL('../../bootstrap.json', import.meta.url);
 
 // Needs a real PostgreSQL. Everything happens in one transaction that is rolled back.
 describe.skipIf(url === undefined)('loadTable', () => {
@@ -18,7 +16,7 @@ describe.skipIf(url === undefined)('loadTable', () => {
     trx = await db.transaction();
     await trx.raw('create schema load_table_test');
     await trx.raw('set local search_path to load_table_test');
-    await createSystemTables(trx, parseSchema(JSON.parse(readFileSync(file, 'utf8'))));
+    await createSystemTables(trx, await readSystemModel());
   });
 
   afterAll(async () => {

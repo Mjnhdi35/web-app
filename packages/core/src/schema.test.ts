@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { parseSchema } from './schema.ts';
 
-const source = readFileSync(new URL('../../bootstrap.json', import.meta.url), 'utf8');
+const source = readFileSync(new URL('../bootstrap.json', import.meta.url), 'utf8');
 
 /** The real bootstrap file with one piece of text replaced. */
 function changed(from: string, to: string): unknown {

@@ -1,5 +1,5 @@
 import type { Knex } from 'knex';
-import { columnOf, COLUMNS, TABLES, type TableDefinition } from './schema.ts';
+import { columnOf, COLUMNS, TABLES, type TableDefinition } from '@web-app/core';
 
 /** One statement, so the table and its columns come from the same snapshot. */
 export async function loadTable(db: Knex, name: string): Promise<TableDefinition | undefined> {

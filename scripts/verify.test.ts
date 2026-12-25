@@ -66,6 +66,12 @@ describe('runSteps', () => {
 });
 
 describe('changedCode', () => {
+  it('counts files under packages/ as code', () => {
+    mkdirSync(join(root, 'packages'));
+    write('packages/c.ts', '');
+    expect(changedCode(root)).toEqual(['packages/c.ts']);
+  });
+
   it('lists changed and new code files, not documents', () => {
     write('docs/note.md', 'x');
     write('apps/README.md', 'x');
