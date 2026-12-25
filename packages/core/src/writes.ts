@@ -4,7 +4,13 @@ import type { Adapter, RecordWriter } from './adapter.ts';
 import { condition } from './changes.ts';
 import { checkValues } from './column-types.ts';
 import type { DefinitionCache } from './definition-cache.ts';
-import { AdapterError, SchemaError, ValidationError, type FieldError } from './errors.ts';
+import {
+  AdapterError,
+  SchemaError,
+  ValidationError,
+  type AdapterErrorKind,
+  type FieldError,
+} from './errors.ts';
 import { filterColumns, type Filter } from './filter.ts';
 import { valueSchema, type ColumnModel, type Row, type TableDefinition } from './schema.ts';
 
@@ -86,13 +92,22 @@ function problems(
   return found;
 }
 
+/** The other kinds are the server's failures, not a mistake in what was sent. */
+const causedByValues = new Set<AdapterErrorKind>([
+  'duplicate_value',
+  'missing_reference',
+  'value_required',
+  'check_failed',
+  'invalid_value',
+]);
+
 /** Database rules are only known to the database; say which fields they cover. */
 function inFields(
   error: unknown,
   definition: TableDefinition,
   path: (field: string) => string,
 ): unknown {
-  if (!(error instanceof AdapterError) || error.kind === 'unavailable') return error;
+  if (!(error instanceof AdapterError) || !causedByValues.has(error.kind)) return error;
   const constraint = definition.constraints.find((c) => c.name === error.constraint);
   const index = definition.indexes.find((i) => i.name === error.constraint);
   let columns: readonly string[] = error.column === undefined ? [] : [error.column];

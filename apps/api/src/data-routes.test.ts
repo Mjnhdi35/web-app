@@ -1,7 +1,8 @@
 import { once } from 'node:events';
 import type { Server } from 'node:http';
 import { createSandbox } from '@web-app/adapter-postgres/testing';
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { AdapterError, type Adapter } from '@web-app/core';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createApp } from './app.ts';
 import { addApiRoutes } from './routes.ts';
 import { createServices } from './services.ts';
@@ -46,10 +47,12 @@ describe.skipIf(url === undefined)('data API', () => {
   let server: Server;
   let base: string;
   let discard: () => Promise<void>;
+  let adapter: Adapter;
 
   beforeEach(async () => {
     const sandbox = await createSandbox(url ?? '');
     discard = sandbox.discard;
+    adapter = sandbox.adapter;
     const services = createServices(sandbox.adapter);
     const app = createApp({ adminToken, log: () => undefined }, addApiRoutes(services));
     server = app.listen(0);
@@ -83,6 +86,43 @@ describe.skipIf(url === undefined)('data API', () => {
 
   const create = (table: string, records: unknown[]) => call('POST', `/data/${table}`, { records });
   const list = (table: string, query: object = {}) => call('POST', `/data/${table}/query`, query);
+
+  it('answers 500 and logs when the database fails a write', async () => {
+    const failure = new AdapterError('other', 'the database refused the operation (code 53100)');
+    const fail = () => Promise.reject(failure);
+    const app = createApp(
+      { adminToken, log: () => undefined },
+      addApiRoutes(
+        createServices({
+          ...adapter,
+          writeRecords: (work) => work({ insert: fail, update: fail, delete: fail }),
+        }),
+      ),
+    );
+    const broken = app.listen(0);
+    await once(broken, 'listening');
+    const address = broken.address();
+    if (address === null || typeof address === 'string') throw new Error('no TCP address');
+    const logged = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    const statusOf = async (method: string, path: string, body?: unknown) => {
+      const response = await fetch(`http://127.0.0.1:${String(address.port)}${path}`, {
+        method,
+        headers: { authorization: `Bearer ${adminToken}`, 'content-type': 'application/json' },
+        ...(body === undefined ? {} : { body: JSON.stringify(body) }),
+      });
+      return response.status;
+    };
+
+    await expect(statusOf('POST', '/data/product', { records: [{ title: 'tea' }] })).resolves.toBe(
+      500,
+    );
+    await expect(statusOf('PATCH', '/data/product/1', { title: 'cup' })).resolves.toBe(500);
+    await expect(statusOf('DELETE', '/data/product/1')).resolves.toBe(500);
+    expect(logged.mock.calls).toEqual([[failure], [failure], [failure]]);
+
+    logged.mockRestore();
+    broken.close();
+  });
 
   it('U9 and U10: saves an order with its items, or nothing, and lists it', async () => {
     await expect(create('product', [{ title: 'tea' }])).resolves.toEqual({
