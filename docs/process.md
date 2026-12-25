@@ -16,6 +16,10 @@ Configuration cannot block these.
 | [13]    | Starts a new session for a new task                                                               |
 | [20]    | Reads a permission prompt before allowing it                                                      |
 
+## Open tasks for the owner
+
+- Make `scripts/guard.ts` ask before a recursive delete instead of refusing it, and move the three folder delete cases in `scripts/guard.test.ts` from refused to asked. The rules only require approval for a delete, so refusing is stricter than they are. Refuse stays for the other commands. The agent does not loosen its own guard, so the owner makes this edit (noted 2026-12-26).
+
 ## Changing agent configuration
 
 - The owner approves every change to `.claude/` and any `CLAUDE.md`, through a pull request.
