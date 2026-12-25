@@ -33,3 +33,6 @@ docker-compose.override.yml
 .idea/
 .DS_Store
 Thumbs.db
+
+# skill eval output
+.claude/skills/*/evals/results/
