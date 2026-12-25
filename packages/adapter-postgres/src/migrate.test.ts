@@ -58,7 +58,7 @@ describe.skipIf(url === undefined)('migrate', () => {
 
   it('brings an empty database to the current model', async () => {
     await emptySchema();
-    await expect(migrate(trx)).resolves.toEqual(['001-system-tables']);
+    await expect(migrate(trx)).resolves.toEqual(['001-system-tables', '002-users']);
     for (const { name, columns, constraints, indexes, relations, rows } of model) {
       const definition = { name, columns, constraints, indexes, relations };
       await expect(loadTable(trx, name)).resolves.toEqual(definition);
@@ -77,6 +77,18 @@ describe.skipIf(url === undefined)('migrate', () => {
     const fresh = await emptySchema();
     await migrate(trx, [...migrations, later]);
     await expect(shapeOf(fresh)).resolves.toEqual(olderShape);
+  });
+
+  it('adds the user tables to a database that already holds user tables', async () => {
+    await emptySchema();
+    await migrate(trx, migrations.slice(0, 1));
+    // Takes the ids a fresh database would give to sys_users.
+    await trx('sys_tables').insert([{ name: 'product' }, { name: 'order' }]);
+    await expect(migrate(trx)).resolves.toEqual(['002-users']);
+    for (const name of ['sys_users', 'sys_sessions', 'sys_tokens']) {
+      const expected = model.find((table) => table.name === name);
+      await expect(loadTable(trx, name)).resolves.toMatchObject({ columns: expected?.columns });
+    }
   });
 
   it('refuses system tables that no migration made', async () => {

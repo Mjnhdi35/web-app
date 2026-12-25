@@ -1,6 +1,6 @@
 # 0006. Users, sessions and machine tokens
 
-- Status: Proposed
+- Status: Accepted (by the owner, 2026-12-26)
 - Date: 2026-12-25
 
 ## Context

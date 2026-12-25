@@ -1,6 +1,6 @@
 import { createPostgresAdapter } from '@web-app/adapter-postgres';
 import { createApp } from './app.ts';
-import { readConfig, readDatabaseUrl } from './config.ts';
+import { readConfig, readDatabaseUrl, readSessionDays } from './config.ts';
 import { addApiRoutes } from './routes.ts';
 import { createServices } from './services.ts';
 import { shutdown } from './shutdown.ts';
@@ -13,8 +13,8 @@ const { port, adminToken } = readConfig(process.env);
 
 // Connects when first used, so the server answers /health while the database is away.
 const adapter = createPostgresAdapter(readDatabaseUrl(process.env));
-const services = createServices(adapter);
-const app = createApp({ adminToken }, addApiRoutes(services));
+const services = createServices(adapter, { sessionDays: readSessionDays(process.env) });
+const app = createApp({ adminToken, auth: services.auth }, addApiRoutes(services));
 
 const server = app.listen(port, (error) => {
   if (error) throw error;

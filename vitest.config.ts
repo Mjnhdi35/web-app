@@ -6,7 +6,6 @@ export default defineConfig({
   test: {
     include: ['apps/*/src/**/*.test.ts', 'packages/*/src/**/*.test.ts', 'scripts/**/*.test.ts'],
     globalSetup: './scripts/require-database.ts',
-    // Database test files share one lock for schema changes, so they cannot run side by side.
-    fileParallelism: false,
+    setupFiles: './packages/adapter-postgres/src/test-database.ts',
   },
 });

@@ -4,11 +4,11 @@ There is no staging or production environment yet. What follows for them is what
 
 ## Databases
 
-| Database   | Where                                              | Who has the credential        |
-| ---------- | -------------------------------------------------- | ----------------------------- |
-| Develop    | `docker compose`, port 55432, public password      | Anyone with the repository    |
-| Test       | The same server; tests roll back or remove theirs  | The same; CI has its own      |
-| Production | Its own server, never reachable from a dev machine | The owner and the running app |
+| Database   | Where                                                        | Who has the credential        |
+| ---------- | ------------------------------------------------------------ | ----------------------------- |
+| Develop    | `docker compose`, port 55432, public password                | Anyone with the repository    |
+| Test       | The same server, one `app_test_<n>` database per test worker | The same; CI has its own      |
+| Production | Its own server, never reachable from a dev machine           | The owner and the running app |
 
 A production credential is never written to this workspace, its `.env` files or a shell the agent uses. The agent gets no access to production.
 

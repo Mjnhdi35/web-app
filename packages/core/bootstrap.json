@@ -21,7 +21,10 @@
       "description": "Versions: the row without a table is the whole schema"
     },
     { "id": 9, "name": "sys_schema_changes", "description": "History of definition changes" },
-    { "id": 10, "name": "sys_schema_change_steps", "description": "The steps of a change" }
+    { "id": 10, "name": "sys_schema_change_steps", "description": "The steps of a change" },
+    { "id": 11, "name": "sys_users", "description": "Operators and end users" },
+    { "id": 12, "name": "sys_sessions", "description": "Signed-in people" },
+    { "id": 13, "name": "sys_tokens", "description": "Tokens of programs" }
   ],
   "sys_columns": [
     {
@@ -503,7 +506,135 @@
       "length": 63,
       "nullable": false
     },
-    { "id": 59, "table_id": 10, "name": "error", "position": 6, "type": "text", "nullable": true }
+    { "id": 59, "table_id": 10, "name": "error", "position": 6, "type": "text", "nullable": true },
+    {
+      "id": 60,
+      "table_id": 11,
+      "name": "id",
+      "position": 1,
+      "type": "integer",
+      "nullable": false,
+      "generation": "identity"
+    },
+    {
+      "id": 61,
+      "table_id": 11,
+      "name": "email",
+      "position": 2,
+      "type": "string",
+      "length": 254,
+      "nullable": false
+    },
+    {
+      "id": 62,
+      "table_id": 11,
+      "name": "password_hash",
+      "position": 3,
+      "type": "string",
+      "length": 255,
+      "nullable": false
+    },
+    {
+      "id": 63,
+      "table_id": 11,
+      "name": "disabled",
+      "position": 4,
+      "type": "boolean",
+      "nullable": false
+    },
+    {
+      "id": 64,
+      "table_id": 11,
+      "name": "failed_sign_ins",
+      "position": 5,
+      "type": "integer",
+      "nullable": false
+    },
+    {
+      "id": 65,
+      "table_id": 11,
+      "name": "locked_until",
+      "position": 6,
+      "type": "datetime",
+      "nullable": true
+    },
+    {
+      "id": 66,
+      "table_id": 12,
+      "name": "id",
+      "position": 1,
+      "type": "integer",
+      "nullable": false,
+      "generation": "identity"
+    },
+    {
+      "id": 67,
+      "table_id": 12,
+      "name": "user_id",
+      "position": 2,
+      "type": "integer",
+      "nullable": false
+    },
+    {
+      "id": 68,
+      "table_id": 12,
+      "name": "token_digest",
+      "position": 3,
+      "type": "string",
+      "length": 64,
+      "nullable": false
+    },
+    {
+      "id": 69,
+      "table_id": 12,
+      "name": "expires_at",
+      "position": 4,
+      "type": "datetime",
+      "nullable": false
+    },
+    {
+      "id": 70,
+      "table_id": 13,
+      "name": "id",
+      "position": 1,
+      "type": "integer",
+      "nullable": false,
+      "generation": "identity"
+    },
+    {
+      "id": 71,
+      "table_id": 13,
+      "name": "user_id",
+      "position": 2,
+      "type": "integer",
+      "nullable": false
+    },
+    {
+      "id": 72,
+      "table_id": 13,
+      "name": "name",
+      "position": 3,
+      "type": "string",
+      "length": 100,
+      "nullable": false
+    },
+    {
+      "id": 73,
+      "table_id": 13,
+      "name": "token_digest",
+      "position": 4,
+      "type": "string",
+      "length": 64,
+      "nullable": false
+    },
+    {
+      "id": 74,
+      "table_id": 13,
+      "name": "expires_at",
+      "position": 5,
+      "type": "datetime",
+      "nullable": true
+    }
   ],
   "sys_constraints": [
     { "id": 1, "table_id": 1, "name": "sys_tables_pkey", "kind": "primary_key" },
@@ -874,6 +1005,28 @@
       "name": "sys_schema_change_steps_position_check",
       "kind": "check",
       "condition": { "column_id": 56, "op": "gte", "value": 1 }
+    },
+    { "id": 56, "table_id": 11, "name": "sys_users_pkey", "kind": "primary_key" },
+    { "id": 57, "table_id": 12, "name": "sys_sessions_pkey", "kind": "primary_key" },
+    { "id": 58, "table_id": 13, "name": "sys_tokens_pkey", "kind": "primary_key" },
+    { "id": 59, "table_id": 11, "name": "sys_users_email_key", "kind": "unique" },
+    { "id": 60, "table_id": 12, "name": "sys_sessions_token_digest_key", "kind": "unique" },
+    {
+      "id": 61,
+      "table_id": 12,
+      "name": "sys_sessions_user_id_fkey",
+      "kind": "foreign_key",
+      "referenced_table_id": 11,
+      "on_delete": "cascade"
+    },
+    { "id": 62, "table_id": 13, "name": "sys_tokens_token_digest_key", "kind": "unique" },
+    {
+      "id": 63,
+      "table_id": 13,
+      "name": "sys_tokens_user_id_fkey",
+      "kind": "foreign_key",
+      "referenced_table_id": 11,
+      "on_delete": "cascade"
     }
   ],
   "sys_constraint_columns": [
@@ -922,7 +1075,15 @@
     { "id": 43, "constraint_id": 47, "column_id": 44, "referenced_column_id": 1, "position": 1 },
     { "id": 44, "constraint_id": 52, "column_id": 55, "position": 1 },
     { "id": 45, "constraint_id": 52, "column_id": 56, "position": 2 },
-    { "id": 46, "constraint_id": 53, "column_id": 55, "referenced_column_id": 46, "position": 1 }
+    { "id": 46, "constraint_id": 53, "column_id": 55, "referenced_column_id": 46, "position": 1 },
+    { "id": 47, "constraint_id": 56, "column_id": 60, "position": 1 },
+    { "id": 48, "constraint_id": 57, "column_id": 66, "position": 1 },
+    { "id": 49, "constraint_id": 58, "column_id": 70, "position": 1 },
+    { "id": 50, "constraint_id": 59, "column_id": 61, "position": 1 },
+    { "id": 51, "constraint_id": 60, "column_id": 68, "position": 1 },
+    { "id": 52, "constraint_id": 61, "column_id": 67, "referenced_column_id": 60, "position": 1 },
+    { "id": 53, "constraint_id": 62, "column_id": 73, "position": 1 },
+    { "id": 54, "constraint_id": 63, "column_id": 71, "referenced_column_id": 60, "position": 1 }
   ],
   "sys_relations": [],
   "sys_indexes": [
@@ -946,7 +1107,9 @@
       "name": "sys_relations_through_constraint_id_idx",
       "is_unique": false
     },
-    { "id": 6, "table_id": 7, "name": "sys_index_columns_column_id_idx", "is_unique": false }
+    { "id": 6, "table_id": 7, "name": "sys_index_columns_column_id_idx", "is_unique": false },
+    { "id": 7, "table_id": 12, "name": "sys_sessions_user_id_idx", "is_unique": false },
+    { "id": 8, "table_id": 13, "name": "sys_tokens_user_id_idx", "is_unique": false }
   ],
   "sys_index_columns": [
     { "id": 1, "index_id": 1, "column_id": 20, "position": 1, "descending": false },
@@ -954,9 +1117,14 @@
     { "id": 3, "index_id": 3, "column_id": 26, "position": 1, "descending": false },
     { "id": 4, "index_id": 4, "column_id": 31, "position": 1, "descending": false },
     { "id": 5, "index_id": 5, "column_id": 33, "position": 1, "descending": false },
-    { "id": 6, "index_id": 6, "column_id": 40, "position": 1, "descending": false }
+    { "id": 6, "index_id": 6, "column_id": 40, "position": 1, "descending": false },
+    { "id": 7, "index_id": 7, "column_id": 67, "position": 1, "descending": false },
+    { "id": 8, "index_id": 8, "column_id": 71, "position": 1, "descending": false }
   ],
   "sys_schema_state": [{ "id": 1, "version": 0 }],
   "sys_schema_changes": [],
-  "sys_schema_change_steps": []
+  "sys_schema_change_steps": [],
+  "sys_users": [],
+  "sys_sessions": [],
+  "sys_tokens": []
 }

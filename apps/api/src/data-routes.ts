@@ -2,6 +2,7 @@ import { SchemaError, ValidationError, type Target } from '@web-app/core';
 import { Router } from 'express';
 import * as z from 'zod';
 import { bodyOf } from './body.ts';
+import { idOf } from './id.ts';
 import type { Services } from './services.ts';
 
 const createBody = z.strictObject({ records: z.array(z.unknown()) });
@@ -12,11 +13,6 @@ const page = z.strictObject({
   limit: z.coerce.number().optional(),
   offset: z.coerce.number().optional(),
 });
-
-function idOf(value: string): number {
-  if (!/^\d{1,15}$/.test(value)) throw new ValidationError([], 'the id is a number');
-  return Number(value);
-}
 
 /** The core refuses anything that is not `{ ids }` or `{ filter }`. */
 function targetOf(body: unknown): Target {
