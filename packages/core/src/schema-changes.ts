@@ -1,6 +1,6 @@
 import type { Adapter } from './adapter.ts';
 import { raiseVersions, record, runStep, systemTables, type Outcome } from './apply.ts';
-import { parseChanges, type SchemaChange } from './changes.ts';
+import { parseChanges, type Change, type SchemaChange } from './changes.ts';
 import { AdapterError, SchemaError } from './errors.ts';
 import { buildPlan, readVersion, type Plan } from './planner.ts';
 
@@ -14,6 +14,17 @@ export interface SchemaChanges {
     },
     options?: { readonly confirmDataLoss?: boolean; readonly actorId?: number },
   ): Promise<{ readonly version: number }>;
+}
+
+/** Every table whose records a plan may count or alter. */
+function tablesOf(changes: readonly Change[]): string[] {
+  const names = changes.flatMap((change) => [
+    change.table,
+    ...(change.kind === 'add_relation' ? [change.target] : []),
+    ...(change.kind === 'add_many_to_many' ? [change.through] : []),
+  ]);
+  // One order for everyone, so two lockers cannot wait for each other.
+  return [...new Set(names)].filter((name) => !name.startsWith('sys_')).sort();
 }
 
 export function createSchemaChanges(adapter: Adapter): SchemaChanges {
@@ -41,6 +52,8 @@ export function createSchemaChanges(adapter: Adapter): SchemaChanges {
               'conflict',
             );
           }
+          // A record written after the count would be lost without being confirmed.
+          await writer.lockTables(tablesOf(changes));
           // Built again under the lock: the plan given to us is not trusted.
           checked = await buildPlan(writer, changes);
           if (checked.destructive && !confirmDataLoss) {

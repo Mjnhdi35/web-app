@@ -96,6 +96,17 @@ export function schemaWriter(db: Knex): SchemaWriter {
     execute(db, `${db.raw('alter table ??', [table]).toQuery()} ${rest}`);
   return {
     ...schemaReader(db),
+    lockTables: async (names) => {
+      for (const name of names) {
+        const answer: { rows: { found: boolean }[] } = await db.raw(
+          'select to_regclass(quote_ident(?)) is not null as found',
+          [name],
+        );
+        if (answer.rows[0]?.found === true) {
+          await db.raw('lock table ?? in access exclusive mode', [name]);
+        }
+      }
+    },
     insert: async (table, record) => {
       const rows = await selectRows(
         db(table.name).insert(toDriver(table, record)).returning('id'),

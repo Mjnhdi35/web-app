@@ -455,4 +455,86 @@ describe.skipIf(url === undefined)('schema changes', () => {
     expect(said).toEqual([false, false, false, false, false, true, true]);
     expect(rewritten).toEqual(said);
   });
+
+  it('refuses a relation that reaches a system table', async () => {
+    await apply(shop);
+    const relation = {
+      kind: 'add_relation',
+      table: 'order_item',
+      column: 'order_id',
+      target: 'sys_tables',
+      name: 'owner',
+      onDelete: 'cascade',
+    } as const;
+    await expect(schema.plan([relation])).rejects.toThrow('system tables');
+    const many = {
+      kind: 'add_many_to_many',
+      table: 'product',
+      through: 'sys_constraints',
+      column: 'table_id',
+      targetColumn: 'referenced_table_id',
+      name: 'links',
+    } as const;
+    await expect(schema.plan([many])).rejects.toThrow('system tables');
+  });
+
+  it('locks the tables of a change before it counts their records', async () => {
+    await apply(shop);
+    await trx('product').insert({ title: 'tea' });
+    const calls: string[] = [];
+    const real = adapterFor(trx);
+    const watched = createSchemaChanges({
+      ...real,
+      changeSchema: (work) =>
+        real.changeSchema((writer) =>
+          work({
+            ...writer,
+            lockTables: async (names) => {
+              calls.push(`lock ${names.join(', ')}`);
+              await writer.lockTables(names);
+            },
+            countRows: (table, column) => {
+              calls.push(`count ${table}`);
+              return writer.countRows(table, column);
+            },
+          }),
+        ),
+    });
+    const plan = await schema.plan([{ kind: 'delete_column', table: 'product', column: 'title' }]);
+    await watched.apply(plan, { confirmDataLoss: true });
+    expect(calls).toEqual(['lock product', 'count product']);
+  });
+});
+
+// Two sessions must see the same table, so this one is committed and then removed.
+describe.skipIf(url === undefined)('table locks', () => {
+  const probe = `lock_probe_${String(process.pid)}`;
+  let db: Knex;
+
+  beforeAll(async () => {
+    db = knex({ client: 'pg', connection: url ?? '' });
+    await db.schema.createTable(probe, (table) => {
+      table.increments();
+    });
+  });
+
+  afterAll(async () => {
+    await db.schema.dropTableIfExists(probe);
+    await db.destroy();
+  });
+
+  it('wait for a write that is under way, then count it', async () => {
+    const writing = await db.transaction();
+    await writing.raw('insert into ?? default values', [probe]);
+    let locked = false;
+    const counted = adapterFor(db).changeSchema(async (writer) => {
+      await writer.lockTables([probe, 'no_such_table']);
+      locked = true;
+      return writer.countRows(probe);
+    });
+    await new Promise((resolve) => setTimeout(resolve, 300));
+    expect(locked).toBe(false);
+    await writing.commit();
+    await expect(counted).resolves.toBe(1);
+  });
 });
