@@ -1,7 +1,7 @@
 import { readSystemModel, type TableModel } from '@web-app/core';
 import knex, { type Knex } from 'knex';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { loadTable } from './load-table.ts';
+import { loadTable, tableVersion } from './load-table.ts';
 import { migrate } from './migrate.ts';
 
 const url = process.env['DATABASE_URL'];
@@ -37,6 +37,27 @@ describe.skipIf(url === undefined)('system tables', () => {
       const definition = { name, columns, constraints, indexes };
       await expect(loadTable(trx, name)).resolves.toEqual(definition);
     }
+  });
+
+  it('reads only records it found by a key', async () => {
+    const statements: string[] = [];
+    const collect = (query: { sql: string }) => statements.push(query.sql);
+    trx.on('query', collect);
+    await loadTable(trx, 'sys_relations');
+    trx.removeListener('query', collect);
+    expect(statements.length).toBeGreaterThan(0);
+    for (const sql of statements) expect(sql).toMatch(/ where "(id|name|\w+_id)" in /);
+  });
+
+  it('changes the version of a table when its state row does', async () => {
+    const before = await tableVersion(trx, 'sys_indexes');
+    await expect(tableVersion(trx, 'sys_indexes')).resolves.toBe(before);
+    await trx.raw(
+      `insert into sys_schema_state (table_id, version)
+       select id, 1 from sys_tables where name = 'sys_indexes'`,
+    );
+    await expect(tableVersion(trx, 'sys_indexes')).resolves.not.toBe(before);
+    await expect(tableVersion(trx, 'sys_missing')).resolves.toBeUndefined();
   });
 
   it('returns nothing for an unknown table', async () => {

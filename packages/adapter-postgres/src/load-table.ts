@@ -5,6 +5,7 @@ import {
   CONSTRAINTS,
   INDEX_COLUMNS,
   INDEXES,
+  SCHEMA_STATE,
   TABLES,
   type Row,
   type TableDefinition,
@@ -52,4 +53,14 @@ export async function loadTable(db: Knex, name: string): Promise<TableDefinition
     referencedTables: await where(TABLES, 'id', valuesOf(constraints, 'referenced_table_id')),
     referencedColumns: await where(COLUMNS, 'id', valuesOf(links, 'referenced_column_id')),
   });
+}
+
+/** Two indexed lookups in one statement. A table without a state row is at version 0. */
+export async function tableVersion(db: Knex, name: string): Promise<string | undefined> {
+  const row: unknown = await db({ t: TABLES })
+    .leftJoin({ s: SCHEMA_STATE }, 's.table_id', 't.id')
+    .where('t.name', name)
+    .first('t.id', 's.version');
+  if (!isRow(row)) return undefined;
+  return `${String(toKey(row['id']))}:${String(toKey(row['version'] ?? 0))}`;
 }
