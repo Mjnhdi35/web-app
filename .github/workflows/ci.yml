@@ -35,9 +35,15 @@ jobs:
           node-version-file: .nvmrc
           cache: pnpm
       - run: pnpm install --frozen-lockfile
+      - run: node scripts/check-licenses.ts
       - run: pnpm run format:check
       - run: pnpm run lint
       - run: pnpm run typecheck
+      - name: report duplicated code
+        run: |
+          report=$(pnpm --silent run duplicates)
+          echo "$report"
+          if echo "$report" | grep -q '^Clone found'; then echo "::warning::Duplicated code, see the log of this step."; fi
       - run: pnpm run test
       - run: pnpm run build
 
@@ -52,7 +58,20 @@ jobs:
         with:
           node-version-file: .nvmrc
           package-manager-cache: false
+      - name: scan the new commits for secrets
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        run: |
+          curl -sSfL -o "$RUNNER_TEMP/gitleaks.tar.gz" https://github.com/gitleaks/gitleaks/releases/download/v8.30.1/gitleaks_8.30.1_linux_x64.tar.gz
+          echo "551f6fc83ea457d62a0d98237cbad105af8d557003051f41f3e7ca7b3f2470eb  $RUNNER_TEMP/gitleaks.tar.gz" | sha256sum -c -
+          tar -xzf "$RUNNER_TEMP/gitleaks.tar.gz" -C "$RUNNER_TEMP" gitleaks
+          "$RUNNER_TEMP/gitleaks" git --redact --no-banner --log-opts="$BASE_SHA..$HEAD_SHA"
       - run: node scripts/check-commit-messages.ts
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+      - run: node scripts/check-pull-request.ts
         env:
           BASE_SHA: ${{ github.event.pull_request.base.sha }}
           HEAD_SHA: ${{ github.event.pull_request.head.sha }}

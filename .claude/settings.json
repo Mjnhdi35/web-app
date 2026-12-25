@@ -28,7 +28,19 @@
       "PowerShell(docker compose down *)",
       "PowerShell(docker volume rm *)",
       "PowerShell(docker volume prune *)",
-      "PowerShell(docker system prune *)"
+      "PowerShell(docker system prune *)",
+      "Bash(pnpm add *)",
+      "Bash(pnpm update *)",
+      "Bash(pnpm remove *)",
+      "Bash(pnpm dlx *)",
+      "Bash(npm install *)",
+      "Bash(npx *)",
+      "PowerShell(pnpm add *)",
+      "PowerShell(pnpm update *)",
+      "PowerShell(pnpm remove *)",
+      "PowerShell(pnpm dlx *)",
+      "PowerShell(npm install *)",
+      "PowerShell(npx *)"
     ],
     "deny": [
       "Agent",
@@ -38,7 +50,18 @@
       "Read(**/.env.development)",
       "Read(**/.env.test)",
       "Read(**/.env.staging)",
-      "Read(**/.env.production)"
+      "Read(**/.env.production)",
+      "Read(**/.env.dev)",
+      "Read(**/.env.prod)",
+      "Edit(**/.env)",
+      "Edit(**/.env.local)",
+      "Edit(**/.env.*.local)",
+      "Edit(**/.env.dev)",
+      "Edit(**/.env.prod)",
+      "Edit(**/.env.development)",
+      "Edit(**/.env.test)",
+      "Edit(**/.env.staging)",
+      "Edit(**/.env.production)"
     ]
   },
   "hooks": {
@@ -59,6 +82,57 @@
           {
             "type": "command",
             "command": "node \"$CLAUDE_PROJECT_DIR/.claude/hooks/block-attribution.ts\""
+          }
+        ]
+      },
+      {
+        "matcher": "Bash|PowerShell|Read|Edit|Write|Grep",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node \"$CLAUDE_PROJECT_DIR/.claude/hooks/guard.ts\""
+          }
+        ]
+      }
+    ],
+    "UserPromptSubmit": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node \"$CLAUDE_PROJECT_DIR/.claude/hooks/package-context.ts\""
+          }
+        ]
+      }
+    ],
+    "PostToolUse": [
+      {
+        "matcher": "Bash|PowerShell|Grep|Glob",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node \"$CLAUDE_PROJECT_DIR/.claude/hooks/package-context.ts\""
+          }
+        ]
+      }
+    ],
+    "InstructionsLoaded": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node \"$CLAUDE_PROJECT_DIR/.claude/hooks/package-context.ts\""
+          }
+        ]
+      }
+    ],
+    "SessionStart": [
+      {
+        "matcher": "compact",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node \"$CLAUDE_PROJECT_DIR/.claude/hooks/package-context.ts\""
           }
         ]
       }

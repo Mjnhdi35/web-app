@@ -13,6 +13,12 @@ interface Step {
 const tailLines = 30;
 const lineLength = 200;
 
+// The database tests skip themselves without DATABASE_URL, so a skip would pass unchecked.
+const skippedHelp = `Skipped tests fail this check. The database tests need DATABASE_URL:
+  docker compose up -d --wait
+  DATABASE_URL=postgres://app:app@127.0.0.1:55432/app pnpm run verify                  # Bash
+  $env:DATABASE_URL='postgres://app:app@127.0.0.1:55432/app'; pnpm run verify          # PowerShell`;
+
 export function runSteps(steps: Step[], root: string): { passed: boolean; report: string } {
   mkdirSync(join(root, '.logs'), { recursive: true });
   const report: string[] = [];
@@ -36,9 +42,13 @@ export function runSteps(steps: Step[], root: string): { passed: boolean; report
     if (result.status !== 0) {
       const tail = output.trimEnd().split(/\r?\n/).slice(-tailLines);
       report.push(...tail.map((line) => line.slice(0, lineLength)));
-      report.push(`Full log: .logs/${name}.log`);
-      return { passed: false, report: report.join('\n') };
+    } else if (tests && /\d+ skipped/.test(tests)) {
+      report.push(skippedHelp);
+    } else {
+      continue;
     }
+    report.push(`Full log: .logs/${name}.log`);
+    return { passed: false, report: report.join('\n') };
   }
   return { passed: true, report: report.join('\n') };
 }

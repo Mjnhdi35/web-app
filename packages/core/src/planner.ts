@@ -172,6 +172,16 @@ export async function buildPlan(reader: SchemaReader, changes: readonly Change[]
     if (change.kind !== 'create_table' && change.table.startsWith('sys_')) {
       throw new SchemaError(`${change.table}: system tables cannot be changed`);
     }
+    // A foreign key into a system table could cascade or block where no preview counts it.
+    const other =
+      change.kind === 'add_relation'
+        ? change.target
+        : change.kind === 'add_many_to_many'
+          ? change.through
+          : undefined;
+    if (other?.startsWith('sys_')) {
+      throw new SchemaError(`${other}: relations cannot reach system tables`);
+    }
     switch (change.kind) {
       case 'create_table': {
         await free(change.table);

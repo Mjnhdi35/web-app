@@ -24,6 +24,29 @@ export function createConfig(tsconfigRootDir) {
         // Only a database adapter may import these; its own config turns the rule off.
         'no-restricted-imports': ['error', { patterns: ['knex', 'knex/*', 'pg', 'pg/*'] }],
         'no-warning-comments': ['error', { terms: ['todo', 'fixme', 'xxx'], location: 'anywhere' }],
+        'no-restricted-syntax': [
+          'error',
+          {
+            selector:
+              'MemberExpression[object.name=/^(it|test|describe)$/][property.name=/^(only|skip|todo)$/]',
+            message: 'A focused or skipped test hides the others. Fix the test or ask the owner.',
+          },
+          {
+            selector:
+              'MemberExpression[object.object.name=/^(it|test|describe)$/][property.name=/^(only|skip|todo)$/]',
+            message: 'A focused or skipped test hides the others. Fix the test or ask the owner.',
+          },
+          {
+            // no-empty lets a comment through.
+            selector: 'CatchClause > BlockStatement[body.length=0]',
+            message: 'Handle the error or let it propagate.',
+          },
+          {
+            selector:
+              "CallExpression[callee.property.name='catch'] > :function > BlockStatement[body.length=0]",
+            message: 'Handle the error or let it propagate.',
+          },
+        ],
       },
     },
     prettier,

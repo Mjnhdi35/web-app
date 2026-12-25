@@ -33,12 +33,14 @@ describe('isAttributedCommand', () => {
     expect(isAttributedCommand(command)).toBe(true);
   });
 
-  it.each(['git commit -m "feat: x"', `rg "${trailer}"`, 'git log --grep commit'])(
-    'ignores %j',
-    (command) => {
-      expect(isAttributedCommand(command)).toBe(false);
-    },
-  );
+  it.each([
+    'git commit -m "feat: x"',
+    'git commit -m "docs: files are generated with tsc"',
+    `rg "${trailer}"`,
+    'git log --grep commit',
+  ])('ignores %j', (command) => {
+    expect(isAttributedCommand(command)).toBe(false);
+  });
 });
 
 describe('block-attribution hook', () => {

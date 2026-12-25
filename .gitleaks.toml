@@ -1,0 +1,20 @@
+# The default rules cover provider keys. These add the two secrets this project has of its own.
+[extend]
+useDefault = true
+
+[[rules]]
+id = "postgres-url-password"
+description = "Database URL with a password"
+regex = '''postgres(?:ql)?://[^\s:/@'"`]+:[^\s@'"`$<]+@[^\s'"`]+'''
+keywords = ["postgres"]
+
+# Public values of the local development, CI and smoke databases.
+[[rules.allowlists]]
+regexTarget = "match"
+regexes = ['''://(app:app|smoke:smoke)@127\.0\.0\.1:''']
+
+[[rules]]
+id = "admin-token"
+description = "Administrator token"
+regex = '''ADMIN_TOKEN["']?\s*[=:]\s*["']?[A-Za-z0-9+/_-]{32,}'''
+keywords = ["admin_token"]

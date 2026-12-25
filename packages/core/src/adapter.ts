@@ -37,6 +37,8 @@ export interface SchemaReader {
 }
 
 export interface SchemaWriter extends SchemaReader {
+  /** Keeps other writes out of these tables until the change ends; unknown names are skipped. */
+  lockTables(names: readonly string[]): Promise<void>;
   /** Returns the id the database gave the record. */
   insert(table: TableDefinition, record: Row): Promise<number>;
   update(table: TableDefinition, where: Where, values: Row): Promise<void>;

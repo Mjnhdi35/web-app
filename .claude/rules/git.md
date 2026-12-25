@@ -1,6 +1,9 @@
 # Git
 
+<!-- prevents: 21, 22, 23 -->
+
 - Branch from `main` as `<feat|fix|refactor|test|docs|chore>/<short-description>`. No work on `main`, no worktrees.
+- Keep a pull request under 400 changed lines where the work can be split; CI warns above that.
 - One purpose per commit. Stage by path and read `git diff --staged` before committing.
 - No `Co-authored-by` or `Generated with` lines in commits or pull requests.
 - Commit on `main`, push, merge and opening a pull request happen only when the current request says so.
