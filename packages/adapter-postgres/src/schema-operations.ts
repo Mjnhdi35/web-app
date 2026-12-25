@@ -1,19 +1,27 @@
-import type { ColumnModel, SchemaReader, SchemaWriter } from '@web-app/core';
+import {
+  keepsStorage,
+  type ColumnModel,
+  type SchemaReader,
+  type SchemaWriter,
+} from '@web-app/core';
 import type { Knex } from 'knex';
-import { sqlType, toDriver } from './bootstrap.ts';
+import { addConstraint, createIndex, sqlType, toDriver } from './bootstrap.ts';
+import { conditionSql } from './condition.ts';
 import { loadTable, selectRows } from './load-table.ts';
 
 /** DDL takes no parameters, so a default is written into the statement, quoted by Knex. */
+function defaultSql(db: Knex, column: ColumnModel): string {
+  // Text is written as it is, except in a JSON column, where it needs its own quotes.
+  const value =
+    typeof column.default === 'string' && column.type !== 'json'
+      ? column.default
+      : JSON.stringify(column.default);
+  return db.raw('?', [value]).toQuery();
+}
+
 function columnSql(db: Knex, column: ColumnModel): string {
   const parts = [db.raw('??', [column.name]).toQuery(), sqlType(column)];
-  if (column.default !== null) {
-    // Text is written as it is, except in a JSON column, where it needs its own quotes.
-    const value =
-      typeof column.default === 'string' && column.type !== 'json'
-        ? column.default
-        : JSON.stringify(column.default);
-    parts.push(`default ${db.raw('?', [value]).toQuery()}`);
-  }
+  if (column.default !== null) parts.push(`default ${defaultSql(db, column)}`);
   if (!column.nullable) parts.push('not null');
   return parts.join(' ');
 }
@@ -24,7 +32,56 @@ async function execute(db: Knex, sql: string): Promise<void> {
 }
 
 export function schemaReader(db: Knex): SchemaReader {
+  const count = async (table: string, sql: string, bindings: (string | string[])[] = []) => {
+    const answer: { rows: { count: unknown }[] } = await db.raw(sql, bindings);
+    const value = Number(answer.rows[0]?.count);
+    if (!Number.isInteger(value)) throw new Error(`${table}: expected a count`);
+    return value;
+  };
   return {
+    countDuplicates: (table, columns) => {
+      const present = columns.map((c) => db.raw('?? is not null', [c]).toQuery()).join(' and ');
+      return count(
+        table,
+        `select coalesce(sum(n - 1), 0) as count from
+           (select count(*) as n from ?? where ${present} group by ?? having count(*) > 1) as g`,
+        [table, [...columns]],
+      );
+    },
+    countFailing: (table, condition) => {
+      const from = db.raw('select count(*) as count from ??', [table]).toQuery();
+      const sql = `${from} where not (${conditionSql(db, condition)})`;
+      return count(table, sql.replaceAll('?', '\\?'));
+    },
+    countOrphans: (table, column, target) =>
+      count(
+        table,
+        `select count(*) as count from ?? as s where s.?? is not null
+           and not exists (select 1 from ?? as t where t.id = s.??)`,
+        [table, column, target, column],
+      ),
+    countConversions: async (table, column, to) => {
+      const definition = await loadTable(db, table);
+      const from = definition?.columns.find((c) => c.name === column);
+      if (from === undefined) throw new Error(`${table}.${column}: no such column`);
+      // Type names are built from fixed words and checked numbers.
+      const target = sqlType({ ...to, identity: false });
+      const invalid = await count(
+        table,
+        `select count(*) as count from ??
+           where ?? is not null and not pg_input_is_valid(??::text, ?)`,
+        [table, column, column, target],
+      );
+      if (invalid > 0) return { invalid, lossy: 0 };
+      const back = sqlType({ ...from, identity: false });
+      const lossy = await count(
+        table,
+        `select count(*) as count from ??
+           where ?? is not null and ??::text::${target}::text::${back} is distinct from ??`,
+        [table, column, column, column],
+      );
+      return { invalid, lossy };
+    },
     loadTable: (name) => loadTable(db, name),
     find: (table, where) => selectRows(db(table).where(where).orderBy('id'), table),
     countRows: async (table, column) => {
@@ -64,5 +121,27 @@ export function schemaWriter(db: Knex): SchemaWriter {
     renameColumn: (table, from, to) =>
       alter(table, db.raw('rename column ?? to ??', [from, to]).toQuery()),
     dropColumn: (table, column) => alter(table, db.raw('drop column ??', [column]).toQuery()),
+    alterColumn: async (table, from, to) => {
+      const name = db.raw('??', [to.name]).toQuery();
+      const retyped = sqlType(from) !== sqlType(to);
+      // The old default may not fit the new type, so it goes first and comes back after.
+      if (from.default !== null) await alter(table, `alter column ${name} drop default`);
+      if (retyped) {
+        const type = sqlType(to);
+        // Without USING the database can keep the stored values.
+        const using = keepsStorage(from, to) ? '' : ` using ${name}::text::${type}`;
+        await alter(table, `alter column ${name} type ${type}${using}`);
+      }
+      if (to.default !== null) {
+        await alter(table, `alter column ${name} set default ${defaultSql(db, to)}`);
+      }
+      if (from.nullable !== to.nullable) {
+        await alter(table, `alter column ${name} ${to.nullable ? 'drop' : 'set'} not null`);
+      }
+    },
+    addConstraint: (table, constraint) => addConstraint(db, table, constraint),
+    dropConstraint: (table, name) => alter(table, db.raw('drop constraint ??', [name]).toQuery()),
+    createIndex: (table, index) => createIndex(db, table, index),
+    dropIndex: (name) => execute(db, db.raw('drop index ??', [name]).toQuery()),
   };
 }

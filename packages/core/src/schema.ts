@@ -11,6 +11,7 @@ export const CONSTRAINTS = 'sys_constraints';
 export const CONSTRAINT_COLUMNS = 'sys_constraint_columns';
 export const INDEXES = 'sys_indexes';
 export const INDEX_COLUMNS = 'sys_index_columns';
+export const RELATIONS = 'sys_relations';
 export const SCHEMA_STATE = 'sys_schema_state';
 export const SCHEMA_CHANGES = 'sys_schema_changes';
 export const SCHEMA_CHANGE_STEPS = 'sys_schema_change_steps';

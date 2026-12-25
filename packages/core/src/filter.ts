@@ -43,6 +43,29 @@ export function storedFilter(columnName: (id: number) => string): z.ZodType<Filt
   return filter;
 }
 
+export function filterColumns(filter: Filter): string[] {
+  if ('not' in filter) return filterColumns(filter.not);
+  if ('and' in filter) return [...new Set(filter.and.flatMap(filterColumns))];
+  if ('or' in filter) return [...new Set(filter.or.flatMap(filterColumns))];
+  return [filter.column];
+}
+
+export function renameColumns(filter: Filter, name: (column: string) => string): Filter {
+  if ('not' in filter) return { not: renameColumns(filter.not, name) };
+  if ('and' in filter) return { and: filter.and.map((part) => renameColumns(part, name)) };
+  if ('or' in filter) return { or: filter.or.map((part) => renameColumns(part, name)) };
+  return { ...filter, column: name(filter.column) };
+}
+
+/** The reverse of `storedFilter`. */
+export function toStored(filter: Filter, columnId: (name: string) => number): unknown {
+  if ('not' in filter) return { not: toStored(filter.not, columnId) };
+  if ('and' in filter) return { and: filter.and.map((part) => toStored(part, columnId)) };
+  if ('or' in filter) return { or: filter.or.map((part) => toStored(part, columnId)) };
+  const { column, ...rest } = filter;
+  return { column_id: columnId(column), ...rest };
+}
+
 /** As in SQL, a comparison with a missing value is unknown (null), not false. */
 export function matches(filter: Filter, record: Readonly<Record<string, unknown>>): boolean | null {
   if ('not' in filter) {

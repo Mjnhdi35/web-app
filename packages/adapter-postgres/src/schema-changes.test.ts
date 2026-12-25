@@ -1,4 +1,9 @@
-import { createSchemaChanges, type SchemaChange, type SchemaChanges } from '@web-app/core';
+import {
+  createDefinitionCache,
+  createSchemaChanges,
+  type SchemaChange,
+  type SchemaChanges,
+} from '@web-app/core';
 import knex, { type Knex } from 'knex';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { adapterFor, createPostgresAdapter } from './index.ts';
@@ -211,5 +216,243 @@ describe.skipIf(url === undefined)('schema changes', () => {
     } finally {
       await other.close();
     }
+  });
+
+  /** A shop where every item belongs to an order and a product. */
+  const relate = () =>
+    apply([
+      ...shop,
+      {
+        kind: 'add_relation',
+        table: 'order_item',
+        column: 'order_id',
+        target: 'order',
+        name: 'order',
+        reverseName: 'items',
+        onDelete: 'cascade',
+      },
+      {
+        kind: 'add_relation',
+        table: 'order_item',
+        column: 'product_id',
+        target: 'product',
+        name: 'product',
+      },
+    ]);
+  const alter = (change: Partial<Extract<SchemaChange, { kind: 'alter_column' }>>) => ({
+    kind: 'alter_column' as const,
+    table: 'product',
+    column: 'title',
+    ...change,
+  });
+
+  it('U4: refuses to make a column required while records are empty', async () => {
+    await apply(shop);
+    await trx('product').insert([{ title: null }, { title: 'tea' }]);
+    await expect(schema.plan([alter({ nullable: false })])).rejects.toThrow('1 record');
+    await trx('product').whereNull('title').update({ title: 'cup' });
+    const plan = await schema.plan([alter({ nullable: false })]);
+    expect(plan.steps).toMatchObject([{ cost: 'scan', destructive: false }]);
+    await schema.apply(plan);
+    await expect(trx('product').insert({ title: null })).rejects.toThrow('null');
+  });
+
+  it('U5: refuses a type change while a value does not convert', async () => {
+    await apply(shop);
+    await trx('product').insert([{ title: '12' }, { title: 'tea' }]);
+    await expect(schema.plan([alter({ type: 'integer' })])).rejects.toThrow('1 value');
+    await trx('product').where({ title: 'tea' }).update({ title: '007' });
+    // "007" becomes 7, which is not the same text.
+    const plan = await schema.plan([alter({ type: 'integer' })]);
+    expect(plan).toMatchObject({
+      destructive: true,
+      steps: [{ cost: 'rewrite', destructive: true, lost: 1 }],
+    });
+    await expect(schema.apply(plan)).rejects.toThrow('confirm');
+    await schema.apply(plan, { confirmDataLoss: true });
+    await expect(trx('product').pluck('title').orderBy('id')).resolves.toEqual([12, 7]);
+  });
+
+  it('counts shortened text as not convertible, and allows a longer one at once', async () => {
+    await apply(shop);
+    await trx('product').insert({ title: 'a long title' });
+    await expect(schema.plan([alter({ length: 4 })])).rejects.toThrow('1 value');
+    await expect(schema.plan([alter({ length: 500 })])).resolves.toMatchObject({
+      destructive: false,
+      steps: [{ cost: 'instant' }],
+    });
+    await expect(schema.plan([alter({ type: 'text' })])).resolves.toMatchObject({
+      steps: [{ cost: 'instant' }],
+    });
+  });
+
+  it('adds and drops unique rules, checks and indexes, refusing data that breaks them', async () => {
+    await apply(shop);
+    await trx('product').insert([{ title: 'tea' }, { title: 'tea' }]);
+    const unique: SchemaChange = {
+      kind: 'add_constraint',
+      table: 'product',
+      constraint: { kind: 'unique', columns: ['title'] },
+    };
+    const check: SchemaChange = {
+      kind: 'add_constraint',
+      table: 'product',
+      constraint: { kind: 'check', condition: { column: 'title', op: 'ne', value: 'tea' } },
+    };
+    await expect(schema.plan([unique])).rejects.toThrow('1 record');
+    await expect(schema.plan([check])).rejects.toThrow('2 record');
+    await trx('product').update({ title: trx.raw(`'t' || id`) });
+    await apply([
+      unique,
+      check,
+      { kind: 'add_index', table: 'product', columns: [{ name: 'title', descending: true }] },
+    ]);
+    await expect(
+      trx.transaction(async (s) => {
+        await s('product').insert({ title: 'tea' });
+      }),
+    ).rejects.toThrow('check');
+
+    const definition = (await adapterFor(trx).loadTable('product'))?.definition;
+    expect(definition?.constraints.map((c) => c.kind)).toEqual(['primary_key', 'unique', 'check']);
+    expect(definition?.indexes).toMatchObject([{ columns: [{ descending: true }] }]);
+
+    const removeColumn: SchemaChange = { kind: 'delete_column', table: 'product', column: 'title' };
+    await expect(schema.plan([removeColumn])).rejects.toThrow('uses the column');
+    await apply(
+      [
+        ...(definition?.constraints.slice(1) ?? []).map((c): SchemaChange => ({
+          kind: 'drop_constraint',
+          table: 'product',
+          constraint: c.name,
+        })),
+        {
+          kind: 'drop_index',
+          table: 'product',
+          index: definition?.indexes[0]?.name ?? '',
+        },
+        removeColumn,
+      ],
+      true,
+    );
+    await expect(columnsOf('product')).resolves.toEqual(['id']);
+  });
+
+  it('U11: a referenced record cannot be deleted, and a cascade deletes with it', async () => {
+    await relate();
+    await trx('product').insert({ title: 'tea' });
+    await trx('order').insert({ customer: 'an' });
+    await trx('order_item').insert({ order_id: 1, product_id: 1 });
+    await expect(
+      trx.transaction(async (s) => {
+        await s('product').delete();
+      }),
+    ).rejects.toThrow('foreign key');
+    await trx('order').delete();
+    await expect(trx('order_item')).resolves.toEqual([]);
+    await expect(schema.plan([{ kind: 'delete_table', table: 'product' }])).rejects.toThrow(
+      'refers to',
+    );
+  });
+
+  it('refuses a relation while a value points at nothing', async () => {
+    await apply(shop);
+    await trx('order_item').insert({ order_id: 9, product_id: 9 });
+    await expect(relate_again()).rejects.toThrow('1 record');
+  });
+  const relate_again = () =>
+    schema.plan([
+      {
+        kind: 'add_relation',
+        table: 'order_item',
+        column: 'order_id',
+        target: 'order',
+        name: 'order',
+      },
+    ]);
+
+  it('names a relation through a junction table on both sides', async () => {
+    await relate();
+    await apply([
+      {
+        kind: 'add_many_to_many',
+        table: 'order',
+        name: 'products',
+        through: 'order_item',
+        column: 'order_id',
+        targetColumn: 'product_id',
+        reverseName: 'orders',
+      },
+    ]);
+    const relations: unknown[] = await trx('sys_relations as r')
+      .join('sys_tables as t', 't.id', 'r.table_id')
+      .select('t.name as table', 'r.name', 'r.direction')
+      .whereNotNull('r.through_constraint_id')
+      .orderBy('r.id');
+    expect(relations).toEqual([
+      { table: 'order', name: 'products', direction: 'reverse' },
+      { table: 'product', name: 'orders', direction: 'reverse' },
+    ]);
+  });
+
+  it('U6: keeps the state of a failed change readable', async () => {
+    await apply(shop);
+    await expect(
+      apply([{ kind: 'add_column', table: 'product', column: column('xmin') }]),
+    ).rejects.toThrow('name');
+    const step: unknown = await trx('sys_schema_change_steps')
+      .orderBy('id', 'desc')
+      .first('status', 'error');
+    expect(step).toMatchObject({ status: 'failed' });
+    expect(JSON.stringify(step)).toContain('name');
+  });
+
+  it('U8: a second instance sees a new column without a restart', async () => {
+    await apply(shop);
+    let time = 0;
+    const second = createDefinitionCache(adapterFor(trx), { now: () => time });
+    await second.get('product');
+    await apply([{ kind: 'add_column', table: 'product', column: column('colour') }]);
+    time += 5000;
+    const definition = await second.get('product');
+    expect(definition?.columns.map((c) => c.name)).toEqual(['id', 'title', 'colour']);
+  });
+
+  it('says "rewrite" exactly when PostgreSQL rewrites the table', async () => {
+    await apply(shop);
+    await apply([
+      {
+        kind: 'add_column',
+        table: 'product',
+        column: { name: 'price', type: 'decimal', precision: 8, scale: 2, nullable: true },
+      },
+    ]);
+    await trx('product').insert({ title: 'tea', price: 1.5 });
+    const file = async () => {
+      const answer: { rows: { file: string }[] } = await trx.raw(
+        `select pg_relation_filenode('product')::text as file`,
+      );
+      return answer.rows[0]?.file;
+    };
+    const changes = [
+      alter({ length: 500 }),
+      alter({ type: 'text' }),
+      alter({ column: 'price', precision: 12 }),
+      alter({ default: 'x' }),
+      alter({ nullable: false }),
+      alter({ type: 'string', length: 50 }),
+      alter({ column: 'price', scale: 3 }),
+    ];
+    const rewritten: boolean[] = [];
+    const said: boolean[] = [];
+    for (const change of changes) {
+      const before = await file();
+      const plan = await schema.plan([change]);
+      await schema.apply(plan);
+      rewritten.push((await file()) !== before);
+      said.push(plan.steps[0]?.cost === 'rewrite');
+    }
+    expect(said).toEqual([false, false, false, false, false, true, true]);
+    expect(rewritten).toEqual(said);
   });
 });

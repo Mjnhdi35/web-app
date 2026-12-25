@@ -1,6 +1,7 @@
 import {
   type ColumnModel,
   type ConstraintModel,
+  type IndexModel,
   type Row,
   type TableDefinition,
   type TableModel,
@@ -35,7 +36,11 @@ export function sqlType(column: ColumnModel): string {
   }
 }
 
-async function addConstraint(db: Knex, table: string, constraint: ConstraintModel): Promise<void> {
+export async function addConstraint(
+  db: Knex,
+  table: string,
+  constraint: ConstraintModel,
+): Promise<void> {
   const start = db.raw('alter table ?? add constraint ??', [table, constraint.name]).toQuery();
   switch (constraint.kind) {
     case 'primary_key':
@@ -72,6 +77,14 @@ export function toDriver(table: TableDefinition, row: Row): Record<string, unkno
       json.has(key) && value !== null ? JSON.stringify(value) : value,
     ]),
   );
+}
+
+export async function createIndex(db: Knex, table: string, index: IndexModel): Promise<void> {
+  const columns = index.columns.map((c) =>
+    db.raw(c.descending ? '?? desc' : '??', [c.name]).toQuery(),
+  );
+  const unique = index.unique ? 'unique ' : '';
+  await db.raw(`create ${unique}index ?? on ?? (${columns.join(', ')})`, [index.name, table]);
 }
 
 /** Creates the tables of the model, which must not exist yet. */
@@ -113,16 +126,7 @@ export async function createSystemTables(db: Knex, tables: readonly TableModel[]
       await addConstraint(trx, table, constraint);
     }
     for (const table of tables) {
-      for (const index of table.indexes) {
-        const columns = index.columns.map((c) =>
-          trx.raw(c.descending ? '?? desc' : '??', [c.name]).toQuery(),
-        );
-        const unique = index.unique ? 'unique ' : '';
-        await trx.raw(`create ${unique}index ?? on ?? (${columns.join(', ')})`, [
-          index.name,
-          table.name,
-        ]);
-      }
+      for (const index of table.indexes) await createIndex(trx, table.name, index);
     }
   });
 }

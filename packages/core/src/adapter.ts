@@ -1,4 +1,5 @@
-import type { ColumnModel, Row, TableDefinition } from './schema.ts';
+import type { Filter } from './filter.ts';
+import type { ColumnModel, ConstraintModel, IndexModel, Row, TableDefinition } from './schema.ts';
 
 export interface LoadedTable {
   readonly definition: TableDefinition;
@@ -21,6 +22,18 @@ export interface SchemaReader {
   find(table: string, where: Where): Promise<Row[]>;
   /** All records, or those that hold a value in the column. */
   countRows(table: string, column?: string): Promise<number>;
+  /** Records beyond the first that repeat the values of the columns. */
+  countDuplicates(table: string, columns: readonly string[]): Promise<number>;
+  /** Records for which the condition is false. */
+  countFailing(table: string, condition: Filter): Promise<number>;
+  /** Records whose value in the column is no id of the target table. */
+  countOrphans(table: string, column: string, target: string): Promise<number>;
+  /** Values that the new type refuses, and, when there are none, values it would alter. */
+  countConversions(
+    table: string,
+    column: string,
+    to: ColumnModel,
+  ): Promise<{ readonly invalid: number; readonly lossy: number }>;
 }
 
 export interface SchemaWriter extends SchemaReader {
@@ -34,6 +47,11 @@ export interface SchemaWriter extends SchemaReader {
   addColumn(table: string, column: ColumnModel): Promise<void>;
   renameColumn(table: string, from: string, to: string): Promise<void>;
   dropColumn(table: string, column: string): Promise<void>;
+  alterColumn(table: string, from: ColumnModel, to: ColumnModel): Promise<void>;
+  addConstraint(table: string, constraint: ConstraintModel): Promise<void>;
+  dropConstraint(table: string, name: string): Promise<void>;
+  createIndex(table: string, index: IndexModel): Promise<void>;
+  dropIndex(name: string): Promise<void>;
 }
 
 /** What the core asks of a database (ADR 0005). An operation is added with its first caller. */
