@@ -1,10 +1,18 @@
 import * as z from 'zod';
+import { matches, storedFilter, type Filter } from './filter.ts';
 
-/** The only fixed knowledge about the system tables: two names, the record keys and the types. */
+/**
+ * The fixed knowledge about the system tables: their names, the record keys
+ * needed to build a definition, and the value types.
+ */
 export const TABLES = 'sys_tables';
 export const COLUMNS = 'sys_columns';
+export const CONSTRAINTS = 'sys_constraints';
+export const CONSTRAINT_COLUMNS = 'sys_constraint_columns';
+export const INDEXES = 'sys_indexes';
+export const INDEX_COLUMNS = 'sys_index_columns';
 
-export const columnTypes = ['identity', 'integer', 'string', 'text', 'boolean'] as const;
+export const columnTypes = ['integer', 'string', 'text', 'boolean', 'json', 'datetime'] as const;
 export type ColumnType = (typeof columnTypes)[number];
 
 export type Row = Readonly<Record<string, unknown>>;
@@ -12,27 +20,87 @@ export type Row = Readonly<Record<string, unknown>>;
 export interface ColumnModel {
   readonly name: string;
   readonly type: ColumnType;
+  readonly length: number | null;
   readonly nullable: boolean;
-  readonly references: string | null;
+  /** The database numbers the rows. */
+  readonly identity: boolean;
+}
+
+export type OnDelete = 'cascade' | 'restrict' | 'set_null' | 'no_action';
+
+export type ConstraintModel =
+  | {
+      readonly kind: 'primary_key' | 'unique';
+      readonly name: string;
+      readonly columns: readonly string[];
+    }
+  | {
+      readonly kind: 'foreign_key';
+      readonly name: string;
+      readonly columns: readonly string[];
+      readonly references: { readonly table: string; readonly columns: readonly string[] };
+      readonly onDelete: OnDelete;
+    }
+  | { readonly kind: 'check'; readonly name: string; readonly condition: Filter };
+
+export interface IndexModel {
+  readonly name: string;
+  readonly unique: boolean;
+  readonly columns: readonly { readonly name: string; readonly descending: boolean }[];
 }
 
 export interface TableDefinition {
   readonly name: string;
   readonly columns: readonly ColumnModel[];
+  readonly constraints: readonly ConstraintModel[];
+  readonly indexes: readonly IndexModel[];
 }
 
 export interface TableModel extends TableDefinition {
   readonly rows: readonly Row[];
 }
 
+/** Everything stored about one table, plus the tables and columns its records point to. */
+export interface TableRecords {
+  readonly table: Row;
+  readonly columns: readonly Row[];
+  readonly constraints: readonly Row[];
+  readonly constraintColumns: readonly Row[];
+  readonly indexes: readonly Row[];
+  readonly indexColumns: readonly Row[];
+  readonly referencedTables: readonly Row[];
+  readonly referencedColumns: readonly Row[];
+}
+
 const nameSchema = z.string().regex(/^[a-z][a-z0-9_]{0,62}$/);
-const namedRecord = z.object({ name: nameSchema });
+const namedRecord = z.object({ id: z.int(), name: nameSchema });
 const records = z.array(z.record(z.string(), z.unknown()));
 
-const columnRecord = z.object({
+const columnRecord = namedRecord.extend({
+  position: z.int(),
   type: z.enum(columnTypes, { error: 'unknown type' }),
+  length: z.int().min(1).nullish(),
   nullable: z.boolean({ error: 'nullable must be a boolean' }),
-  references_table_id: z.unknown(),
+  generation: z.literal('identity').nullish(),
+});
+const constraintRecord = namedRecord.extend({
+  kind: z.enum(['primary_key', 'unique', 'foreign_key', 'check']),
+  referenced_table_id: z.int().nullish(),
+  on_delete: z.enum(['cascade', 'restrict', 'set_null', 'no_action']).nullish(),
+  condition: z.unknown().optional(),
+});
+const constraintColumnRecord = z.object({
+  constraint_id: z.int(),
+  column_id: z.int(),
+  referenced_column_id: z.int().nullish(),
+  position: z.int(),
+});
+const indexRecord = namedRecord.extend({ is_unique: z.boolean() });
+const indexColumnRecord = z.object({
+  index_id: z.int(),
+  column_id: z.int(),
+  position: z.int(),
+  descending: z.boolean(),
 });
 
 /** Parses, or throws an error that names what was wrong and where. */
@@ -45,36 +113,117 @@ function parse<T>(schema: z.ZodType<T>, value: unknown, where: string): T {
   throw new Error(problems.join('; '));
 }
 
-function rowsOf(data: unknown, table: string): Row[] {
-  const source = parse(z.record(z.string(), z.unknown()), data, 'definitions');
-  return parse(records, source[table], table);
+function byPosition<T extends { position: number }>(items: T[]): T[] {
+  return items.toSorted((a, b) => a.position - b.position);
 }
 
-function nameOf(row: Row, table: string): string {
-  return parse(namedRecord, row, table).name;
+function namesById(rows: readonly Row[], where: string): (id: number) => string {
+  const names = new Map(
+    rows.map((row) => {
+      const { id, name } = parse(namedRecord, row, where);
+      return [id, name];
+    }),
+  );
+  return (id) => {
+    const name = names.get(id);
+    if (name === undefined) throw new Error(`${where}: missing record ${String(id)}`);
+    return name;
+  };
 }
 
-export function columnOf(record: Row, tableNames: ReadonlyMap<unknown, unknown>): ColumnModel {
-  const name = nameOf(record, COLUMNS);
-  const { type, nullable, references_table_id: target } = parse(columnRecord, record, name);
-  const references = (target ?? null) === null ? null : tableNames.get(target);
-  if (references !== null && typeof references !== 'string')
-    throw new Error(`${name}: reference to a missing table`);
-  return { name, type, nullable, references };
+/** Turns the records of one table into its definition. */
+export function buildTable(source: TableRecords): TableDefinition {
+  const { name } = parse(namedRecord, source.table, TABLES);
+  const columns = byPosition(
+    source.columns.map((row) => parse(columnRecord, row, `${name} column`)),
+  );
+  const columnName = namesById(source.columns, `${name} column`);
+  const targetTable = namesById(source.referencedTables, `${name} referenced table`);
+  const targetColumn = namesById(source.referencedColumns, `${name} referenced column`);
+  const links = byPosition(
+    source.constraintColumns.map((row) => parse(constraintColumnRecord, row, `${name} link`)),
+  );
+  const indexLinks = byPosition(
+    source.indexColumns.map((row) => parse(indexColumnRecord, row, `${name} index column`)),
+  );
+
+  const constraints = source.constraints.map((row): ConstraintModel => {
+    const record = parse(constraintRecord, row, `${name} constraint`);
+    const own = links.filter((link) => link.constraint_id === record.id);
+    const names = own.map((link) => columnName(link.column_id));
+    if (record.kind === 'check') {
+      const condition = parse(storedFilter(columnName), record.condition, record.name);
+      return { kind: record.kind, name: record.name, condition };
+    }
+    if (names.length === 0) throw new Error(`${record.name}: no columns`);
+    if (record.kind !== 'foreign_key') {
+      return { kind: record.kind, name: record.name, columns: names };
+    }
+    const target = record.referenced_table_id ?? null;
+    if (target === null) throw new Error(`${record.name}: no target`);
+    const targets = own.map((link) => {
+      const id = link.referenced_column_id ?? null;
+      if (id === null) throw new Error(`${record.name}: no target column`);
+      return targetColumn(id);
+    });
+    return {
+      kind: record.kind,
+      name: record.name,
+      columns: names,
+      references: { table: targetTable(target), columns: targets },
+      onDelete: record.on_delete ?? 'no_action',
+    };
+  });
+
+  const indexes = source.indexes.map((row): IndexModel => {
+    const record = parse(indexRecord, row, `${name} index`);
+    const own = indexLinks.filter((link) => link.index_id === record.id);
+    if (own.length === 0) throw new Error(`${record.name}: no columns`);
+    return {
+      name: record.name,
+      unique: record.is_unique,
+      columns: own.map((link) => ({
+        name: columnName(link.column_id),
+        descending: link.descending,
+      })),
+    };
+  });
+
+  return {
+    name,
+    columns: columns.map((column) => ({
+      name: column.name,
+      type: column.type,
+      length: column.length ?? null,
+      nullable: column.nullable,
+      identity: column.generation === 'identity',
+    })),
+    constraints,
+    indexes,
+  };
 }
 
-const valueSchemas: Record<ColumnType, z.ZodType> = {
-  identity: z.int(),
-  integer: z.int(),
-  string: z.string(),
-  text: z.string(),
-  boolean: z.boolean(),
-};
+function valueSchema(column: ColumnModel): z.ZodType {
+  switch (column.type) {
+    case 'integer':
+      return z.int();
+    case 'string':
+      return column.length === null ? z.string() : z.string().max(column.length);
+    case 'text':
+      return z.string();
+    case 'boolean':
+      return z.boolean();
+    case 'json':
+      return z.json();
+    case 'datetime':
+      return z.iso.datetime({ offset: true });
+  }
+}
 
 /** The shape a record of this table must have: its columns and nothing else. */
 function recordSchema(table: TableDefinition): z.ZodType {
   const shape = table.columns.map((column) => {
-    const value = valueSchemas[column.type];
+    const value = valueSchema(column);
     return [column.name, column.nullable ? value.nullish() : value] as const;
   });
   return z.strictObject(Object.fromEntries(shape), {
@@ -83,21 +232,79 @@ function recordSchema(table: TableDefinition): z.ZodType {
   });
 }
 
+/** The values of several columns as one comparable text; null when any is missing. */
+function keyOf(row: Row, columns: readonly string[]): string | null {
+  const values = columns.map((column) => row[column] ?? null);
+  return values.includes(null) ? null : JSON.stringify(values);
+}
+
+/** Applies the rules the database will apply, so a bad record is refused before it gets there. */
+function checkRecords(table: TableModel, tables: ReadonlyMap<string, TableModel>): void {
+  const schema = recordSchema(table);
+  for (const row of table.rows) parse(schema, row, table.name);
+  for (const constraint of table.constraints) {
+    switch (constraint.kind) {
+      case 'check':
+        if (table.rows.some((row) => matches(constraint.condition, row) === false)) {
+          throw new Error(`${constraint.name}: check failed`);
+        }
+        break;
+      case 'primary_key':
+      case 'unique': {
+        const keys = table.rows.map((row) => keyOf(row, constraint.columns));
+        const present = keys.filter((key) => key !== null);
+        if (new Set(present).size !== present.length) {
+          throw new Error(`${constraint.name}: duplicate value`);
+        }
+        break;
+      }
+      case 'foreign_key': {
+        const target = tables.get(constraint.references.table);
+        const known = new Set(target?.rows.map((row) => keyOf(row, constraint.references.columns)));
+        for (const row of table.rows) {
+          const key = keyOf(row, constraint.columns);
+          if (key !== null && !known.has(key)) {
+            throw new Error(`${constraint.name}: missing reference ${key}`);
+          }
+        }
+        break;
+      }
+    }
+  }
+}
+
 /** Builds the tables from their own records, then checks every record against the result. */
 export function parseSchema(input: unknown): TableModel[] {
-  const tableRows = rowsOf(input, TABLES);
-  const tableNames = new Map(tableRows.map((row) => [row['id'], nameOf(row, TABLES)]));
-  const columnRows = rowsOf(input, COLUMNS);
-  const tables = tableRows.map((row) => ({
-    name: nameOf(row, TABLES),
-    columns: columnRows
-      .filter((column) => column['table_id'] === row['id'])
-      .map((column) => columnOf(column, tableNames)),
-    rows: rowsOf(input, nameOf(row, TABLES)),
-  }));
-  for (const table of tables) {
-    const schema = recordSchema(table);
-    for (const row of table.rows) parse(schema, row, table.name);
-  }
+  const source = parse(z.record(z.string(), z.unknown()), input, 'definitions');
+  const rowsOf = (table: string) => parse(records, source[table], table);
+  const tableRows = rowsOf(TABLES);
+  const columns = rowsOf(COLUMNS);
+  const constraints = rowsOf(CONSTRAINTS);
+  const links = rowsOf(CONSTRAINT_COLUMNS);
+  const indexes = rowsOf(INDEXES);
+  const indexLinks = rowsOf(INDEX_COLUMNS);
+
+  const tables = tableRows.map((table): TableModel => {
+    const own = (rows: Row[]) => rows.filter((row) => row['table_id'] === table['id']);
+    const ownedBy = (rows: Row[], key: string, owners: Row[]) => {
+      const ids = new Set(owners.map((owner) => owner['id']));
+      return rows.filter((row) => ids.has(row[key]));
+    };
+    const ownConstraints = own(constraints);
+    const ownIndexes = own(indexes);
+    const definition = buildTable({
+      table,
+      columns: own(columns),
+      constraints: ownConstraints,
+      constraintColumns: ownedBy(links, 'constraint_id', ownConstraints),
+      indexes: ownIndexes,
+      indexColumns: ownedBy(indexLinks, 'index_id', ownIndexes),
+      referencedTables: tableRows,
+      referencedColumns: columns,
+    });
+    return { ...definition, rows: rowsOf(definition.name) };
+  });
+  const byName = new Map(tables.map((table) => [table.name, table]));
+  for (const table of tables) checkRecords(table, byName);
   return tables;
 }

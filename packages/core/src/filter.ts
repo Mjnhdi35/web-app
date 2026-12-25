@@ -1,0 +1,76 @@
+import * as z from 'zod';
+
+export type Scalar = string | number | boolean;
+
+/** A condition on one record, without any database syntax (ADR 0008). */
+export type Filter =
+  | { readonly and: readonly Filter[] }
+  | { readonly or: readonly Filter[] }
+  | { readonly not: Filter }
+  | { readonly column: string; readonly op: 'is_null'; readonly value: boolean }
+  | { readonly column: string; readonly op: 'in'; readonly value: readonly Scalar[] }
+  | {
+      readonly column: string;
+      readonly op: 'eq' | 'ne' | 'gt' | 'gte' | 'lt' | 'lte';
+      readonly value: Scalar;
+    };
+
+const scalar = z.union([z.string(), z.number(), z.boolean()]);
+
+/** The stored form names a column by id, so renaming the column does not change it. */
+export function storedFilter(columnName: (id: number) => string): z.ZodType<Filter> {
+  const column = z.int().transform(columnName);
+  const filter: z.ZodType<Filter> = z.lazy(() =>
+    z.union([
+      z.strictObject({ and: z.array(filter).min(1) }),
+      z.strictObject({ or: z.array(filter).min(1) }),
+      z.strictObject({ not: filter }),
+      z
+        .strictObject({ column_id: column, op: z.literal('is_null'), value: z.boolean() })
+        .transform(({ column_id, ...rest }) => ({ column: column_id, ...rest })),
+      z
+        .strictObject({ column_id: column, op: z.literal('in'), value: z.array(scalar).min(1) })
+        .transform(({ column_id, ...rest }) => ({ column: column_id, ...rest })),
+      z
+        .strictObject({
+          column_id: column,
+          op: z.enum(['eq', 'ne', 'gt', 'gte', 'lt', 'lte']),
+          value: scalar,
+        })
+        .transform(({ column_id, ...rest }) => ({ column: column_id, ...rest })),
+    ]),
+  );
+  return filter;
+}
+
+/** As in SQL, a comparison with a missing value is unknown (null), not false. */
+export function matches(filter: Filter, record: Readonly<Record<string, unknown>>): boolean | null {
+  if ('not' in filter) {
+    const result = matches(filter.not, record);
+    return result === null ? null : !result;
+  }
+  if ('and' in filter || 'or' in filter) {
+    const all = 'and' in filter;
+    const results = ('and' in filter ? filter.and : filter.or).map((part) => matches(part, record));
+    if (results.includes(!all)) return !all;
+    return results.includes(null) ? null : all;
+  }
+  const value = record[filter.column] ?? null;
+  if (filter.op === 'is_null') return (value === null) === filter.value;
+  if (value === null) return null;
+  if (filter.op === 'in') return filter.value.some((candidate) => candidate === value);
+  if (filter.op === 'eq') return value === filter.value;
+  if (filter.op === 'ne') return value !== filter.value;
+  if (typeof value !== 'number' && typeof value !== 'string') return false;
+  const order = value < filter.value ? -1 : value > filter.value ? 1 : 0;
+  switch (filter.op) {
+    case 'gt':
+      return order > 0;
+    case 'gte':
+      return order >= 0;
+    case 'lt':
+      return order < 0;
+    case 'lte':
+      return order <= 0;
+  }
+}
