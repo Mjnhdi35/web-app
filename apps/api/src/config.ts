@@ -1,20 +1,35 @@
+import * as z from 'zod';
+
 export interface Config {
   port: number;
+  adminToken: string;
 }
 
+const port = z
+  .string()
+  .regex(/^\d+$/)
+  .default('3000')
+  .transform(Number)
+  .pipe(z.int().min(1).max(65535));
+
+// The characters an Authorization header can carry without quoting.
+const adminToken = z.string().regex(/^[\x21-\x7e]{32,}$/);
+
+const databaseUrl = z.string().regex(/^postgres(ql)?:\/\//);
+
+// The messages never repeat the value: it may hold a password.
 export function readConfig(env: NodeJS.ProcessEnv): Config {
-  const raw = env['PORT'] ?? '3000';
-  const port = Number(raw);
-  if (!/^\d+$/.test(raw) || port < 1 || port > 65535) {
-    throw new Error('PORT must be an integer from 1 to 65535');
+  const result = port.safeParse(env['PORT']);
+  if (!result.success) throw new Error('PORT must be an integer from 1 to 65535');
+  const token = adminToken.safeParse(env['ADMIN_TOKEN']);
+  if (!token.success) {
+    throw new Error('ADMIN_TOKEN must be set to at least 32 characters without spaces');
   }
-  return { port };
+  return { port: result.data, adminToken: token.data };
 }
 
 export function readDatabaseUrl(env: NodeJS.ProcessEnv): string {
-  const url = env['DATABASE_URL'];
-  if (url === undefined || !/^postgres(ql)?:\/\//.test(url)) {
-    throw new Error('DATABASE_URL must be a postgres:// URL');
-  }
-  return url;
+  const result = databaseUrl.safeParse(env['DATABASE_URL']);
+  if (!result.success) throw new Error('DATABASE_URL must be a postgres:// URL');
+  return result.data;
 }

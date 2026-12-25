@@ -1,10 +1,12 @@
 packages:
   - 'apps/*'
+  - 'packages/*'
   - 'tooling/*'
 
 # Versions shared by several packages.
 catalog:
   eslint: ^10.17.0
   typescript: ~6.0.3
+  zod: ^4.6.7
 
 engineStrict: true

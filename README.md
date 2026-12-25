@@ -2,7 +2,7 @@
 
 Headless backend for developers. Self-host it or use the hosted cloud.
 
-> The project is at an early stage: the API only answers a health check.
+> The project is at an early stage: tables are defined at run time and read and written over HTTP, but there are no users or permissions yet. Use it for development only.
 
 ## Requirements
 
@@ -18,16 +18,33 @@ pnpm --filter @web-app/api dev
 curl http://localhost:3000/health
 ```
 
+The server does not start without `ADMIN_TOKEN` (at least 32 characters); put one in `.env`, as `.env.example` shows. Every path except `/health` needs it as `Authorization: Bearer <token>`. It grants everything, so until users and permissions exist the server is for development only.
+
 ## Database
 
 ```sh
 docker compose up -d --wait
-pnpm --filter @web-app/api db:bootstrap
+pnpm --filter @web-app/api db:migrate
 ```
 
-`db:bootstrap` creates the system tables described in `apps/api/bootstrap.json`. It changes nothing when they already exist.
+`db:migrate` creates the system tables, or upgrades them to this version. It changes nothing when they are current, and never runs by itself. Back up a production database before running it.
 
 Development defaults come from `.env.example`. To override one, put it in a `.env` file at the root; for example `PORT=8080`.
+
+## API
+
+| Path                                      | What it does                                                       |
+| ----------------------------------------- | ------------------------------------------------------------------ |
+| `POST /schema/plan`                       | Previews a change to tables, columns, constraints and relations    |
+| `POST /schema/apply`                      | Runs a previewed change; `confirmDataLoss` for one that loses data |
+| `GET /schema/tables`                      | Lists the tables; `/:name` describes one                           |
+| `GET /schema/changes`                     | History of changes; `/:id` shows the steps of one                  |
+| `GET`, `POST /data/:table`                | Lists or creates records                                           |
+| `GET`, `PATCH`, `DELETE /data/:table/:id` | Reads, changes or deletes one record                               |
+| `PATCH`, `DELETE /data/:table`            | Changes or deletes records chosen by `ids` or `filter`             |
+| `POST /data/:table/query`                 | Fields, filters, sorting, pages and related records                |
+
+A new table has its `/data` endpoints at once. System tables (`sys_*`) can be read, not written.
 
 ## Checks
 
@@ -45,6 +62,8 @@ pnpm run smoke
 ## Layout
 
 - `apps/api`: the HTTP API
+- `packages/core`: table definitions, change plans, queries and writes, with no SQL
+- `packages/adapter-postgres`: the PostgreSQL adapter
 - `tooling/typescript`, `tooling/eslint`: configuration shared by the root and the apps
 
 ## Stack

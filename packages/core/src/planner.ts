@@ -1,0 +1,421 @@
+/** Checks changes against the definitions and the data, and says what each step costs. */
+import type { SchemaReader } from './adapter.ts';
+import { altered, modelOf, type Change } from './changes.ts';
+import { checkValues, keepsStorage, sameType } from './column-types.ts';
+import { SchemaError } from './errors.ts';
+import { filterColumns, renameColumns } from './filter.ts';
+import { CONSTRAINTS, RELATIONS, SCHEMA_STATE, TABLES, type ColumnModel } from './schema.ts';
+
+/** What the database does with the existing records. */
+export type Cost = 'instant' | 'scan' | 'rewrite';
+
+export interface Step {
+  readonly change: Change;
+  readonly cost: Cost;
+  readonly destructive: boolean;
+  /** Records, or values in the column, that the step throws away or alters. */
+  readonly lost: number;
+}
+
+export interface Plan {
+  /** The schema version the plan was made from. */
+  readonly baseVersion: number;
+  readonly steps: readonly Step[];
+  readonly destructive: boolean;
+}
+
+/** A column as it will be at this point of a plan, and where its values are now. */
+interface Column {
+  readonly origin: string | null;
+  model: ColumnModel;
+}
+
+interface Constraint {
+  readonly kind: 'primary_key' | 'unique' | 'foreign_key' | 'check';
+  // Columns are held as objects, so a rename keeps the link.
+  readonly columns: readonly Column[];
+  /** The referenced table: its present name, or the planned table. */
+  readonly target?: Table | string;
+}
+
+interface Table {
+  readonly origin: string | null;
+  readonly columns: Map<string, Column>;
+  readonly constraints: Map<string, Constraint>;
+  readonly indexes: Map<string, readonly Column[]>;
+  readonly relations: Set<string>;
+}
+
+export async function readVersion(reader: SchemaReader): Promise<number> {
+  const [state] = await reader.find(SCHEMA_STATE, { id: 1 });
+  const version = state?.['version'];
+  if (typeof version !== 'number')
+    throw new SchemaError('the schema has no version; migrate first');
+  return version;
+}
+
+const records = (count: number) => `${String(count)} record(s)`;
+
+export async function buildPlan(reader: SchemaReader, changes: readonly Change[]): Promise<Plan> {
+  const planned = new Map<string, Table | null>();
+  let added = 0;
+
+  const load = async (name: string): Promise<Table | null> => {
+    const definition = await reader.loadTable(name);
+    if (definition === undefined) return null;
+    const columns = new Map(
+      definition.columns.map((model) => [model.name, { origin: model.name, model }]),
+    );
+    const pick = (names: readonly string[]) => names.flatMap((column) => columns.get(column) ?? []);
+    const [record] = await reader.find(TABLES, { name });
+    const relations = await reader.find(RELATIONS, { table_id: Number(record?.['id']) });
+    return {
+      origin: name,
+      columns,
+      constraints: new Map(
+        definition.constraints.map((c): [string, Constraint] => [
+          c.name,
+          {
+            kind: c.kind,
+            columns: pick(c.kind === 'check' ? filterColumns(c.condition) : c.columns),
+            ...(c.kind === 'foreign_key' ? { target: c.references.table } : {}),
+          },
+        ]),
+      ),
+      indexes: new Map(
+        definition.indexes.map((i) => [i.name, pick(i.columns.map((column) => column.name))]),
+      ),
+      relations: new Set(relations.map((r) => String(r['name']))),
+    };
+  };
+
+  const find = async (name: string): Promise<Table | null> => {
+    const known = planned.get(name);
+    if (known !== undefined) return known;
+    const table = await load(name);
+    planned.set(name, table);
+    return table;
+  };
+  const existing = async (name: string): Promise<Table> => {
+    const table = await find(name);
+    if (table === null) throw new SchemaError(`${name}: no table with that name`, 'not_found');
+    return table;
+  };
+  const free = async (name: string): Promise<void> => {
+    if (name.startsWith('sys_')) throw new SchemaError(`${name}: names with sys_ are reserved`);
+    if ((await find(name)) !== null) throw new SchemaError(`${name}: the table already exists`);
+  };
+  const columnIn = (table: Table, tableName: string, column: string): Column => {
+    const found = table.columns.get(column);
+    if (found === undefined) throw new SchemaError(`${tableName}.${column}: no such column`);
+    return found;
+  };
+  const changeable = (table: Table, tableName: string, column: string): Column => {
+    const found = columnIn(table, tableName, column);
+    if (found.model.identity) {
+      throw new SchemaError(`${tableName}.${column}: the id column cannot be changed`);
+    }
+    return found;
+  };
+  // Columns and relations share one set of names, because a query uses both.
+  const freeName = (table: Table, tableName: string, name: string) => {
+    if (table.columns.has(name) || table.relations.has(name)) {
+      throw new SchemaError(`${tableName}.${name}: the name already exists`);
+    }
+  };
+  const inForeignKey = (table: Table, column: Column) =>
+    [...table.constraints.values()].some(
+      (c) => c.kind === 'foreign_key' && c.columns.includes(column),
+    );
+  const pointsAt = (constraint: Constraint, table: Table) =>
+    typeof constraint.target === 'string'
+      ? constraint.target === table.origin
+      : constraint.target === table;
+
+  /** Records whose values would be repeated, when every column already holds data. */
+  const duplicates = async (table: Table, columns: readonly Column[]): Promise<void> => {
+    const origins = columns.flatMap((c) => c.origin ?? []);
+    if (table.origin === null || origins.length !== columns.length) return;
+    const count = await reader.countDuplicates(table.origin, origins);
+    if (count > 0) throw new SchemaError(`${records(count)} repeat a value that must be unique`);
+  };
+
+  /** A table that other tables refer to cannot go. */
+  const referencedBy = async (table: Table): Promise<string | undefined> => {
+    if (table.origin !== null) {
+      const [own] = await reader.find(TABLES, { name: table.origin });
+      const id = Number(own?.['id']);
+      for (const record of await reader.find(CONSTRAINTS, { referenced_table_id: id })) {
+        const [source] = await reader.find(TABLES, { id: Number(record['table_id']) });
+        const sourceName = String(source?.['name']);
+        const loaded = [...planned.values()].find((t) => t?.origin === sourceName);
+        const current = loaded ?? (await find(sourceName));
+        if (current !== table && current?.constraints.has(String(record['name']))) {
+          return sourceName;
+        }
+      }
+    }
+    for (const [name, other] of planned) {
+      const added = [...(other?.constraints ?? [])].some(
+        ([key, c]) => key.startsWith('new:') && c.target === table,
+      );
+      if (other !== table && added) return name;
+    }
+    return undefined;
+  };
+
+  const steps: Step[] = [];
+  const step = (change: Change, cost: Cost = 'instant', lost = 0, destructive = lost > 0) =>
+    steps.push({ change, cost, destructive, lost });
+
+  for (const change of changes) {
+    if (change.kind !== 'create_table' && change.table.startsWith('sys_')) {
+      throw new SchemaError(`${change.table}: system tables cannot be changed`);
+    }
+    switch (change.kind) {
+      case 'create_table': {
+        await free(change.table);
+        const id: Column = {
+          origin: null,
+          model: { ...modelOf({ name: 'id', type: 'integer', nullable: false }), identity: true },
+        };
+        const table: Table = {
+          origin: null,
+          columns: new Map([['id', id]]),
+          constraints: new Map([['new:pkey', { kind: 'primary_key', columns: [id] }]]),
+          indexes: new Map(),
+          relations: new Set(),
+        };
+        for (const spec of change.columns) {
+          freeName(table, change.table, spec.name);
+          table.columns.set(spec.name, { origin: null, model: modelOf(spec) });
+        }
+        planned.set(change.table, table);
+        step(change);
+        break;
+      }
+      case 'rename_table': {
+        const table = await existing(change.table);
+        await free(change.to);
+        planned.set(change.to, table);
+        planned.set(change.table, null);
+        step(change);
+        break;
+      }
+      case 'delete_table': {
+        const table = await existing(change.table);
+        const source = await referencedBy(table);
+        if (source !== undefined) {
+          throw new SchemaError(
+            `${change.table}: ${source} refers to it; drop that relation first`,
+          );
+        }
+        const lost = table.origin === null ? 0 : await reader.countRows(table.origin);
+        planned.set(change.table, null);
+        step(change, 'instant', lost, true);
+        break;
+      }
+      case 'add_column': {
+        const table = await existing(change.table);
+        const model = modelOf(change.column);
+        freeName(table, change.table, model.name);
+        const holdsRecords = table.origin !== null && (await reader.countRows(table.origin)) > 0;
+        if (holdsRecords && !model.nullable && model.default === null) {
+          throw new SchemaError(
+            `${change.table}.${model.name}: a required column needs a default while there are records`,
+          );
+        }
+        table.columns.set(model.name, { origin: null, model });
+        step(change);
+        break;
+      }
+      case 'rename_column': {
+        const table = await existing(change.table);
+        const column = changeable(table, change.table, change.column);
+        freeName(table, change.table, change.to);
+        table.columns.delete(change.column);
+        column.model = { ...column.model, name: change.to };
+        table.columns.set(change.to, column);
+        step(change);
+        break;
+      }
+      case 'delete_column': {
+        const table = await existing(change.table);
+        const column = changeable(table, change.table, change.column);
+        const users = [
+          ...[...table.constraints.values()].map((c) => c.columns),
+          ...table.indexes.values(),
+        ];
+        if (users.some((columns) => columns.includes(column))) {
+          throw new SchemaError(
+            `${change.table}.${change.column}: a constraint or index uses the column; drop it first`,
+          );
+        }
+        const lost =
+          table.origin === null || column.origin === null
+            ? 0
+            : await reader.countRows(table.origin, column.origin);
+        table.columns.delete(change.column);
+        step(change, 'instant', lost, true);
+        break;
+      }
+      case 'alter_column': {
+        const table = await existing(change.table);
+        const column = changeable(table, change.table, change.column);
+        const from = column.model;
+        const to = altered(from, change);
+        const where = `${change.table}.${change.column}`;
+        const retyped = !sameType(from, to);
+        if (retyped && inForeignKey(table, column)) {
+          throw new SchemaError(`${where}: a relation uses the column`);
+        }
+        let lost = 0;
+        const data =
+          table.origin !== null && column.origin !== null
+            ? { table: table.origin, column: column.origin }
+            : undefined;
+        if (data && from.nullable && !to.nullable) {
+          const empty =
+            (await reader.countRows(data.table)) -
+            (await reader.countRows(data.table, data.column));
+          if (empty > 0) throw new SchemaError(`${where}: ${records(empty)} have no value`);
+        }
+        if (data && retyped) {
+          const { invalid, lossy } = await reader.countConversions(data.table, data.column, to);
+          if (invalid > 0) {
+            throw new SchemaError(`${where}: ${String(invalid)} value(s) do not convert`);
+          }
+          lost = lossy;
+        }
+        column.model = to;
+        const scans = from.nullable && !to.nullable;
+        step(change, keepsStorage(from, to) ? (scans ? 'scan' : 'instant') : 'rewrite', lost);
+        break;
+      }
+      case 'add_constraint': {
+        const table = await existing(change.table);
+        const { constraint } = change;
+        const names =
+          constraint.kind === 'unique' ? constraint.columns : filterColumns(constraint.condition);
+        const columns = names.map((name) => columnIn(table, change.table, name));
+        if (constraint.kind === 'unique') {
+          await duplicates(table, columns);
+        } else {
+          checkValues(constraint.condition, (name) => columnIn(table, change.table, name).model);
+          const origins = new Map(columns.map((c) => [c.model.name, c.origin]));
+          if (table.origin !== null && columns.every((c) => c.origin !== null)) {
+            const present = renameColumns(constraint.condition, (n) => origins.get(n) ?? n);
+            const failing = await reader.countFailing(table.origin, present);
+            if (failing > 0) throw new SchemaError(`${records(failing)} break the check`);
+          }
+        }
+        added += 1;
+        table.constraints.set(`new:${String(added)}`, { kind: constraint.kind, columns });
+        step(change, 'scan');
+        break;
+      }
+      case 'drop_constraint': {
+        const table = await existing(change.table);
+        const constraint = table.constraints.get(change.constraint);
+        if (constraint === undefined) {
+          throw new SchemaError(`${change.table}: no constraint ${change.constraint}`);
+        }
+        if (constraint.kind === 'primary_key') {
+          throw new SchemaError(`${change.table}: the primary key cannot be dropped`);
+        }
+        table.constraints.delete(change.constraint);
+        step(change);
+        break;
+      }
+      case 'add_index': {
+        const table = await existing(change.table);
+        const columns = change.columns.map((c) => columnIn(table, change.table, c.name));
+        if (change.unique) await duplicates(table, columns);
+        added += 1;
+        table.indexes.set(`new:${String(added)}`, columns);
+        step(change, 'scan');
+        break;
+      }
+      case 'drop_index': {
+        const table = await existing(change.table);
+        if (!table.indexes.delete(change.index)) {
+          throw new SchemaError(`${change.table}: no index ${change.index}`);
+        }
+        step(change);
+        break;
+      }
+      case 'add_relation': {
+        const table = await existing(change.table);
+        const target = await existing(change.target);
+        const column = changeable(table, change.table, change.column);
+        const where = `${change.table}.${change.column}`;
+        if (column.model.type !== 'integer') {
+          throw new SchemaError(`${where}: a relation needs an integer column`);
+        }
+        if (inForeignKey(table, column)) {
+          throw new SchemaError(`${where}: the column already has a relation`);
+        }
+        if (change.onDelete === 'set_null' && !column.model.nullable) {
+          throw new SchemaError(`${where}: set_null needs a column that may be empty`);
+        }
+        freeName(table, change.table, change.name);
+        table.relations.add(change.name);
+        if (change.reverseName !== undefined) {
+          freeName(target, change.target, change.reverseName);
+          target.relations.add(change.reverseName);
+        }
+        if (table.origin !== null && column.origin !== null) {
+          const orphans =
+            target.origin === null
+              ? await reader.countRows(table.origin, column.origin)
+              : await reader.countOrphans(table.origin, column.origin, target.origin);
+          if (orphans > 0) {
+            throw new SchemaError(`${where}: ${records(orphans)} point at no ${change.target}`);
+          }
+        }
+        added += 1;
+        const key = `new:${String(added)}`;
+        table.constraints.set(key, { kind: 'foreign_key', columns: [column], target });
+        table.indexes.set(key, [column]);
+        step(change, 'scan');
+        break;
+      }
+      case 'add_many_to_many': {
+        const table = await existing(change.table);
+        const through = await existing(change.through);
+        const foreignKeyOn = (name: string) => {
+          const column = columnIn(through, change.through, name);
+          const found = [...through.constraints.values()].find(
+            (c) => c.kind === 'foreign_key' && c.columns[0] === column,
+          );
+          if (found === undefined) {
+            throw new SchemaError(`${change.through}.${name}: the column has no relation`);
+          }
+          return found;
+        };
+        if (!pointsAt(foreignKeyOn(change.column), table)) {
+          throw new SchemaError(
+            `${change.through}.${change.column} does not refer to ${change.table}`,
+          );
+        }
+        const second = foreignKeyOn(change.targetColumn);
+        freeName(table, change.table, change.name);
+        table.relations.add(change.name);
+        if (change.reverseName !== undefined) {
+          const target =
+            typeof second.target === 'string' ? await existing(second.target) : second.target;
+          if (target === undefined) throw new SchemaError(`${change.through}: no target`);
+          freeName(target, change.through, change.reverseName);
+          target.relations.add(change.reverseName);
+        }
+        step(change);
+        break;
+      }
+    }
+  }
+  return {
+    baseVersion: await readVersion(reader),
+    steps,
+    destructive: steps.some((s) => s.destructive),
+  };
+}

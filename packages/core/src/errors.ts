@@ -1,0 +1,61 @@
+export type AdapterErrorKind =
+  | 'duplicate_value'
+  | 'missing_reference'
+  | 'value_required'
+  | 'check_failed'
+  | 'invalid_value'
+  | 'name_taken'
+  | 'busy'
+  | 'unavailable'
+  | 'other';
+
+/** A database failure without driver text, which may repeat record values (ADR 0005). */
+export class AdapterError extends Error {
+  readonly kind: AdapterErrorKind;
+
+  /** The constraint or column the database named, to turn into field names. */
+  readonly constraint: string | undefined;
+  readonly column: string | undefined;
+
+  constructor(
+    kind: AdapterErrorKind,
+    message: string,
+    where: { constraint?: string | undefined; column?: string | undefined } = {},
+  ) {
+    super(message);
+    this.name = 'AdapterError';
+    this.kind = kind;
+    this.constraint = where.constraint;
+    this.column = where.column;
+  }
+}
+
+export type SchemaErrorCode = 'invalid' | 'not_found' | 'conflict';
+
+/** A definition change or request that is refused before or instead of running. */
+export class SchemaError extends Error {
+  readonly code: SchemaErrorCode;
+
+  constructor(message: string, code: SchemaErrorCode = 'invalid') {
+    super(message);
+    this.name = 'SchemaError';
+    this.code = code;
+  }
+}
+
+export interface FieldError {
+  /** For example `0.items.1.quantity`. */
+  readonly path: string;
+  readonly message: string;
+}
+
+/** A write that is refused. The messages never repeat a value. */
+export class ValidationError extends Error {
+  readonly fields: readonly FieldError[];
+
+  constructor(fields: readonly FieldError[], message?: string) {
+    super(message ?? fields.map((f) => `${f.path}: ${f.message}`).join('; '));
+    this.name = 'ValidationError';
+    this.fields = fields;
+  }
+}

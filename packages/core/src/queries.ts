@@ -1,0 +1,247 @@
+/** Turns a query on definitions into reads of one table at a time. */
+import * as z from 'zod';
+import type { Adapter, RecordReader } from './adapter.ts';
+import { checkValues } from './column-types.ts';
+import type { DefinitionCache } from './definition-cache.ts';
+import { SchemaError, ValidationError } from './errors.ts';
+import type { Condition } from './filter.ts';
+import { condition as leafCondition } from './changes.ts';
+import type { RelationModel, Row, TableDefinition } from './schema.ts';
+
+const LIMITS = { page: 100, maxPage: 1000, depth: 3, conditions: 50, related: 1000 };
+
+export interface Queries {
+  /** `query` is checked here, so it may come straight from a request. */
+  find(table: string, query?: unknown): Promise<Row[]>;
+}
+
+interface Include {
+  readonly fields?: readonly string[] | undefined;
+  readonly include?: Record<string, Include> | undefined;
+}
+
+const fields = z.array(z.string()).optional();
+const include: z.ZodType<Include> = z.lazy(() =>
+  z.strictObject({ fields, include: z.record(z.string(), include).optional() }),
+);
+const querySchema = z.strictObject({
+  fields,
+  filter: z.unknown().optional(),
+  sort: z
+    .array(z.strictObject({ field: z.string(), descending: z.boolean().default(false) }))
+    .max(10)
+    .default([]),
+  limit: z.int().min(1).max(LIMITS.maxPage).default(LIMITS.page),
+  offset: z.int().min(0).default(0),
+  include: z.record(z.string(), include).optional(),
+});
+const group = z.union([
+  z.strictObject({ and: z.array(z.unknown()).min(1) }),
+  z.strictObject({ or: z.array(z.unknown()).min(1) }),
+  z.strictObject({ not: z.unknown() }),
+  z.strictObject({ related: z.string(), where: z.unknown().optional() }),
+]);
+
+const refuse = (message: string) => new ValidationError([], message);
+
+function columnOf(table: TableDefinition, name: string) {
+  const column = table.columns.find((c) => c.name === name);
+  if (column === undefined) throw refuse(`${table.name}: no field ${name}`);
+  return column;
+}
+
+function relationOf(table: TableDefinition, name: string): RelationModel {
+  const relation = table.relations.find((r) => r.name === name);
+  if (relation === undefined) throw refuse(`${table.name}: no relation ${name}`);
+  return relation;
+}
+
+export function createQueries(adapter: Adapter, definitions: DefinitionCache): Queries {
+  const definitionOf = async (table: string): Promise<TableDefinition> => {
+    const definition = await definitions.get(table);
+    if (definition === undefined)
+      throw new SchemaError(`${table}: no table with that name`, 'not_found');
+    return definition;
+  };
+
+  /** Checks a filter and replaces each relation in it by what the database has to look up. */
+  const resolve = async (
+    table: TableDefinition,
+    input: unknown,
+    budget: { left: number },
+    depth: number,
+  ): Promise<Condition> => {
+    if (budget.left-- <= 0) {
+      throw refuse(`a filter may hold ${String(LIMITS.conditions)} conditions at most`);
+    }
+    const parsed = group.safeParse(input);
+    if (!parsed.success) {
+      const leaf = leafCondition.safeParse(input);
+      if (!leaf.success || !('column' in leaf.data)) throw refuse('the filter is not valid');
+      checkValues(leaf.data, (name) => columnOf(table, name));
+      return leaf.data;
+    }
+    const node = parsed.data;
+    const inner = (part: unknown) => resolve(table, part, budget, depth);
+    if ('and' in node) return { and: await Promise.all(node.and.map(inner)) };
+    if ('or' in node) return { or: await Promise.all(node.or.map(inner)) };
+    if ('not' in node) return { not: await inner(node.not) };
+
+    if (depth >= LIMITS.depth) throw refuse('the filter goes too deep into relations');
+    const relation = relationOf(table, node.related);
+    const target = await definitionOf(relation.target);
+    const where =
+      node.where === undefined ? undefined : await resolve(target, node.where, budget, depth + 1);
+    switch (relation.kind) {
+      case 'many_to_one':
+        return { exists: { table: target.name, outer: relation.column, inner: 'id', where } };
+      case 'one_to_many':
+        return { exists: { table: target.name, outer: 'id', inner: relation.targetColumn, where } };
+      case 'many_to_many': {
+        const far: Condition | undefined =
+          where === undefined
+            ? undefined
+            : {
+                exists: { table: target.name, outer: relation.targetColumn, inner: 'id', where },
+              };
+        return {
+          exists: { table: relation.through, outer: 'id', inner: relation.column, where: far },
+        };
+      }
+    }
+  };
+
+  /** Records of a related table, or a refusal when there are too many to return. */
+  const related = async (
+    reader: RecordReader,
+    table: TableDefinition,
+    column: string,
+    values: readonly number[],
+    columns: readonly string[],
+  ): Promise<Row[]> => {
+    if (values.length === 0) return [];
+    const rows = await reader.select(table, {
+      columns,
+      condition: { column, op: 'in', value: values },
+      sort: [{ column: 'id', descending: false }],
+      limit: LIMITS.related + 1,
+      offset: 0,
+    });
+    if (rows.length > LIMITS.related) {
+      throw refuse(
+        `more than ${String(LIMITS.related)} related records; query ${table.name} itself`,
+      );
+    }
+    return rows;
+  };
+
+  const idsIn = (rows: readonly Row[], column: string): number[] => [
+    ...new Set(rows.flatMap((row) => (typeof row[column] === 'number' ? [row[column]] : []))),
+  ];
+
+  /**
+   * Reads the records `read` returns and attaches the relations asked for. The columns in
+   * `keys` are returned too, so the caller can match the records to its own.
+   */
+  const shape = async (
+    reader: RecordReader,
+    table: TableDefinition,
+    spec: Include,
+    depth: number,
+    read: (columns: string[]) => Promise<Row[]>,
+    keys: readonly string[] = [],
+  ): Promise<{ row: Row; shaped: Row }[]> => {
+    const wanted = spec.fields ?? table.columns.map((c) => c.name);
+    for (const name of wanted) columnOf(table, name);
+    const includes = Object.entries(spec.include ?? {});
+    if (includes.length > 0 && depth >= LIMITS.depth) throw refuse('relations go too deep');
+    const relations = includes.map(([name, child]) => ({
+      name,
+      child,
+      relation: relationOf(table, name),
+    }));
+    const shown = [...new Set(['id', ...wanted, ...keys])];
+    const local = relations.flatMap(({ relation }) =>
+      relation.kind === 'many_to_one' ? [relation.column] : [],
+    );
+    const rows = await read([...new Set([...shown, ...local])]);
+    const result = rows.map((row) => ({
+      row,
+      shaped: Object.fromEntries(shown.map((name) => [name, row[name]])),
+    }));
+
+    for (const { name, child, relation } of relations) {
+      const target = await definitionOf(relation.target);
+      const load = (column: string, values: number[], childKeys: readonly string[]) =>
+        shape(
+          reader,
+          target,
+          child,
+          depth + 1,
+          (columns) => related(reader, target, column, values, columns),
+          childKeys,
+        );
+      if (relation.kind === 'many_to_one') {
+        const found = await load('id', idsIn(rows, relation.column), []);
+        const byId = new Map(found.map((f) => [f.row['id'], f.shaped]));
+        for (const { row, shaped } of result) {
+          Object.assign(shaped, { [name]: byId.get(row[relation.column]) ?? null });
+        }
+      } else if (relation.kind === 'one_to_many') {
+        const found = await load(relation.targetColumn, idsIn(rows, 'id'), [relation.targetColumn]);
+        const byParent = Map.groupBy(found, (f) => f.row[relation.targetColumn]);
+        for (const { row, shaped } of result) {
+          const own = byParent.get(row['id']) ?? [];
+          Object.assign(shaped, { [name]: own.map((f) => f.shaped) });
+        }
+      } else {
+        const through = await definitionOf(relation.through);
+        const { column, targetColumn } = relation;
+        const links = await related(reader, through, column, idsIn(rows, 'id'), [
+          column,
+          targetColumn,
+        ]);
+        const found = await load('id', idsIn(links, targetColumn), []);
+        const byId = new Map(found.map((f) => [f.row['id'], f.shaped]));
+        for (const { row, shaped } of result) {
+          const ids = new Set(
+            links.filter((l) => l[column] === row['id']).map((l) => l[targetColumn]),
+          );
+          const own = [...byId].filter(([id]) => ids.has(id)).map(([, record]) => record);
+          Object.assign(shaped, { [name]: own });
+        }
+      }
+    }
+    return result;
+  };
+
+  return {
+    async find(table, query = {}) {
+      const parsed = querySchema.safeParse(query);
+      if (!parsed.success) {
+        throw refuse(
+          parsed.error.issues.map((i) => `${i.path.join('.')}: ${i.message}`).join('; '),
+        );
+      }
+      const { filter, sort, limit, offset, ...spec } = parsed.data;
+      const definition = await definitionOf(table);
+      const condition =
+        filter === undefined
+          ? undefined
+          : await resolve(definition, filter, { left: LIMITS.conditions }, 0);
+      const order = sort.map(({ field, descending }) => {
+        columnOf(definition, field);
+        return { column: field, descending };
+      });
+      // The id breaks ties, so a record is never on two pages.
+      if (!order.some((o) => o.column === 'id')) order.push({ column: 'id', descending: false });
+
+      return adapter.readRecords(async (reader) => {
+        const found = await shape(reader, definition, spec, 0, (columns) =>
+          reader.select(definition, { columns, condition, sort: order, limit, offset }),
+        );
+        return found.map((f) => f.shaped);
+      });
+    },
+  };
+}

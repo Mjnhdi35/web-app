@@ -4,7 +4,7 @@ import { createHash } from 'node:crypto';
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 
-const codeDirs = /^(apps|scripts|tooling|\.claude\/hooks)\//;
+const codeDirs = /^(apps|packages|scripts|tooling|\.claude\/hooks)\//;
 const codeFiles = new Set([
   '.prettierrc.json',
   'eslint.config.js',

@@ -1,0 +1,94 @@
+import type { Condition, Filter } from './filter.ts';
+import type { ColumnModel, ConstraintModel, IndexModel, Row, TableDefinition } from './schema.ts';
+
+export interface LoadedTable {
+  readonly definition: TableDefinition;
+  readonly version: string;
+}
+
+export interface Capabilities {
+  readonly transactions: boolean;
+  readonly transactionalSchemaChanges: boolean;
+  readonly joins: boolean;
+}
+
+/** Column values that must all match; null matches a missing value. */
+export type Where = Readonly<Record<string, string | number | null>>;
+
+/** One consistent view of the definitions and the tables they describe. */
+export interface SchemaReader {
+  loadTable(name: string): Promise<TableDefinition | undefined>;
+  /** Records in the order of their id. */
+  find(table: string, where: Where): Promise<Row[]>;
+  /** All records, or those that hold a value in the column. */
+  countRows(table: string, column?: string): Promise<number>;
+  /** Records beyond the first that repeat the values of the columns. */
+  countDuplicates(table: string, columns: readonly string[]): Promise<number>;
+  /** Records for which the condition is false. */
+  countFailing(table: string, condition: Filter): Promise<number>;
+  /** Records whose value in the column is no id of the target table. */
+  countOrphans(table: string, column: string, target: string): Promise<number>;
+  /** Values that the new type refuses, and, when there are none, values it would alter. */
+  countConversions(
+    table: string,
+    column: string,
+    to: ColumnModel,
+  ): Promise<{ readonly invalid: number; readonly lossy: number }>;
+}
+
+export interface SchemaWriter extends SchemaReader {
+  /** Returns the id the database gave the record. */
+  insert(table: TableDefinition, record: Row): Promise<number>;
+  update(table: TableDefinition, where: Where, values: Row): Promise<void>;
+  remove(table: string, where: Where): Promise<void>;
+  createTable(name: string, columns: readonly ColumnModel[], primaryKey: string): Promise<void>;
+  renameTable(from: string, to: string): Promise<void>;
+  dropTable(name: string): Promise<void>;
+  addColumn(table: string, column: ColumnModel): Promise<void>;
+  renameColumn(table: string, from: string, to: string): Promise<void>;
+  dropColumn(table: string, column: string): Promise<void>;
+  alterColumn(table: string, from: ColumnModel, to: ColumnModel): Promise<void>;
+  addConstraint(table: string, constraint: ConstraintModel): Promise<void>;
+  dropConstraint(table: string, name: string): Promise<void>;
+  createIndex(table: string, index: IndexModel): Promise<void>;
+  dropIndex(name: string): Promise<void>;
+}
+
+export interface Selection {
+  readonly columns: readonly string[];
+  readonly condition?: Condition | undefined;
+  readonly sort: readonly { readonly column: string; readonly descending: boolean }[];
+  readonly limit: number;
+  readonly offset: number;
+}
+
+/** Reads of records that all see the database at the same moment. */
+export interface RecordReader {
+  /** Dates and times come back as ISO text. */
+  select(table: TableDefinition, selection: Selection): Promise<Row[]>;
+}
+
+/** Changes to the records of one table, inside one transaction. */
+export interface RecordWriter {
+  insert(table: TableDefinition, record: Row): Promise<number>;
+  /** Return the ids of the records touched. */
+  update(table: TableDefinition, filter: Filter, values: Row): Promise<number[]>;
+  delete(table: TableDefinition, filter: Filter): Promise<number[]>;
+}
+
+/** What the core asks of a database (ADR 0005). An operation is added with its first caller. */
+export interface Adapter {
+  readonly capabilities: Capabilities;
+  /** Runs the system table migrations not yet applied and returns their names. */
+  migrate(): Promise<string[]>;
+  /** The definition and its version, read from one snapshot. */
+  loadTable(name: string): Promise<LoadedTable | undefined>;
+  /** Changes when the definition of the table does; undefined when there is no such table. */
+  tableVersion(name: string): Promise<string | undefined>;
+  readSchema<T>(work: (reader: SchemaReader) => Promise<T>): Promise<T>;
+  /** One transaction, holding the lock that lets one schema change run across all instances. */
+  changeSchema<T>(work: (writer: SchemaWriter) => Promise<T>): Promise<T>;
+  readRecords<T>(work: (reader: RecordReader) => Promise<T>): Promise<T>;
+  writeRecords<T>(work: (writer: RecordWriter) => Promise<T>): Promise<T>;
+  close(): Promise<void>;
+}

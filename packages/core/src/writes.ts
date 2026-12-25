@@ -1,0 +1,285 @@
+/** Checks records against their definitions and writes them completely or not at all. */
+import * as z from 'zod';
+import type { Adapter, RecordWriter } from './adapter.ts';
+import { condition } from './changes.ts';
+import { checkValues } from './column-types.ts';
+import type { DefinitionCache } from './definition-cache.ts';
+import { AdapterError, SchemaError, ValidationError, type FieldError } from './errors.ts';
+import { filterColumns, type Filter } from './filter.ts';
+import { valueSchema, type ColumnModel, type Row, type TableDefinition } from './schema.ts';
+
+const MAX_RECORDS = 1000;
+const MAX_DEPTH = 3;
+
+export type Target = { readonly ids: readonly number[] } | { readonly filter: Filter };
+
+export interface WriteEvent {
+  readonly table: string;
+  readonly action: 'create' | 'update' | 'delete';
+  readonly values?: Row | undefined;
+  readonly ids?: readonly number[] | undefined;
+}
+
+/** Run inside the transaction of the write, so a thrown error undoes all of it. */
+export interface WriteHooks {
+  /** The values returned replace the given ones and are checked again. */
+  readonly before?: (event: WriteEvent) => Row | undefined | Promise<Row | undefined>;
+  readonly after?: (event: WriteEvent) => void | Promise<void>;
+}
+
+export interface Writer {
+  create(table: string, records: readonly unknown[]): Promise<number[]>;
+  update(table: string, target: Target, values: unknown): Promise<number[]>;
+  delete(table: string, target: Target): Promise<number[]>;
+}
+
+const targetSchema = z.union([
+  z.strictObject({ ids: z.array(z.int()).min(1).max(MAX_RECORDS) }),
+  z.strictObject({ filter: condition }),
+]);
+const object = z.record(z.string(), z.unknown());
+
+interface Draft {
+  readonly definition: TableDefinition;
+  readonly values: Row;
+  readonly path: string;
+  /** The column that receives the id of the record this one was nested in. */
+  readonly parentColumn?: string;
+  readonly children: Draft[];
+}
+
+function fits(column: ColumnModel, value: unknown): boolean {
+  // A large number may arrive as text, which loses no digit.
+  const digits =
+    column.type === 'bigint' ? /^-?\d+$/ : column.type === 'decimal' ? /^-?\d+(\.\d+)?$/ : null;
+  if (digits !== null && typeof value === 'string') return digits.test(value);
+  return valueSchema(column).safeParse(value).success;
+}
+
+/** Problems with the values of one record; `partial` for an update. */
+function problems(
+  definition: TableDefinition,
+  values: Row,
+  path: (field: string) => string,
+  { partial = false, parentColumn = '' } = {},
+): FieldError[] {
+  const found: FieldError[] = [];
+  const report = (field: string, message: string) => found.push({ path: path(field), message });
+  for (const [field, value] of Object.entries(values)) {
+    const column = definition.columns.find((c) => c.name === field);
+    if (column === undefined) report(field, 'no such field');
+    else if (column.identity) report(field, 'is set by the database');
+    else if (field === parentColumn) report(field, 'is set by the relation');
+    else if (value === null) {
+      if (!column.nullable) report(field, 'may not be empty');
+    } else if (!fits(column, value)) {
+      const limit = column.length === null ? '' : ` of at most ${String(column.length)} characters`;
+      report(field, `must be of type ${column.type}${limit}`);
+    }
+  }
+  if (!partial) {
+    for (const c of definition.columns) {
+      const supplied = c.identity || c.nullable || c.default !== null || c.name === parentColumn;
+      if (!supplied && values[c.name] === undefined) report(c.name, 'is required');
+    }
+  }
+  return found;
+}
+
+/** Database rules are only known to the database; say which fields they cover. */
+function inFields(
+  error: unknown,
+  definition: TableDefinition,
+  path: (field: string) => string,
+): unknown {
+  if (!(error instanceof AdapterError) || error.kind === 'unavailable') return error;
+  const constraint = definition.constraints.find((c) => c.name === error.constraint);
+  const index = definition.indexes.find((i) => i.name === error.constraint);
+  let columns: readonly string[] = error.column === undefined ? [] : [error.column];
+  if (constraint?.kind === 'check') columns = filterColumns(constraint.condition);
+  else if (constraint !== undefined) columns = constraint.columns;
+  else if (index !== undefined) columns = index.columns.map((c) => c.name);
+  if (columns.length > 0) {
+    return new ValidationError(columns.map((c) => ({ path: path(c), message: error.message })));
+  }
+  if (error.kind === 'missing_reference') {
+    return new ValidationError([], 'a record is still referred to by another one');
+  }
+  return new ValidationError([], error.message);
+}
+
+export function createWriter(
+  adapter: Adapter,
+  definitions: DefinitionCache,
+  hooks: WriteHooks = {},
+): Writer {
+  const definitionOf = async (table: string): Promise<TableDefinition> => {
+    if (table.startsWith('sys_')) throw new SchemaError(`${table}: system tables are not written`);
+    const definition = await definitions.get(table);
+    if (definition === undefined)
+      throw new SchemaError(`${table}: no table with that name`, 'not_found');
+    return definition;
+  };
+
+  /** Checks a record and the records nested in it, collecting every problem. */
+  const draft = async (
+    definition: TableDefinition,
+    input: unknown,
+    path: string,
+    found: FieldError[],
+    budget: { left: number },
+    depth: number,
+    parentColumn?: string,
+  ): Promise<Draft | undefined> => {
+    if (budget.left-- <= 0) {
+      throw new ValidationError([], `more than ${String(MAX_RECORDS)} records in one write`);
+    }
+    const parsed = object.safeParse(input);
+    if (!parsed.success) {
+      found.push({ path, message: 'must be a record' });
+      return undefined;
+    }
+    const values: Record<string, unknown> = {};
+    const children: Draft[] = [];
+    for (const [field, value] of Object.entries(parsed.data)) {
+      const relation = definition.relations.find((r) => r.name === field);
+      if (relation === undefined) {
+        values[field] = value;
+      } else if (relation.kind !== 'one_to_many' || !Array.isArray(value) || depth >= MAX_DEPTH) {
+        const message = 'only a list of records of a one-to-many relation can be nested';
+        found.push({ path: `${path}.${field}`, message });
+      } else {
+        const target = await definitionOf(relation.target);
+        for (const [index, item] of value.entries()) {
+          const child = await draft(
+            target,
+            item,
+            `${path}.${field}.${String(index)}`,
+            found,
+            budget,
+            depth + 1,
+            relation.targetColumn,
+          );
+          if (child !== undefined) children.push(child);
+        }
+      }
+    }
+    const options = parentColumn === undefined ? {} : { parentColumn };
+    found.push(...problems(definition, values, (f) => `${path}.${f}`, options));
+    return { definition, values, path, children, ...options };
+  };
+
+  /** Lets a hook replace the values, and checks what it returns. */
+  const before = async (
+    event: WriteEvent,
+    definition: TableDefinition,
+    path: (field: string) => string,
+    options: { partial?: boolean; parentColumn?: string },
+  ): Promise<Row> => {
+    const replaced = await hooks.before?.(event);
+    if (replaced === undefined) return event.values ?? {};
+    const found = problems(definition, replaced, path, options);
+    if (found.length > 0) throw new ValidationError(found);
+    return replaced;
+  };
+
+  const insert = async (writer: RecordWriter, record: Draft, parentId?: number) => {
+    const { definition, path, parentColumn } = record;
+    const table = definition.name;
+    const field = (name: string) => `${path}.${name}`;
+    const options = parentColumn === undefined ? {} : { parentColumn };
+    const values = await before(
+      { table, action: 'create', values: record.values },
+      definition,
+      field,
+      options,
+    );
+    let id: number;
+    try {
+      const link = parentColumn === undefined ? {} : { [parentColumn]: parentId };
+      id = await writer.insert(definition, { ...values, ...link });
+    } catch (error) {
+      throw inFields(error, definition, field);
+    }
+    await hooks.after?.({ table, action: 'create', values, ids: [id] });
+    for (const child of record.children) await insert(writer, child, id);
+    return id;
+  };
+
+  const filterOf = (definition: TableDefinition, target: Target): Filter => {
+    const parsed = targetSchema.safeParse(target);
+    if (!parsed.success) {
+      throw new ValidationError([], 'give the ids of the records, or a filter');
+    }
+    if ('ids' in parsed.data) return { column: 'id', op: 'in', value: parsed.data.ids };
+    checkValues(parsed.data.filter, (name) => {
+      const column = definition.columns.find((c) => c.name === name);
+      if (column === undefined)
+        throw new ValidationError([{ path: name, message: 'no such field' }]);
+      return column;
+    });
+    return parsed.data.filter;
+  };
+
+  return {
+    async create(table, records) {
+      const definition = await definitionOf(table);
+      if (records.length === 0 || records.length > MAX_RECORDS) {
+        throw new ValidationError([], `give 1 to ${String(MAX_RECORDS)} records`);
+      }
+      const found: FieldError[] = [];
+      const budget = { left: MAX_RECORDS };
+      const drafts: Draft[] = [];
+      for (const [index, input] of records.entries()) {
+        const checked = await draft(definition, input, String(index), found, budget, 1);
+        if (checked !== undefined) drafts.push(checked);
+      }
+      if (found.length > 0) throw new ValidationError(found);
+      return adapter.writeRecords(async (writer) => {
+        const ids: number[] = [];
+        for (const record of drafts) ids.push(await insert(writer, record));
+        return ids;
+      });
+    },
+
+    async update(table, target, input) {
+      const definition = await definitionOf(table);
+      const filter = filterOf(definition, target);
+      const parsed = object.safeParse(input);
+      if (!parsed.success || Object.keys(parsed.data).length === 0) {
+        throw new ValidationError([], 'give the fields to change');
+      }
+      const field = (name: string) => name;
+      const found = problems(definition, parsed.data, field, { partial: true });
+      if (found.length > 0) throw new ValidationError(found);
+      return adapter.writeRecords(async (writer) => {
+        const event = { table, action: 'update', values: parsed.data } as const;
+        const values = await before(event, definition, field, { partial: true });
+        let ids: number[];
+        try {
+          ids = await writer.update(definition, filter, values);
+        } catch (error) {
+          throw inFields(error, definition, field);
+        }
+        await hooks.after?.({ table, action: 'update', values, ids });
+        return ids;
+      });
+    },
+
+    async delete(table, target) {
+      const definition = await definitionOf(table);
+      const filter = filterOf(definition, target);
+      return adapter.writeRecords(async (writer) => {
+        await hooks.before?.({ table, action: 'delete' });
+        let ids: number[];
+        try {
+          ids = await writer.delete(definition, filter);
+        } catch (error) {
+          throw inFields(error, definition, (name) => name);
+        }
+        await hooks.after?.({ table, action: 'delete', ids });
+        return ids;
+      });
+    },
+  };
+}
