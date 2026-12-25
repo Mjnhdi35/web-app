@@ -15,6 +15,8 @@ TypeScript and ESLint rules come from `tooling/`; change them there, not here.
 - `src/errors.ts`: the JSON 404 and error handlers. Every error answers `{"error":{"message":"<status text>"}}`.
 - `src/shutdown.ts`: closes the server, then cuts connections that outlive the time limit.
 - `src/config.ts`: the only place that reads environment variables.
+- `bootstrap.json`: the records that describe the system tables, including themselves.
+- `src/database/`: the only place that uses Knex. `schema.ts` builds and checks tables from the records, `bootstrap.ts` creates them, `bootstrap-command.ts` is `db:bootstrap`, `load-table.ts` reads one table definition from the database. Its test needs `DATABASE_URL` in the shell and is skipped without it.
 - Tests sit next to the code as `*.test.ts`; the build excludes them.
 
 ## Invariants
