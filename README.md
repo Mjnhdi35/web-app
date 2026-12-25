@@ -44,6 +44,18 @@ Development defaults come from `.env.example`. To override one, put it in a `.en
 | `PATCH`, `DELETE /data/:table`            | Changes or deletes records chosen by `ids` or `filter`             |
 | `POST /data/:table/query`                 | Fields, filters, sorting, pages and related records                |
 
+A change to `/schema/plan` can give a table or column a `description` (changed later with `describe`), declare a new column `unique`, or add a column and its relation at once:
+
+```json
+{
+  "kind": "add_reference",
+  "table": "product",
+  "name": "category",
+  "target": "category",
+  "nullable": true
+}
+```
+
 A new table has its `/data` endpoints at once. System tables (`sys_*`) can be read, not written.
 
 ## Checks
