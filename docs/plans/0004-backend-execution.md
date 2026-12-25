@@ -29,6 +29,8 @@ Changed by the owner on 2026-12-25, against the T14 row: system tables can be re
 
 Decided by the owner on 2026-12-25, for T17: there are two kinds of custom endpoint, one written in an extension file and one created at run time through the API and stored in the database. Both take effect by hot reload; the running application is not restarted. Checking how migrations differ between installations comes later. The ADR for T17 must say what a stored endpoint may contain, because stored code that runs on the server gives its author the whole server.
 
+On 2026-12-25 the owner accepted the result of T1 to T14 and dropped T15 to T19 for now. ADR 0006 stays Proposed.
+
 ## Tasks
 
 One task is one branch and one pull request, in this order. A task starts only when the one it depends on is merged.
