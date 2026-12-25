@@ -6,9 +6,16 @@ import {
   SCHEMA_CHANGE_STEPS,
   SCHEMA_CHANGES,
   TABLES,
+  type ColumnModel,
   type Row,
   type TableDefinition,
 } from './schema.ts';
+
+export interface TableDescription extends TableDefinition {
+  readonly description?: string;
+  /** `unique`: no two records hold the same value in this column alone. */
+  readonly columns: readonly (ColumnModel & { readonly unique: boolean })[];
+}
 
 const page = z.strictObject({
   limit: z.coerce.number().int().min(1).max(1000).default(100),
@@ -18,7 +25,7 @@ const page = z.strictObject({
 export interface Catalog {
   /** `query` is `{ limit, offset }`, checked here. */
   tables(query?: unknown): Promise<Row[]>;
-  table(name: string): Promise<TableDefinition>;
+  table(name: string): Promise<TableDescription>;
   changes(query?: unknown): Promise<Row[]>;
   /** A change with its steps. */
   change(id: number): Promise<Row>;
@@ -63,7 +70,23 @@ export function createCatalog(adapter: Adapter): Catalog {
       if (loaded === undefined) {
         throw new SchemaError(`${name}: no table with that name`, 'not_found');
       }
-      return loaded.definition;
+      const { definition } = loaded;
+      const alone = new Set(
+        definition.constraints.flatMap((c) =>
+          c.kind !== 'check' && c.kind !== 'foreign_key' && c.columns.length === 1 ? c.columns : [],
+        ),
+      );
+      const columns = definition.columns.map((c) => ({ ...c, unique: alone.has(c.name) }));
+      const tables = await system(TABLES);
+      const [record] = await adapter.readRecords((reader) =>
+        read(reader, tables, { condition: { column: 'name', op: 'eq', value: name }, limit: 1 }),
+      );
+      const text = record?.['description'];
+      return {
+        ...definition,
+        columns,
+        ...(typeof text === 'string' ? { description: text } : {}),
+      };
     },
 
     changes: (query = {}) => list(SCHEMA_CHANGES, 'id', true, query),

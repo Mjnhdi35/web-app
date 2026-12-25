@@ -56,6 +56,7 @@ function columnRecord(column: ColumnModel) {
     nullable: column.nullable,
     default_value: column.default,
     generation: column.identity ? 'identity' : null,
+    description: column.description ?? null,
   };
 }
 
@@ -223,6 +224,16 @@ export async function runStep(
         table_id: tableId,
         position: last + 1,
       });
+      break;
+    }
+    case 'describe': {
+      const values = { description: change.description };
+      if (change.column === undefined) {
+        await writer.update(system(TABLES), { id: tableId }, values);
+      } else {
+        const where = { table_id: tableId, name: change.column };
+        await writer.update(system(COLUMNS), where, values);
+      }
       break;
     }
     case 'rename_column':
