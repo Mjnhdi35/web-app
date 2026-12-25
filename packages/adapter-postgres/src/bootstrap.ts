@@ -60,10 +60,7 @@ export async function addConstraint(
       break;
     }
     case 'check':
-      // A "?" inside a quoted value must not be read as a parameter.
-      await db.raw(
-        `${start} check (${conditionSql(db, constraint.condition)})`.replaceAll('?', '\\?'),
-      );
+      await db.raw(`${start} check (${conditionSql(db, constraint.condition)})`);
       break;
   }
 }

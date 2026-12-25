@@ -6,7 +6,7 @@ import {
 } from '@web-app/core';
 import type { Knex } from 'knex';
 import { addConstraint, createIndex, sqlType, toDriver } from './bootstrap.ts';
-import { conditionSql } from './condition.ts';
+import { conditionSql, literal } from './condition.ts';
 import { loadTable, selectRows } from './load-table.ts';
 
 /** DDL takes no parameters, so a default is written into the statement, quoted by Knex. */
@@ -16,7 +16,7 @@ function defaultSql(db: Knex, column: ColumnModel): string {
     typeof column.default === 'string' && column.type !== 'json'
       ? column.default
       : JSON.stringify(column.default);
-  return db.raw('?', [value]).toQuery();
+  return literal(db, value);
 }
 
 function columnSql(db: Knex, column: ColumnModel): string {
@@ -26,9 +26,8 @@ function columnSql(db: Knex, column: ColumnModel): string {
   return parts.join(' ');
 }
 
-/** Runs finished SQL: a "?" inside a quoted value must not be read as a parameter. */
 async function execute(db: Knex, sql: string): Promise<void> {
-  await db.raw(sql.replaceAll('?', '\\?'), []);
+  await db.raw(sql);
 }
 
 export function schemaReader(db: Knex): SchemaReader {
@@ -50,8 +49,7 @@ export function schemaReader(db: Knex): SchemaReader {
     },
     countFailing: (table, condition) => {
       const from = db.raw('select count(*) as count from ??', [table]).toQuery();
-      const sql = `${from} where not (${conditionSql(db, condition)})`;
-      return count(table, sql.replaceAll('?', '\\?'));
+      return count(table, `${from} where not (${conditionSql(db, condition)})`);
     },
     countOrphans: (table, column, target) =>
       count(
