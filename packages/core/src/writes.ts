@@ -74,7 +74,7 @@ function problems(
       if (!column.nullable) report(field, 'may not be empty');
     } else if (!fits(column, value)) {
       const limit = column.length === null ? '' : ` of at most ${String(column.length)} characters`;
-      report(field, `must be a ${column.type}${limit}`);
+      report(field, `must be of type ${column.type}${limit}`);
     }
   }
   if (!partial) {

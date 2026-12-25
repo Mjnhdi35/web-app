@@ -1,6 +1,7 @@
 import {
   AdapterError,
   type Adapter,
+  type RecordReader,
   type RecordWriter,
   type SchemaReader,
   type SchemaWriter,
@@ -9,7 +10,7 @@ import knex, { type Knex } from 'knex';
 import { toAdapterError } from './errors.ts';
 import { loadTable, tableVersion } from './load-table.ts';
 import { migrate } from './migrate.ts';
-import { recordWriter } from './records.ts';
+import { recordReader, recordWriter } from './records.ts';
 import { schemaReader, schemaWriter } from './schema-operations.ts';
 
 /** One key for the whole database, so that only one schema change runs at a time. */
@@ -53,6 +54,8 @@ export function adapterFor(db: Knex): Adapter {
         }
         return work(schemaWriter(trx));
       }),
+    readRecords: <T>(work: (reader: RecordReader) => Promise<T>) =>
+      run((trx) => work(recordReader(trx)), snapshot),
     writeRecords: <T>(work: (writer: RecordWriter) => Promise<T>) =>
       run((trx) => work(recordWriter(trx))),
     close: () => db.destroy(),

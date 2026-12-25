@@ -1,4 +1,4 @@
-import type { Filter } from './filter.ts';
+import type { Condition, Filter } from './filter.ts';
 import type { ColumnModel, ConstraintModel, IndexModel, Row, TableDefinition } from './schema.ts';
 
 export interface LoadedTable {
@@ -54,6 +54,20 @@ export interface SchemaWriter extends SchemaReader {
   dropIndex(name: string): Promise<void>;
 }
 
+export interface Selection {
+  readonly columns: readonly string[];
+  readonly condition?: Condition | undefined;
+  readonly sort: readonly { readonly column: string; readonly descending: boolean }[];
+  readonly limit: number;
+  readonly offset: number;
+}
+
+/** Reads of records that all see the database at the same moment. */
+export interface RecordReader {
+  /** Dates and times come back as ISO text. */
+  select(table: TableDefinition, selection: Selection): Promise<Row[]>;
+}
+
 /** Changes to the records of one table, inside one transaction. */
 export interface RecordWriter {
   insert(table: TableDefinition, record: Row): Promise<number>;
@@ -74,6 +88,7 @@ export interface Adapter {
   readSchema<T>(work: (reader: SchemaReader) => Promise<T>): Promise<T>;
   /** One transaction, holding the lock that lets one schema change run across all instances. */
   changeSchema<T>(work: (writer: SchemaWriter) => Promise<T>): Promise<T>;
+  readRecords<T>(work: (reader: RecordReader) => Promise<T>): Promise<T>;
   writeRecords<T>(work: (writer: RecordWriter) => Promise<T>): Promise<T>;
   close(): Promise<void>;
 }

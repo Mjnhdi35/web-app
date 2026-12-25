@@ -2,6 +2,8 @@ export type {
   Adapter,
   Capabilities,
   LoadedTable,
+  RecordReader,
+  Selection,
   RecordWriter,
   SchemaReader,
   SchemaWriter,
@@ -30,6 +32,7 @@ export {
   type CacheOptions,
   type DefinitionCache,
 } from './definition-cache.ts';
-export type { Filter, Scalar } from './filter.ts';
+export type { Condition, Filter, Scalar } from './filter.ts';
+export { createQueries, type Queries } from './queries.ts';
 export * from './schema.ts';
 export { readSystemModel } from './system-model.ts';

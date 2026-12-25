@@ -11,4 +11,5 @@ Database-neutral code. It holds no SQL and imports no adapter, Knex or driver (A
 - `src/column-types.ts`: which type changes keep the stored values. A test compares it with PostgreSQL.
 - `src/errors.ts`: the neutral errors adapters and the core raise.
 - `src/writes.ts`: creates, updates and deletes records, with field errors, nested one-to-many creates and hooks inside the transaction. Writes take definitions from the cache.
+- `src/queries.ts`: fields, filters (also on related records), sorting, pages and relations, with the limits of requirement N2. Relations are loaded with one read each, so no join is needed.
 - `src/adapter.ts`: the interface an adapter implements. Add an operation with its first caller.

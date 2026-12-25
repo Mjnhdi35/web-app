@@ -1,33 +1,52 @@
-import type { Filter } from '@web-app/core';
+import type { Condition } from '@web-app/core';
 import type { Knex } from 'knex';
 
 const operators = { eq: '=', ne: '<>', gt: '>', gte: '>=', lt: '<', lte: '<=' } as const;
 
-/** Adds the filter to a query. Every value goes to the database as a parameter. */
-export function applyFilter(query: Knex.QueryBuilder, filter: Filter): void {
-  if ('not' in filter) {
-    void query.whereNot((inner) => {
-      applyFilter(inner, filter.not);
-    });
-  } else if ('and' in filter) {
-    for (const part of filter.and) {
-      void query.where((inner) => {
-        applyFilter(inner, part);
-      });
-    }
-  } else if ('or' in filter) {
+/**
+ * Adds the condition to a query over the table known as `alias`. Every value goes to the
+ * database as a parameter.
+ */
+export function applyCondition(
+  query: Knex.QueryBuilder,
+  condition: Condition,
+  alias: string,
+  depth = 0,
+): void {
+  const nested = (part: Condition) => (inner: Knex.QueryBuilder) => {
+    applyCondition(inner, part, alias, depth);
+  };
+  if ('not' in condition) {
+    void query.whereNot(nested(condition.not));
+  } else if ('and' in condition) {
+    for (const part of condition.and) void query.where(nested(part));
+  } else if ('or' in condition) {
     void query.where((any) => {
-      for (const part of filter.or) {
-        void any.orWhere((inner) => {
-          applyFilter(inner, part);
+      for (const part of condition.or) void any.orWhere(nested(part));
+    });
+  } else if ('exists' in condition) {
+    const { table, outer, inner, where } = condition.exists;
+    // Each level needs its own name, because a table may be related to itself.
+    const related = `related_${String(depth + 1)}`;
+    void query.whereExists((sub) => {
+      void sub
+        .select(1)
+        .from({ [related]: table })
+        .whereRaw('?? = ??', [`${related}.${inner}`, `${alias}.${outer}`]);
+      if (where !== undefined) {
+        void sub.where((filtered) => {
+          applyCondition(filtered, where, related, depth + 1);
         });
       }
     });
-  } else if (filter.op === 'is_null') {
-    void (filter.value ? query.whereNull(filter.column) : query.whereNotNull(filter.column));
-  } else if (filter.op === 'in') {
-    void query.whereIn(filter.column, [...filter.value]);
   } else {
-    void query.where(filter.column, operators[filter.op], filter.value);
+    const column = `${alias}.${condition.column}`;
+    if (condition.op === 'is_null') {
+      void (condition.value ? query.whereNull(column) : query.whereNotNull(column));
+    } else if (condition.op === 'in') {
+      void query.whereIn(column, [...condition.value]);
+    } else {
+      void query.where(column, operators[condition.op], condition.value);
+    }
   }
 }

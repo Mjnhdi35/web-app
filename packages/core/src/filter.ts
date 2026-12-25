@@ -15,6 +15,22 @@ export type Filter =
       readonly value: Scalar;
     };
 
+/** A filter that may also ask whether a related record exists. */
+export type Condition =
+  | Filter
+  | { readonly and: readonly Condition[] }
+  | { readonly or: readonly Condition[] }
+  | { readonly not: Condition }
+  | {
+      readonly exists: {
+        readonly table: string;
+        /** A column of the outer record, and the column of the related one that equals it. */
+        readonly outer: string;
+        readonly inner: string;
+        readonly where?: Condition | undefined;
+      };
+    };
+
 const scalar = z.union([z.string(), z.number(), z.boolean()]);
 
 /** The stored form names a column by id, so renaming the column does not change it. */
