@@ -1,4 +1,5 @@
 import {
+  createCatalog,
   createDefinitionCache,
   createSchemaChanges,
   type SchemaChange,
@@ -532,9 +533,87 @@ describe.skipIf(url === undefined)('schema changes', () => {
     await watched.apply(plan, { confirmDataLoss: true });
     expect(calls).toEqual(['lock product', 'count product']);
   });
+
+  const describeTable = (name: string) => createCatalog(adapterFor(trx)).table(name);
+
+  it('P1.1 and P1.2: descriptions are returned, changed and kept', async () => {
+    await apply([
+      {
+        kind: 'create_table',
+        table: 'product',
+        description: 'Goods',
+        columns: [{ ...column('title'), description: 'Shown name' }],
+      },
+    ]);
+    await apply([
+      { kind: 'rename_column', table: 'product', column: 'title', to: 'name' },
+      { kind: 'alter_column', table: 'product', column: 'name', type: 'text' },
+    ]);
+    await expect(describeTable('product')).resolves.toMatchObject({
+      description: 'Goods',
+      columns: [{ name: 'id' }, { name: 'name', description: 'Shown name' }],
+    });
+    await apply([
+      { kind: 'describe', table: 'product', description: null },
+      { kind: 'describe', table: 'product', column: 'name', description: 'Label' },
+    ]);
+    const changed = await describeTable('product');
+    expect(changed).not.toHaveProperty('description');
+    expect(changed.columns[1]).toMatchObject({ description: 'Label' });
+  });
+
+  it('P1.3 and P1.6: a column is declared unique and read back so', async () => {
+    await apply([
+      { kind: 'create_table', table: 'product', columns: [{ ...column('sku'), unique: true }] },
+    ]);
+    await apply([
+      { kind: 'add_column', table: 'product', column: { ...column('code'), unique: true } },
+      { kind: 'add_column', table: 'product', column: column('title') },
+    ]);
+    const { columns } = await describeTable('product');
+    expect(columns.map((c) => [c.name, c.unique])).toEqual([
+      ['id', true],
+      ['sku', true],
+      ['code', true],
+      ['title', false],
+    ]);
+    await trx('product').insert({ sku: 'a' });
+    await expect(trx('product').insert({ sku: 'a' })).rejects.toThrow();
+  });
+
+  it('P1.4: refuses a unique column whose default would repeat', async () => {
+    await apply(shop);
+    await trx('product').insert([{ title: 'tea' }, { title: 'oil' }]);
+    const added = { ...column('sku'), default: 'x', unique: true };
+    await expect(
+      schema.plan([{ kind: 'add_column', table: 'product', column: added }]),
+    ).rejects.toThrow('repeat a value');
+  });
+
+  it('P1.5: adds a reference as one change', async () => {
+    await apply(shop);
+    await apply([
+      {
+        kind: 'add_reference',
+        table: 'order_item',
+        name: 'buyer',
+        target: 'order',
+        reverseName: 'bought',
+        nullable: false,
+        onDelete: 'cascade',
+      },
+    ]);
+    await expect(describeTable('order_item')).resolves.toMatchObject({
+      relations: [{ kind: 'many_to_one', name: 'buyer', target: 'order', column: 'buyer_id' }],
+    });
+    await expect(describeTable('order')).resolves.toMatchObject({
+      relations: [{ kind: 'one_to_many', name: 'bought', targetColumn: 'buyer_id' }],
+    });
+  });
 });
 
 // Two sessions must see the same table, so this one is committed and then removed.
+
 describe.skipIf(url === undefined)('table locks', () => {
   const probe = `lock_probe_${String(process.pid)}`;
   let db: Knex;

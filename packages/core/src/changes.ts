@@ -14,8 +14,12 @@ const size = {
   scale: z.int().min(0).max(1000).optional(),
 };
 
+const description = z.string().max(1000);
+
 const columnSpec = z.strictObject({
   name,
+  description: description.optional(),
+  unique: z.boolean().optional(),
   type: z.enum(columnTypes),
   ...size,
   nullable: z.boolean(),
@@ -41,11 +45,11 @@ export const condition: z.ZodType<Filter> = z.lazy(() =>
 
 const onDelete = z.enum(['restrict', 'cascade', 'set_null']).default('restrict');
 
-export const schemaChange = z.discriminatedUnion('kind', [
+const requestedChange = z.discriminatedUnion('kind', [
   z.strictObject({
     kind: z.literal('create_table'),
     table: name,
-    description: z.string().optional(),
+    description: description.optional(),
     columns: z.array(columnSpec),
   }),
   z.strictObject({ kind: z.literal('rename_table'), table: name, to: name }),
@@ -79,6 +83,24 @@ export const schemaChange = z.discriminatedUnion('kind', [
     unique: z.boolean().default(false),
   }),
   z.strictObject({ kind: z.literal('drop_index'), table: name, index: name }),
+  // Sets the description of a table, or of one column; null removes it.
+  z.strictObject({
+    kind: z.literal('describe'),
+    table: name,
+    column: name.optional(),
+    description: description.nullable(),
+  }),
+  // A new column and its relation, as one request.
+  z.strictObject({
+    kind: z.literal('add_reference'),
+    table: name,
+    // The column is `<name>_id`, so three characters are kept free.
+    name: name.max(60),
+    target: name,
+    reverseName: name.optional(),
+    nullable: z.boolean(),
+    onDelete,
+  }),
   // A foreign key on an existing column, with a name in one or both directions.
   z.strictObject({
     kind: z.literal('add_relation'),
@@ -101,13 +123,65 @@ export const schemaChange = z.discriminatedUnion('kind', [
   }),
 ]);
 
-export type SchemaChange = z.input<typeof schemaChange>;
-export type Change = z.output<typeof schemaChange>;
+type Requested = z.output<typeof requestedChange>;
+export type SchemaChange = z.input<typeof requestedChange>;
+/** What the planner and the steps work on: the shorthands are written out. */
+export type Change = Exclude<Requested, { kind: 'add_reference' }>;
 export type ColumnSpec = z.output<typeof columnSpec>;
 
+const uniqueOn = (table: string, column: string): Change => ({
+  kind: 'add_constraint',
+  table,
+  constraint: { kind: 'unique', columns: [column] },
+});
+
+function expand(change: Requested): Change[] {
+  switch (change.kind) {
+    case 'create_table': {
+      const columns = change.columns.map((c) => ({ ...c, unique: undefined }));
+      const unique = change.columns.filter((c) => c.unique === true);
+      return [{ ...change, columns }, ...unique.map((c) => uniqueOn(change.table, c.name))];
+    }
+    case 'add_column': {
+      const added = { ...change, column: { ...change.column, unique: undefined } };
+      const { name: column, unique } = change.column;
+      return unique === true ? [added, uniqueOn(change.table, column)] : [added];
+    }
+    case 'add_reference': {
+      const { table, target, reverseName, nullable, onDelete } = change;
+      const column = `${change.name}_id`;
+      return [
+        { kind: 'add_column', table, column: { name: column, type: 'integer', nullable } },
+        {
+          kind: 'add_relation',
+          table,
+          column,
+          target,
+          name: change.name,
+          reverseName,
+          onDelete,
+        },
+      ];
+    }
+    case 'rename_table':
+    case 'delete_table':
+    case 'rename_column':
+    case 'delete_column':
+    case 'alter_column':
+    case 'add_constraint':
+    case 'drop_constraint':
+    case 'add_index':
+    case 'drop_index':
+    case 'add_relation':
+    case 'add_many_to_many':
+    case 'describe':
+      return [change];
+  }
+}
+
 export function parseChanges(changes: readonly unknown[]): Change[] {
-  const result = z.array(schemaChange).min(1).safeParse(changes);
-  if (result.success) return result.data;
+  const result = z.array(requestedChange).min(1).safeParse(changes);
+  if (result.success) return result.data.flatMap(expand);
   throw new SchemaError(
     result.error.issues.map((i) => `${i.path.join('.')}: ${i.message}`).join('; '),
   );
@@ -130,6 +204,7 @@ export function modelOf(spec: ColumnSpec): ColumnModel {
     nullable: spec.nullable,
     default: spec.default ?? null,
     identity: false,
+    ...(spec.description === undefined ? {} : { description: spec.description }),
   });
 }
 
@@ -139,6 +214,7 @@ export function altered(
 ): ColumnModel {
   const type = change.type ?? old.type;
   return checked({
+    ...old,
     name: old.name,
     type,
     length: type === 'string' ? (change.length ?? old.length ?? 255) : null,

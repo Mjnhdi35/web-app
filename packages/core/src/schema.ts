@@ -43,6 +43,7 @@ export interface ColumnModel {
   readonly default: unknown;
   /** The database numbers the rows. */
   readonly identity: boolean;
+  readonly description?: string;
 }
 
 export type OnDelete = 'cascade' | 'restrict' | 'set_null' | 'no_action';
@@ -124,6 +125,8 @@ export interface TableRecords {
 
 const nameSchema = z.string().regex(/^[a-z][a-z0-9_]{0,62}$/);
 const namedRecord = z.object({ id: z.int(), name: nameSchema });
+const described = (value: string | null | undefined) =>
+  typeof value === 'string' ? { description: value } : {};
 const records = z.array(z.record(z.string(), z.unknown()));
 
 const columnRecord = namedRecord.extend({
@@ -135,6 +138,7 @@ const columnRecord = namedRecord.extend({
   default_value: z.unknown().optional(),
   nullable: z.boolean({ error: 'nullable must be a boolean' }),
   generation: z.literal('identity').nullish(),
+  description: z.string().nullish(),
 });
 const constraintRecord = namedRecord.extend({
   kind: z.enum(['primary_key', 'unique', 'foreign_key', 'check']),
@@ -306,6 +310,7 @@ export function buildTable(source: TableRecords): TableDefinition {
       nullable: column.nullable,
       default: column.default_value ?? null,
       identity: column.generation === 'identity',
+      ...described(column.description),
     })),
     constraints,
     indexes,

@@ -132,10 +132,18 @@ export async function buildPlan(reader: SchemaReader, changes: readonly Change[]
       ? constraint.target === table.origin
       : constraint.target === table;
 
-  /** Records whose values would be repeated, when every column already holds data. */
+  /** Records whose values would be repeated, by the data or by a new column's default. */
   const duplicates = async (table: Table, columns: readonly Column[]): Promise<void> => {
     const origins = columns.flatMap((c) => c.origin ?? []);
-    if (table.origin === null || origins.length !== columns.length) return;
+    if (table.origin === null) return;
+    if (origins.length !== columns.length) {
+      // A new column holds its default in every record, or nothing.
+      const filled = columns.every((c) => c.origin === null && c.model.default !== null);
+      const held = filled ? await reader.countRows(table.origin) : 0;
+      if (held > 1)
+        throw new SchemaError(`${records(held - 1)} repeat a value that must be unique`);
+      return;
+    }
     const count = await reader.countDuplicates(table.origin, origins);
     if (count > 0) throw new SchemaError(`${records(count)} repeat a value that must be unique`);
   };
@@ -236,6 +244,12 @@ export async function buildPlan(reader: SchemaReader, changes: readonly Change[]
           );
         }
         table.columns.set(model.name, { origin: null, model });
+        step(change);
+        break;
+      }
+      case 'describe': {
+        const table = await existing(change.table);
+        if (change.column !== undefined) columnIn(table, change.table, change.column);
         step(change);
         break;
       }
