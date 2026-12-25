@@ -30,11 +30,16 @@ export class AdapterError extends Error {
   }
 }
 
-/** A definition change that is refused before or instead of running. */
+export type SchemaErrorCode = 'invalid' | 'not_found' | 'conflict';
+
+/** A definition change or request that is refused before or instead of running. */
 export class SchemaError extends Error {
-  constructor(message: string) {
+  readonly code: SchemaErrorCode;
+
+  constructor(message: string, code: SchemaErrorCode = 'invalid') {
     super(message);
     this.name = 'SchemaError';
+    this.code = code;
   }
 }
 

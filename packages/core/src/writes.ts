@@ -116,7 +116,8 @@ export function createWriter(
   const definitionOf = async (table: string): Promise<TableDefinition> => {
     if (table.startsWith('sys_')) throw new SchemaError(`${table}: system tables are not written`);
     const definition = await definitions.get(table);
-    if (definition === undefined) throw new SchemaError(`${table}: no table with that name`);
+    if (definition === undefined)
+      throw new SchemaError(`${table}: no table with that name`, 'not_found');
     return definition;
   };
 

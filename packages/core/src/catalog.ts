@@ -1,0 +1,113 @@
+/** Reads what has been defined and what has been changed, for an administrator. */
+import * as z from 'zod';
+import type { Adapter, RecordReader, Selection } from './adapter.ts';
+import { SchemaError, ValidationError } from './errors.ts';
+import {
+  COLUMNS,
+  CONSTRAINT_COLUMNS,
+  CONSTRAINTS,
+  INDEX_COLUMNS,
+  INDEXES,
+  RELATIONS,
+  SCHEMA_CHANGE_STEPS,
+  SCHEMA_CHANGES,
+  SCHEMA_STATE,
+  TABLES,
+  type Row,
+  type TableDefinition,
+} from './schema.ts';
+
+const systemNames = [
+  TABLES,
+  COLUMNS,
+  CONSTRAINTS,
+  CONSTRAINT_COLUMNS,
+  RELATIONS,
+  INDEXES,
+  INDEX_COLUMNS,
+  SCHEMA_STATE,
+  SCHEMA_CHANGES,
+  SCHEMA_CHANGE_STEPS,
+];
+
+const page = z.strictObject({
+  limit: z.coerce.number().int().min(1).max(1000).default(100),
+  offset: z.coerce.number().int().min(0).default(0),
+});
+
+export interface Catalog {
+  /** `query` is `{ limit, offset }`, checked here. */
+  tables(query?: unknown): Promise<Row[]>;
+  table(name: string): Promise<TableDefinition>;
+  changes(query?: unknown): Promise<Row[]>;
+  /** A change with its steps. */
+  change(id: number): Promise<Row>;
+}
+
+export function createCatalog(adapter: Adapter): Catalog {
+  const system = async (name: string): Promise<TableDefinition> => {
+    const loaded = await adapter.loadTable(name);
+    if (loaded === undefined) throw new SchemaError(`${name} is missing; migrate first`);
+    return loaded.definition;
+  };
+
+  const read = (
+    reader: RecordReader,
+    table: TableDefinition,
+    selection: Partial<Selection> & Pick<Selection, 'limit'>,
+  ) =>
+    reader.select(table, {
+      columns: table.columns.map((c) => c.name),
+      sort: [{ column: 'id', descending: false }],
+      offset: 0,
+      ...selection,
+    });
+
+  const list = async (name: string, column: string, descending: boolean, query: unknown) => {
+    const parsed = page.safeParse(query);
+    if (!parsed.success) throw new ValidationError([], 'limit is 1 to 1000, offset 0 or more');
+    const table = await system(name);
+    return adapter.readRecords((reader) =>
+      read(reader, table, {
+        ...parsed.data,
+        sort: [{ column, descending }],
+        // System tables are part of the machinery, not of what was defined.
+        ...(name === TABLES
+          ? { condition: { not: { column: 'name', op: 'in', value: systemNames } } }
+          : {}),
+      }),
+    );
+  };
+
+  return {
+    tables: (query = {}) => list(TABLES, 'name', false, query),
+
+    async table(name) {
+      if (name.startsWith('sys_')) throw new SchemaError(`${name}: system tables are not shown`);
+      const loaded = await adapter.loadTable(name);
+      if (loaded === undefined) {
+        throw new SchemaError(`${name}: no table with that name`, 'not_found');
+      }
+      return loaded.definition;
+    },
+
+    changes: (query = {}) => list(SCHEMA_CHANGES, 'id', true, query),
+
+    async change(id) {
+      const changes = await system(SCHEMA_CHANGES);
+      const steps = await system(SCHEMA_CHANGE_STEPS);
+      return adapter.readRecords(async (reader) => {
+        const [change] = await read(reader, changes, {
+          condition: { column: 'id', op: 'eq', value: id },
+          limit: 1,
+        });
+        if (change === undefined) throw new SchemaError('no such change', 'not_found');
+        const own = await read(reader, steps, {
+          condition: { column: 'change_id', op: 'eq', value: id },
+          limit: 10_000,
+        });
+        return { ...change, steps: own };
+      });
+    },
+  };
+}

@@ -1,0 +1,128 @@
+import { once } from 'node:events';
+import type { Server } from 'node:http';
+import { createSandbox } from '@web-app/adapter-postgres/testing';
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { createApp } from './app.ts';
+import { schemaRoutes } from './schema-routes.ts';
+import { createServices } from './services.ts';
+
+const url = process.env['DATABASE_URL'];
+const adminToken = 'test-token-that-is-long-enough-0123';
+
+// Needs a real PostgreSQL.
+describe.skipIf(url === undefined)('schema API', () => {
+  let server: Server;
+  let base: string;
+  let discard: () => Promise<void>;
+
+  beforeEach(async () => {
+    const sandbox = await createSandbox(url ?? '');
+    discard = sandbox.discard;
+    const services = createServices(sandbox.adapter);
+    const app = createApp({ adminToken, log: () => undefined }, (routes) => {
+      routes.use('/schema', schemaRoutes(services));
+    });
+    server = app.listen(0);
+    await once(server, 'listening');
+    const address = server.address();
+    if (address === null || typeof address === 'string') throw new Error('no TCP address');
+    base = `http://127.0.0.1:${String(address.port)}/schema`;
+  });
+
+  afterEach(async () => {
+    server.close();
+    await discard();
+  });
+
+  async function call(path: string, body?: unknown) {
+    const response = await fetch(`${base}${path}`, {
+      headers: { authorization: `Bearer ${adminToken}`, 'content-type': 'application/json' },
+      ...(body === undefined ? {} : { method: 'POST', body: JSON.stringify(body) }),
+    });
+    const answer: unknown = await response.json();
+    return { status: response.status, answer };
+  }
+
+  const createProduct = {
+    kind: 'create_table',
+    table: 'product',
+    columns: [{ name: 'title', type: 'string', nullable: true }],
+  };
+
+  async function apply(changes: unknown[], confirmDataLoss?: boolean) {
+    const plan = await call('/plan', { changes });
+    expect(plan.status).toBe(200);
+    return call('/apply', { plan: plan.answer, confirmDataLoss });
+  }
+
+  it('previews a change without making it, then applies it', async () => {
+    const plan = await call('/plan', { changes: [createProduct] });
+    expect(plan).toMatchObject({
+      status: 200,
+      answer: { baseVersion: 0, destructive: false, steps: [{ cost: 'instant' }] },
+    });
+    // System tables are not among the tables.
+    await expect(call('/tables')).resolves.toEqual({ status: 200, answer: { data: [] } });
+    await expect(call('/tables/product')).resolves.toMatchObject({ status: 404 });
+
+    await expect(call('/apply', { plan: plan.answer })).resolves.toEqual({
+      status: 200,
+      answer: { version: 1 },
+    });
+    await expect(call('/tables/product')).resolves.toMatchObject({
+      status: 200,
+      answer: { name: 'product', columns: [{ name: 'id' }, { name: 'title' }] },
+    });
+  });
+
+  it('needs confirmation to delete, and refuses an old plan', async () => {
+    await apply([createProduct]);
+    const drop = [{ kind: 'delete_table', table: 'product' }];
+    const plan = await call('/plan', { changes: drop });
+    await expect(call('/apply', { plan: plan.answer })).resolves.toMatchObject({ status: 409 });
+    await expect(apply(drop, true)).resolves.toMatchObject({ status: 200 });
+    await expect(
+      call('/apply', { plan: plan.answer, confirmDataLoss: true }),
+    ).resolves.toMatchObject({ status: 409 });
+  });
+
+  it('keeps the history, newest first, with the steps of a change', async () => {
+    await apply([createProduct]);
+    await apply([
+      {
+        kind: 'add_column',
+        table: 'product',
+        column: { name: 'xmin', type: 'text', nullable: true },
+      },
+    ]);
+    await expect(call('/changes')).resolves.toMatchObject({
+      answer: { data: [{ status: 'failed' }, { status: 'applied' }] },
+    });
+    await expect(call('/changes/2')).resolves.toMatchObject({
+      status: 200,
+      answer: { status: 'failed', steps: [{ status: 'failed' }] },
+    });
+    await expect(call('/changes/99')).resolves.toMatchObject({ status: 404 });
+  });
+
+  it.each<[string, string, unknown, number]>([
+    [
+      'a change of a system table',
+      '/plan',
+      { changes: [{ kind: 'delete_table', table: 'sys_tables' }] },
+      400,
+    ],
+    ['a body without changes', '/plan', {}, 400],
+    ['an unknown kind of change', '/plan', { changes: [{ kind: 'explode' }] }, 400],
+    ['a body that is not a plan', '/apply', { plan: 'x' }, 400],
+    ['a missing table', '/plan', { changes: [{ kind: 'delete_table', table: 'nope' }] }, 404],
+  ])('refuses %s', async (_case, path, body, status) => {
+    const refused = await call(path, body);
+    expect(refused.status).toBe(status);
+    expect(refused.answer).toHaveProperty('error.message');
+  });
+
+  it('does not describe system tables', async () => {
+    await expect(call('/tables/sys_tables')).resolves.toMatchObject({ status: 400 });
+  });
+});

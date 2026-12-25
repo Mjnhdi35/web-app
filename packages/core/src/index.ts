@@ -15,6 +15,7 @@ export {
   ValidationError,
   type AdapterErrorKind,
   type FieldError,
+  type SchemaErrorCode,
 } from './errors.ts';
 export {
   createWriter,
@@ -33,6 +34,7 @@ export {
   type DefinitionCache,
 } from './definition-cache.ts';
 export type { Condition, Filter, Scalar } from './filter.ts';
+export { createCatalog, type Catalog } from './catalog.ts';
 export { createQueries, type Queries } from './queries.ts';
 export * from './schema.ts';
 export { readSystemModel } from './system-model.ts';

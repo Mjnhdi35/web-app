@@ -1,5 +1,8 @@
+import { createPostgresAdapter } from '@web-app/adapter-postgres';
 import { createApp } from './app.ts';
-import { readConfig } from './config.ts';
+import { readConfig, readDatabaseUrl } from './config.ts';
+import { schemaRoutes } from './schema-routes.ts';
+import { createServices } from './services.ts';
 import { shutdown } from './shutdown.ts';
 
 // Docker waits 10 seconds after SIGTERM before it kills the process.
@@ -8,7 +11,14 @@ const SIGNALS = ['SIGTERM', 'SIGINT'] as const;
 
 const { port, adminToken } = readConfig(process.env);
 
-const server = createApp({ adminToken }).listen(port, (error) => {
+// Connects when first used, so the server answers /health while the database is away.
+const adapter = createPostgresAdapter(readDatabaseUrl(process.env));
+const services = createServices(adapter);
+const app = createApp({ adminToken }, (routes) => {
+  routes.use('/schema', schemaRoutes(services));
+});
+
+const server = app.listen(port, (error) => {
   if (error) throw error;
   console.log(`API listening on port ${String(port)}`);
 });
@@ -21,6 +31,7 @@ async function stop(signal: NodeJS.Signals): Promise<void> {
     console.error('Shutdown timed out; open connections were cut');
     process.exitCode = 1;
   }
+  await adapter.close();
 }
 
 function onSignal(signal: NodeJS.Signals): void {

@@ -19,7 +19,13 @@ export async function smoke(nodeArgs: string[], timeoutMs = 10_000): Promise<str
   const port = await freePort();
   const child = spawn(process.execPath, nodeArgs, {
     // The API refuses to start without a token; this one dies with the process.
-    env: { ...process.env, PORT: String(port), ADMIN_TOKEN: randomBytes(32).toString('hex') },
+    env: {
+      ...process.env,
+      PORT: String(port),
+      ADMIN_TOKEN: randomBytes(32).toString('hex'),
+      // Nothing is read for /health, so the address need not answer.
+      DATABASE_URL: process.env['DATABASE_URL'] ?? 'postgres://smoke:smoke@127.0.0.1:1/smoke',
+    },
     stdio: ['ignore', 'ignore', 'pipe'],
   });
   let stderr = '';

@@ -7,7 +7,11 @@ import { buildPlan, readVersion, type Plan } from './planner.ts';
 export interface SchemaChanges {
   plan(changes: readonly SchemaChange[]): Promise<Plan>;
   apply(
-    plan: Plan,
+    /** Only the changes and the version are used; everything else is worked out again. */
+    plan: {
+      readonly baseVersion: number;
+      readonly steps: readonly { readonly change: unknown }[];
+    },
     options?: { readonly confirmDataLoss?: boolean; readonly actorId?: number },
   ): Promise<{ readonly version: number }>;
 }
@@ -32,12 +36,15 @@ export function createSchemaChanges(adapter: Adapter): SchemaChanges {
         return await adapter.changeSchema(async (writer) => {
           const version = await readVersion(writer);
           if (version !== plan.baseVersion) {
-            throw new SchemaError('the schema changed since this plan was made; plan again');
+            throw new SchemaError(
+              'the schema changed since this plan was made; plan again',
+              'conflict',
+            );
           }
           // Built again under the lock: the plan given to us is not trusted.
           checked = await buildPlan(writer, changes);
           if (checked.destructive && !confirmDataLoss) {
-            throw new SchemaError('this change loses data; confirm it to apply');
+            throw new SchemaError('this change loses data; confirm it to apply', 'conflict');
           }
           const system = await systemTables(writer);
           const touched = new Set<number>();

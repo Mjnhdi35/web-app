@@ -98,7 +98,7 @@ export async function buildPlan(reader: SchemaReader, changes: readonly Change[]
   };
   const existing = async (name: string): Promise<Table> => {
     const table = await find(name);
-    if (table === null) throw new SchemaError(`${name}: no table with that name`);
+    if (table === null) throw new SchemaError(`${name}: no table with that name`, 'not_found');
     return table;
   };
   const free = async (name: string): Promise<void> => {
