@@ -1,5 +1,6 @@
 // Starts the built API as a real process and checks how it behaves at runtime.
 import { spawn } from 'node:child_process';
+import { randomBytes } from 'node:crypto';
 import { once } from 'node:events';
 import { createServer } from 'node:net';
 import { setTimeout as sleep } from 'node:timers/promises';
@@ -17,7 +18,8 @@ async function freePort(): Promise<number> {
 export async function smoke(nodeArgs: string[], timeoutMs = 10_000): Promise<string[]> {
   const port = await freePort();
   const child = spawn(process.execPath, nodeArgs, {
-    env: { ...process.env, PORT: String(port) },
+    // The API refuses to start without a token; this one dies with the process.
+    env: { ...process.env, PORT: String(port), ADMIN_TOKEN: randomBytes(32).toString('hex') },
     stdio: ['ignore', 'ignore', 'pipe'],
   });
   let stderr = '';

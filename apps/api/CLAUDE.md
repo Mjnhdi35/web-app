@@ -11,7 +11,8 @@ TypeScript and ESLint rules come from `tooling/`; change them there, not here.
 ## Layout
 
 - `src/main.ts`: process entry. Reads the config, listens, and shuts down on SIGTERM or SIGINT.
-- `src/app.ts`: `createApp()` builds the Express app without listening, so tests use any free port.
+- `src/app.ts`: `createApp()` builds the Express app without listening, so tests use any free port. Routes it is given sit behind the token.
+- `src/auth.ts`: the administrator token; only `/health` is open. `src/request-log.ts`: method, path, status and time, never the query, headers or body.
 - `src/errors.ts`: the JSON 404 and error handlers. Every error answers `{"error":{"message":"<status text>"}}`.
 - `src/shutdown.ts`: closes the server, then cuts connections that outlive the time limit.
 - `src/config.ts`: the only place that reads environment variables.

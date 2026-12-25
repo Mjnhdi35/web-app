@@ -18,6 +18,8 @@ pnpm --filter @web-app/api dev
 curl http://localhost:3000/health
 ```
 
+The server does not start without `ADMIN_TOKEN` (at least 32 characters); put one in `.env`, as `.env.example` shows. Every path except `/health` needs it as `Authorization: Bearer <token>`. It grants everything, so until users and permissions exist the server is for development only.
+
 ## Database
 
 ```sh

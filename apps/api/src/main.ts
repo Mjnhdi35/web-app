@@ -6,9 +6,9 @@ import { shutdown } from './shutdown.ts';
 const SHUTDOWN_TIMEOUT_MS = 8000;
 const SIGNALS = ['SIGTERM', 'SIGINT'] as const;
 
-const { port } = readConfig(process.env);
+const { port, adminToken } = readConfig(process.env);
 
-const server = createApp().listen(port, (error) => {
+const server = createApp({ adminToken }).listen(port, (error) => {
   if (error) throw error;
   console.log(`API listening on port ${String(port)}`);
 });

@@ -1,7 +1,7 @@
 import { STATUS_CODES } from 'node:http';
 import type { ErrorRequestHandler, RequestHandler, Response } from 'express';
 
-function sendError(response: Response, status: number): void {
+export function sendError(response: Response, status: number): void {
   response.status(status).json({ error: { message: STATUS_CODES[status] } });
 }
 

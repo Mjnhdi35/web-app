@@ -2,6 +2,7 @@ import * as z from 'zod';
 
 export interface Config {
   port: number;
+  adminToken: string;
 }
 
 const port = z
@@ -11,13 +12,20 @@ const port = z
   .transform(Number)
   .pipe(z.int().min(1).max(65535));
 
+// The characters an Authorization header can carry without quoting.
+const adminToken = z.string().regex(/^[\x21-\x7e]{32,}$/);
+
 const databaseUrl = z.string().regex(/^postgres(ql)?:\/\//);
 
 // The messages never repeat the value: it may hold a password.
 export function readConfig(env: NodeJS.ProcessEnv): Config {
   const result = port.safeParse(env['PORT']);
   if (!result.success) throw new Error('PORT must be an integer from 1 to 65535');
-  return { port: result.data };
+  const token = adminToken.safeParse(env['ADMIN_TOKEN']);
+  if (!token.success) {
+    throw new Error('ADMIN_TOKEN must be set to at least 32 characters without spaces');
+  }
+  return { port: result.data, adminToken: token.data };
 }
 
 export function readDatabaseUrl(env: NodeJS.ProcessEnv): string {
