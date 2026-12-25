@@ -1,0 +1,65 @@
+---
+name: verify
+description: How to check work in this repository and report the result. Use before saying a change is done, fixed or passing, before committing, when `pnpm run verify` or a CI check fails, when the Stop hook blocks with "Code changed since the last passing check", and when asked to verify, test or check something here.
+---
+
+# Verify
+
+Run at the root:
+
+```sh
+pnpm run verify
+```
+
+It runs `format-check`, `lint`, `typecheck`, `test`, `build`, `smoke` and stops at the first failure. Exit 0 means all six ran and passed.
+
+## When a step fails
+
+The output ends with the last lines of the failing step and its log path. Search that one log instead of reading it whole:
+
+```sh
+rg -n "FAIL|Error|error" .logs/test.log
+```
+
+Only the logs up to the failing step are from this run. Later files in `.logs/` are left over from an earlier run, so a `test.log` full of passes says nothing when `lint` failed. Report the later steps as not run.
+
+While fixing, run the narrow command, then `verify` again:
+
+| Failed         | Narrow command                                                    |
+| -------------- | ----------------------------------------------------------------- |
+| `format-check` | `pnpm exec prettier --write <files>`                              |
+| `lint`         | `pnpm run lint`                                                   |
+| `typecheck`    | `pnpm run typecheck`                                              |
+| `test`         | `pnpm test <file>` or `pnpm test -t "<name>"`                     |
+| `build`        | `pnpm run build`                                                  |
+| `smoke`        | `pnpm run build`, then `pnpm run smoke` (it runs the built files) |
+
+`pnpm run format` rewrites every file in the repository; name the files unless that is wanted.
+
+Fix the cause. A skipped test, a looser rule, an `eslint-disable` added to silence an error, or a hand-written `.logs/verified` makes the check pass without the work being right. If a check itself looks wrong, say so and ask.
+
+## A pass goes stale
+
+`verify` records a hash of every tracked and new file. Any later edit, including formatting or a document, means the pass no longer describes the tree: run it again before reporting. The Stop hook only blocks when code changed, so its silence after a document edit is not proof.
+
+A temporary file made for an experiment counts too. Keep scripts out of the repository: `lint` also reads `.logs/`, so a `.mjs` left there fails it. If one is in the tree, ask before deleting it, then verify.
+
+## Runtime behaviour
+
+`smoke` only calls `GET /health`, and CI does not start the app. When runtime behaviour changed, call the changed path once so it succeeds and once so it fails. In the Bash tool, after `pnpm run build`:
+
+```sh
+PORT=3917 node apps/api/dist/main.js > .logs/run.log 2>&1 & pid=$!
+sleep 1
+curl -s -w ' %{http_code}\n' http://127.0.0.1:3917/health
+curl -s -w ' %{http_code}\n' http://127.0.0.1:3917/nope
+kill $pid; wait $pid
+cat .logs/run.log
+```
+
+- `run.log` must show `API listening on port 3917`. If it does not, the answers came from some other process on that port.
+- On Windows `kill` ends the process without running the signal handlers, so this cannot show that shutdown works. `apps/api/src/shutdown.test.ts` covers closing the server; say that signal handling was not run.
+
+## Report
+
+State each command, its exit code, the number of tests passed and failed, the responses and stderr from a runtime check, and what was not run and why.
