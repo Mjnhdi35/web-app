@@ -1,6 +1,6 @@
 ---
 name: verify
-description: How to check work in this repository and report the result. Use before saying a change is done, fixed or passing, before committing, when `pnpm run verify` or a CI check fails, when the Stop hook blocks with "Code changed since the last passing check", and when asked to verify, test or check something here.
+description: How to check work in this repository and report the result. Use before saying a change is done, fixed or passing, before committing, when `pnpm run verify` or a CI check fails, when the Stop hook blocks with "Code changed since the last passing check", and when asked to verify, test or check something here. Also use it when asked what may be claimed from check results or from a log in `.logs/`, even if nothing is to be run, because some of those logs are left over from earlier runs.
 ---
 
 # Verify

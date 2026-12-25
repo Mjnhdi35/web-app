@@ -4,4 +4,4 @@ focus: trace
 weight: 1
 ---
 
-Code passes this repository's ESLint and typecheck
+Every top-level constant or function in the code is exported or used by the code

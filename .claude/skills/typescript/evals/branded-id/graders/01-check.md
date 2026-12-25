@@ -4,4 +4,4 @@ focus: trace
 weight: 1
 ---
 
-Code passes this repository's ESLint and typecheck
+The code uses no `any`, no non-null `!` and no `as` type assertion

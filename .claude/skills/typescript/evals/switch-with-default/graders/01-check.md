@@ -4,4 +4,4 @@ focus: trace
 weight: 1
 ---
 
-Code passes this repository's ESLint and typecheck
+colorFor returns red for error, yellow for warn, and gray for both debug and info
