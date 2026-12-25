@@ -43,7 +43,14 @@ export function adapterFor(db: Knex): Adapter {
         const definition = await loadTable(trx, name);
         return definition === undefined ? undefined : { definition, version };
       }, snapshot),
-    tableVersion: (name) => tableVersion(db, name),
+    // No transaction of its own: this is asked often and reads one row.
+    tableVersion: async (name) => {
+      try {
+        return await tableVersion(db, name);
+      } catch (error) {
+        throw toAdapterError(error);
+      }
+    },
     readSchema: <T>(work: (reader: SchemaReader) => Promise<T>) =>
       run((trx) => work(schemaReader(trx)), snapshot),
     changeSchema: <T>(work: (writer: SchemaWriter) => Promise<T>) =>
