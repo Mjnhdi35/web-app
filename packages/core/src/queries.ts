@@ -4,11 +4,11 @@ import type { Adapter, RecordReader } from './adapter.ts';
 import { checkValues } from './column-types.ts';
 import type { DefinitionCache } from './definition-cache.ts';
 import { SchemaError, ValidationError } from './errors.ts';
-import type { Condition } from './filter.ts';
+import { MAX_CONDITIONS, tooManyConditions, type Condition } from './filter.ts';
 import { condition as leafCondition } from './changes.ts';
 import type { RelationModel, Row, TableDefinition } from './schema.ts';
 
-const LIMITS = { page: 100, maxPage: 1000, depth: 3, conditions: 50, related: 1000 };
+const LIMITS = { page: 100, maxPage: 1000, depth: 3, related: 1000 };
 
 export interface Queries {
   /** `query` is checked here, so it may come straight from a request. */
@@ -72,7 +72,7 @@ export function createQueries(adapter: Adapter, definitions: DefinitionCache): Q
     depth: number,
   ): Promise<Condition> => {
     if (budget.left-- <= 0) {
-      throw refuse(`a filter may hold ${String(LIMITS.conditions)} conditions at most`);
+      throw refuse(tooManyConditions);
     }
     const parsed = group.safeParse(input);
     if (!parsed.success) {
@@ -228,7 +228,7 @@ export function createQueries(adapter: Adapter, definitions: DefinitionCache): Q
       const condition =
         filter === undefined
           ? undefined
-          : await resolve(definition, filter, { left: LIMITS.conditions }, 0);
+          : await resolve(definition, filter, { left: MAX_CONDITIONS }, 0);
       const order = sort.map(({ field, descending }) => {
         columnOf(definition, field);
         return { column: field, descending };

@@ -11,7 +11,13 @@ import {
   type AdapterErrorKind,
   type FieldError,
 } from './errors.ts';
-import { filterColumns, type Filter } from './filter.ts';
+import {
+  countConditions,
+  filterColumns,
+  MAX_CONDITIONS,
+  tooManyConditions,
+  type Filter,
+} from './filter.ts';
 import { valueSchema, type ColumnModel, type Row, type TableDefinition } from './schema.ts';
 
 const MAX_RECORDS = 1000;
@@ -227,6 +233,9 @@ export function createWriter(
       throw new ValidationError([], 'give the ids of the records, or a filter');
     }
     if ('ids' in parsed.data) return { column: 'id', op: 'in', value: parsed.data.ids };
+    if (countConditions(parsed.data.filter) > MAX_CONDITIONS) {
+      throw new ValidationError([], tooManyConditions);
+    }
     checkValues(parsed.data.filter, (name) => {
       const column = definition.columns.find((c) => c.name === name);
       if (column === undefined)
