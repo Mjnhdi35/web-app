@@ -12,7 +12,7 @@ TypeScript and ESLint rules come from `tooling/`; change them there, not here.
 
 - `src/main.ts`: process entry. Reads the config, listens, and shuts down on SIGTERM or SIGINT.
 - `src/app.ts`: `createApp()` builds the Express app without listening, so tests use any free port. Routes it is given sit behind the token.
-- `src/routes.ts`: `/schema` (`schema-routes.ts`: plan, apply, tables, change history) and `/data` (`data-routes.ts`: list, query with `POST /:table/query`, read by id, create, update, delete). System tables are read through the same endpoints and cannot be written. `src/services.ts` builds what they call; a schema change clears this instance's definition cache.
+- `src/routes.ts`: `/schema` (`schema-routes.ts`: plan, apply, tables, change history) and `/data` (`data-routes.ts`: list, query with `POST /:table/query`, read by id, create, update, delete; `PATCH` and `DELETE` also take `/:table/:id`). Every table has these at once, with no restart. System tables are read through the same endpoints and cannot be written. `src/services.ts` builds what they call; a schema change clears this instance's definition cache.
 - `src/auth.ts`: the administrator token; only `/health` is open. `src/request-log.ts`: method, path, status and time, never the query, headers or body.
 - `src/errors.ts`: the JSON 404 and error handlers. Every error answers `{"error":{"message":...}}`. What the core refuses answers 400, 404, 409 or 503 with its own message (names, never record values) and `fields` for invalid records; anything else gives the status text only.
 - `src/shutdown.ts`: closes the server, then cuts connections that outlive the time limit.

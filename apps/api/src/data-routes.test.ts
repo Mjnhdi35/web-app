@@ -179,6 +179,37 @@ describe.skipIf(url === undefined)('data API', () => {
     }
   });
 
+  it('gives a table made at run time the REST methods at once', async () => {
+    await expect(call('GET', '/data/note')).resolves.toMatchObject({ status: 404 });
+    await change([{ kind: 'create_table', table: 'note', columns: [column('body', 'string')] }]);
+
+    await expect(create('note', [{ body: 'a' }])).resolves.toMatchObject({ status: 201 });
+    await expect(call('PATCH', '/data/note/1', { body: 'b' })).resolves.toEqual({
+      status: 200,
+      answer: { id: 1, body: 'b' },
+    });
+    await expect(call('GET', '/data/note/1')).resolves.toMatchObject({ answer: { body: 'b' } });
+    await expect(call('DELETE', '/data/note/1')).resolves.toEqual({
+      status: 200,
+      answer: { ids: [1] },
+    });
+    for (const method of ['GET', 'DELETE']) {
+      await expect(call(method, '/data/note/1')).resolves.toMatchObject({ status: 404 });
+    }
+    await expect(call('PATCH', '/data/note/1', { body: 'c' })).resolves.toMatchObject({
+      status: 404,
+    });
+  });
+
+  it('filters the system tables like any table', async () => {
+    await expect(
+      list('sys_columns', {
+        fields: ['name'],
+        filter: { column: 'name', op: 'eq', value: 'title' },
+      }),
+    ).resolves.toMatchObject({ status: 200, answer: { data: [{ name: 'title' }] } });
+  });
+
   it.each<[string, string, string, unknown, number]>([
     ['changing a system record', 'PATCH', '/data/sys_tables', { ids: [1], values: {} }, 400],
     ['deleting a system record', 'DELETE', '/data/sys_tables', { ids: [1] }, 400],
@@ -186,6 +217,8 @@ describe.skipIf(url === undefined)('data API', () => {
     ['a missing table', 'GET', '/data/nope', undefined, 404],
     ['a delete of everything', 'DELETE', '/data/product', {}, 400],
     ['a body without records', 'POST', '/data/product', [{ title: 'x' }], 400],
+    ['changing a system record by id', 'PATCH', '/data/sys_tables/1', { name: 'x' }, 400],
+    ['deleting a system record by id', 'DELETE', '/data/sys_tables/1', undefined, 400],
     ['an id that is no number', 'GET', '/data/product/abc', undefined, 400],
   ])('refuses %s', async (_case, method, path, body, status) => {
     const refused = await call(method, path, body);

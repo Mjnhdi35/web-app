@@ -40,13 +40,32 @@ export function dataRoutes({ queries, writer }: Services): Router {
     response.json({ data: await queries.find(request.params.table, query) });
   });
 
+  const missing = () => new SchemaError('no record with that id', 'not_found');
+
+  const recordOf = async (table: string, id: number) => {
+    const [record] = await queries.find(table, { filter: { column: 'id', op: 'eq', value: id } });
+    if (record === undefined) throw missing();
+    return record;
+  };
+
   router.get('/:table/:id', async (request, response) => {
+    response.json(await recordOf(request.params.table, idOf(request.params.id)));
+  });
+
+  // The body is the new values, as REST clients send them.
+  router.patch('/:table/:id', async (request, response) => {
+    const { table } = request.params;
     const id = idOf(request.params.id);
-    const [record] = await queries.find(request.params.table, {
-      filter: { column: 'id', op: 'eq', value: id },
-    });
-    if (record === undefined) throw new SchemaError('no record with that id', 'not_found');
-    response.json(record);
+    const [changed] = await writer.update(table, { ids: [id] }, request.body);
+    if (changed === undefined) throw missing();
+    response.json(await recordOf(table, id));
+  });
+
+  router.delete('/:table/:id', async (request, response) => {
+    const id = idOf(request.params.id);
+    const ids = await writer.delete(request.params.table, { ids: [id] });
+    if (ids.length === 0) throw missing();
+    response.json({ ids });
   });
 
   router.post('/:table', async (request, response) => {
