@@ -51,7 +51,7 @@ Fix the cause. A skipped test, a looser rule, an `eslint-disable` added to silen
 
 `verify` records a hash of every tracked and new file. Any later edit, including formatting or a document, means the pass no longer describes the tree: run it again before reporting. The Stop hook only blocks when code changed, so its silence after a document edit is not proof.
 
-A temporary file made for an experiment counts too. Keep scripts out of the repository: `lint` also reads `.logs/`, so a `.mjs` left there fails it. If one is in the tree, ask before deleting it, then verify.
+A temporary file made for an experiment goes in `.scratch/`, which Git and lint ignore. `lint` reads `.logs/`, so never put a script there.
 
 ## Runtime behaviour
 

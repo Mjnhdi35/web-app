@@ -60,6 +60,26 @@ describe('dangerous commands', () => {
   });
 });
 
+describe('commands joined together', () => {
+  it.each([
+    'pnpm run verify && git push --force',
+    'git status; git reset --hard',
+    'cd apps && rm -rf dist',
+    'git status || dropdb app',
+    'echo a | docker volume rm v',
+    'git add . ; cat .env',
+  ])('refuses %j for one refused part', (command) => {
+    expect(bash(command)).toBe('deny');
+  });
+
+  it.each(['pnpm run lint && pnpm run test', 'git add a.ts; git commit -m "feat: x"'])(
+    'leaves %j alone',
+    (command) => {
+      expect(bash(command)).toBeUndefined();
+    },
+  );
+});
+
 describe('env files', () => {
   it.each([
     ['Read', { file_path: 'C:\\repo\\.env' }],

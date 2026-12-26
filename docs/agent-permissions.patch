@@ -1,0 +1,498 @@
+Proposed change to the agent's permissions. The owner applies it; the agent does not.
+
+    git apply docs/agent-permissions.patch
+    pnpm run verify
+
+Delete this file in the same pull request.
+
+.claude/settings.json
+  Removed from `ask`, because `ask` wins over `allow` and over a hook's "allow", so these could never
+  run without a prompt. The guard now judges them by their arguments:
+    Bash(rm *), PowerShell(rm *), PowerShell(del *), PowerShell(Remove-Item *)
+    Bash(git branch -D *), PowerShell(git branch -D *)
+  Added to `ask` (still applies if the guard fails to run):
+    gh pr merge *                     merging is the owner's call
+    git push * main, git push * *:main    pushing to main
+    Edit(.claude/**), Edit(**/CLAUDE.md)  instructions and settings
+    Edit(.githooks/**), Edit(.github/**)  secret scan and CI
+    Edit(scripts/guard.ts, attribution.ts, workspace-state.ts, verify.ts)  the code of the hooks
+    Edit(**/package.json), Edit(pnpm-lock.yaml), Edit(pnpm-workspace.yaml)  dependencies and what
+                                      `pnpm run` executes
+  New `allow` list. Each entry names one subcommand; there is no Bash(*) or Bash(git *):
+    Edit(apps|packages|scripts|tooling|docs|.scratch/**), Edit(README.md), Edit(.gitignore)
+    pnpm run verify|lint|typecheck|test|build|smoke|format:check|duplicates, pnpm test *
+    git status|diff|log *, git fetch origin, git switch -c *, git add *, git commit *
+    gh pr create|view|checks|list *
+  `git push` is deliberately not in the list: only the guard can check where it goes.
+
+scripts/guard.ts
+  Verdict gains "allow"; a hook that fails to run gives none, so the normal prompt comes back.
+  "allow" is given only to a single command with nothing chained, redirected or expanded:
+    deleting files under .scratch/ (no "..", no part starting with a dot)
+    git branch -D of branches whose merge into origin/main would change nothing
+    git push origin <feat|fix|refactor|test|docs|chore>/...
+  New "ask": any other delete (also inside loops, subshells and xargs, which the removed rules
+  covered), other branch -D, push to main or deleting on the remote, a bare push on main,
+  gh pr merge, a writing gh api call, package add/update/remove, npx.
+  New "deny": git commit --no-verify, which skips the secret scan.
+  Fixed: a part that only asks no longer hides a later part that is refused.
+  Unchanged: every earlier refusal, the .env rules, the upload and test-weakening questions.
+
+.claude/hooks/guard.ts
+  Reads the current branch and tests "is merged" with `git merge-tree`, which also works after a
+  squash merge. If git fails, the guard asks. The reason no longer starts with "Blocked by",
+  since an allow is not a block.
+
+scripts/guard.test.ts
+  Tests for the above. `rm notes.txt` and `git push -u origin feat/x` leave the "leaves alone" list:
+  the first is now asked about, the second is let through.
+
+docs/process.md
+  Describes the new behaviour.
+
+diff --git a/scripts/guard.ts b/scripts/guard.ts
+index f59f16d..722e015 100644
+--- a/scripts/guard.ts
++++ b/scripts/guard.ts
+@@ -1,13 +1,22 @@
+-// What the PreToolUse hook refuses or asks about. It catches mistakes; it is not a security
+-// boundary, since a script or an alias can do the same things unseen.
++// What the PreToolUse hook refuses, asks about or lets through. It catches mistakes; it is not a
++// security boundary, since a script or an alias can do the same things unseen.
+ 
+ export interface Verdict {
+-  decision: 'deny' | 'ask';
++  decision: 'deny' | 'ask' | 'allow';
+   reason: string;
+ }
+ 
++/** Facts about the repository. When one cannot be read, the answer is the careful one. */
++export interface Repository {
++  branch: () => string | undefined;
++  isMerged: (branch: string) => boolean;
++}
++
++const unknownRepository: Repository = { branch: () => undefined, isMerged: () => false };
++
+ const deny = (reason: string): Verdict => ({ decision: 'deny', reason });
+ const ask = (reason: string): Verdict => ({ decision: 'ask', reason });
++const allow = (reason: string): Verdict => ({ decision: 'allow', reason });
+ 
+ const envFile = /^\.env(\.(?!(example|sample|template)$)[\w.*-]+|\*)?$/;
+ const envInCommand = /(^|[\s/\\'"=<>])\.env(?!\.(example|sample|template)\b)(\.[\w-]+)*(?![\w.-])/;
+@@ -38,25 +47,109 @@ const uploads =
+   /^(curl|wget|iwr|irm|Invoke-WebRequest|Invoke-RestMethod)\b.*\s(-d\b|--data|-F\b|--form|-T\b|--upload-file|--post|-Body\b|-InFile\b|-X\s*(POST|PUT|PATCH)|-Method\s+(Post|Put|Patch))/i;
+ const localUrl = /\/\/(localhost|127\.0\.0\.1|\[::1\])[:/\s"']/;
+ 
+-function judgeCommand(command: string): Verdict | undefined {
++// A command position: the start, after a separator or inside a subshell, loop or xargs.
++const removal =
++  /(^|[;&|(){}`\n]|\b(do|then|else|-exec|xargs(\s+-\S+)*)\s)\s*(sudo\s+)?(rm|rmdir|rd|ri|del|erase|Remove-Item)(?![\w.-])/i;
++const branchDelete =
++  /\bgit(\s+-[cC]\s+\S+)*\s+branch\b.*\s(-[a-z]*D[a-z]*\b|--delete\b.*--force\b|--force\b.*--delete\b)/;
++// Only a command with nothing chained, redirected or expanded can be let through whole.
++const simple = /^[^;&|<>$`(){}\n]+$/;
++const packageChange =
++  /^(npm|pnpm|yarn)(\s+(-r|-w|--filter\s+\S+))*\s+(add|update|up|upgrade|remove|uninstall|dlx|(install|i)(\s+-\S+)*\s+[^-\s])/;
++const gitPush = /^git(\s+-[cC]\s+\S+)*\s+push\b(.*)$/;
++const ownBranchPush =
++  /^git push( -u| --set-upstream)? origin (feat|fix|refactor|test|docs|chore)\/[\w./-]+$/;
++
++function isScratchFile(path: string): boolean {
++  const parts = path.replace(/^(["'])(.*)\1$/, '$2').split(/[/\\]/);
++  if (parts[0] === '.') parts.shift();
++  // A part such as `.*` can expand to `..` in a shell.
++  const [top, ...rest] = parts;
++  return top === '.scratch' && rest.length > 0 && rest.every((part) => !part.startsWith('.'));
++}
++
++function removesOnlyScratch(command: string): boolean {
++  const [name = '', ...args] = command.split(/\s+/);
++  const targets = args.filter((arg) => !/^-(f|v|Force)$/i.test(arg));
++  return /^(rm|del|Remove-Item)$/i.test(name) && targets.length > 0 && targets.every(isScratchFile);
++}
++
++function deletesOnlyMerged(command: string, repository: Repository): boolean {
++  const names = /^git branch -D ([\w./ -]+)$/.exec(command)?.[1]?.split(/\s+/) ?? [];
++  return (
++    names.length > 0 &&
++    names.every((name) => name !== 'main' && !name.startsWith('-') && repository.isMerged(name))
++  );
++}
++
++function pushesToMain(args: string, repository: Repository): boolean {
++  const words = args.trim().split(/\s+/).filter(Boolean);
++  if (words.some((w) => /^(--all|--mirror|--delete|-d)$/.test(w) || w.startsWith(':'))) return true;
++  const refs = words.filter((w) => !w.startsWith('-')).slice(1);
++  if (refs.length === 0 || refs.includes('HEAD')) {
++    const branch = repository.branch();
++    return branch === undefined || branch === 'main';
++  }
++  return refs.some((ref) => /(^|:)(refs\/heads\/)?main$/.test(ref));
++}
++
++function judgeSegment(segment: string, repository: Repository): Verdict | undefined {
++  const found = dangerous.find(([pattern]) => pattern.test(segment));
++  if (found) return deny(`${found[1]}. Give the owner the command to run.`);
++  if (envInCommand.test(segment) && (touchesFiles.test(segment) || segment.includes('>'))) {
++    return deny('env files hold secrets. Only .env.example is readable.');
++  }
++  const unquoted = segment.replace(/(["']).*?\1/g, '""');
++  if (/^git\b.*\scommit\b.*\s(--no-verify|-n)\b/.test(unquoted)) {
++    return deny('skipping the commit checks. Fix what the check reports.');
++  }
++  if (uploads.test(segment) && !localUrl.test(`${segment} `)) {
++    return ask('this sends data off this machine.');
++  }
++  if (/^(git\s+)?(rm|del|Remove-Item)\b.*\.test\.tsx?\b/i.test(segment)) {
++    return ask('this removes a test file.');
++  }
++  if (packageChange.test(segment) || /^npx\b/.test(segment)) {
++    return ask('this changes or downloads packages.');
++  }
++  if (
++    /^gh\s+pr\s+merge\b/.test(segment) ||
++    /^gh\s+api\b.*(\/merges?\b|\s(-X|--method)[\s=]*(POST|PUT|PATCH|DELETE))/i.test(segment)
++  ) {
++    return ask('this merges or writes on GitHub.');
++  }
++  const push = gitPush.exec(segment);
++  if (push && pushesToMain(push[2] ?? '', repository)) {
++    return ask('this pushes to main or deletes on the remote.');
++  }
++  return undefined;
++}
++
++function judgeCommand(command: string, repository: Repository): Verdict | undefined {
+   if (sqlClient.test(command) && destructiveSql.test(command)) {
+     return deny('destructive SQL. Give the owner the statement to run.');
+   }
+-  for (const part of command.split(/&&|\|\||[;|\n]/)) {
+-    const segment = part.trim().replace(/^(\w+=\S*\s+|sudo\s+)+/, '');
+-    const found = dangerous.find(([pattern]) => pattern.test(segment));
+-    if (found) return deny(`${found[1]}. Give the owner the command to run.`);
+-    if (envInCommand.test(segment) && (touchesFiles.test(segment) || segment.includes('>'))) {
+-      return deny('env files hold secrets. Only .env.example is readable.');
+-    }
+-    if (uploads.test(segment) && !localUrl.test(`${segment} `)) {
+-      return ask('this sends data off this machine.');
+-    }
+-    if (/^(git\s+)?(rm|del|Remove-Item)\b.*\.test\.tsx?\b/i.test(segment)) {
+-      return ask('this removes a test file.');
+-    }
++  const verdicts = command
++    .split(/&&|\|\||[;|&\n]|\$\(|[()`]/)
++    .map((part) => part.trim().replace(/^(\w+=\S*\s+|sudo\s+)+/, ''))
++    .map((segment) => judgeSegment(segment, repository));
++  // A refusal anywhere in the command wins over a question.
++  const stopped =
++    verdicts.find((v) => v?.decision === 'deny') ?? verdicts.find((v) => v !== undefined);
++  if (stopped) return stopped;
++
++  const whole = command.trim();
++  if (removal.test(command)) {
++    return simple.test(whole) && removesOnlyScratch(whole)
++      ? allow('temporary files in .scratch/.')
++      : ask('this deletes something that may be outside .scratch/.');
+   }
+-  return undefined;
++  if (branchDelete.test(command)) {
++    return simple.test(whole) && deletesOnlyMerged(whole, repository)
++      ? allow('branches already contained in origin/main.')
++      : ask('this deletes a branch that may hold unmerged work.');
++  }
++  return ownBranchPush.test(whole) ? allow('pushing a task branch.') : undefined;
+ }
+ 
+ const count = (text: string, pattern: RegExp) => text.match(pattern)?.length ?? 0;
+@@ -81,8 +174,11 @@ export function judge(
+   tool: string,
+   input: unknown,
+   read: (path: string) => string | undefined,
++  repository: Repository = unknownRepository,
+ ): Verdict | undefined {
+-  if (tool === 'Bash' || tool === 'PowerShell') return judgeCommand(field(input, 'command'));
++  if (tool === 'Bash' || tool === 'PowerShell') {
++    return judgeCommand(field(input, 'command'), repository);
++  }
+ 
+   const path = field(input, 'file_path') || field(input, 'path');
+   const names = [path, field(input, 'glob')].map((p) => p.split(/[/\\]/).at(-1) ?? '');
+diff --git a/scripts/guard.test.ts b/scripts/guard.test.ts
+index 415ea47..03d9b39 100644
+--- a/scripts/guard.test.ts
++++ b/scripts/guard.test.ts
+@@ -37,10 +37,8 @@ describe('dangerous commands', () => {
+   });
+ 
+   it.each([
+-    'git push -u origin feat/x',
+     'git commit -m "docs: explain why reset --hard is denied"',
+     'git reset HEAD~1',
+-    'rm notes.txt',
+     'docker compose down',
+     'rg "DROP TABLE" packages',
+     'pnpm run verify',
+@@ -80,6 +78,89 @@ describe('commands joined together', () => {
+   );
+ });
+ 
++const repository = {
++  branch: () => 'feat/x',
++  isMerged: (name: string) => name === 'feat/done',
++};
++const inRepository = (command: string, tool = 'Bash') =>
++  judge(tool, { command }, () => undefined, repository)?.decision;
++
++describe('work that needs no question', () => {
++  it.each([
++    'git push -u origin feat/x',
++    'git push origin chore/agent-permissions',
++    'rm .scratch/edit.py',
++    'rm -f .scratch/a.txt ./.scratch/b/c.log',
++    'git branch -D feat/done',
++  ])('lets %j through', (command) => {
++    expect(inRepository(command)).toBe('allow');
++  });
++
++  it('lets PowerShell delete a temporary file', () => {
++    expect(inRepository('Remove-Item .scratch\\a.txt -Force', 'PowerShell')).toBe('allow');
++  });
++
++  it.each([
++    'git push',
++    'git commit -m "docs: say why -n is refused"',
++    'pnpm install --frozen-lockfile',
++    'pnpm run verify',
++  ])('leaves %j to the permission rules', (command) => {
++    expect(inRepository(command)).toBeUndefined();
++  });
++});
++
++describe('work that needs the owner', () => {
++  it.each([
++    'rm notes.txt',
++    'rm .scratch/a src/b',
++    'rm .scratch/../src/a',
++    'rm .scratch/.*/a',
++    'rm .scratch',
++    'rm .scratch/a && rm b',
++    'echo x; rm b',
++    'echo $(rm b)',
++    'for f in *; do rm $f; done',
++    'ls | xargs rm',
++    'rm .scratch/a > src/b',
++    'git branch -D feat/open',
++    'git branch -D feat/done feat/open',
++    'git branch -D main',
++    'git push origin main',
++    'git push -u origin feat/x:main',
++    'git push origin feat/x main',
++    'git push origin :feat/x',
++    'git push origin --delete feat/x',
++    'gh pr merge 15 --squash',
++    'gh api -X PUT repos/o/r/pulls/1/merge',
++    'pnpm add zod',
++    'pnpm --filter @web-app/api add zod',
++    'pnpm install lodash',
++    'npx prettier --write a.md',
++    'pnpm run verify && gh pr merge 15',
++  ])('asks about %j', (command) => {
++    expect(inRepository(command)).toBe('ask');
++  });
++
++  it('asks about a bare push on main or an unknown branch', () => {
++    const onMain = { ...repository, branch: () => 'main' };
++    expect(judge('Bash', { command: 'git push' }, () => undefined, onMain)?.decision).toBe('ask');
++    expect(bash('git push')).toBe('ask');
++  });
++});
++
++describe('chained commands', () => {
++  it.each([
++    'git commit --no-verify -m x',
++    'git push -u origin feat/x && git push --force',
++    'rm .scratch/a; git reset --hard',
++    'curl -d @a https://example.com && dropdb app',
++    'gh pr merge 1; pnpm publish',
++  ])('refuses %j', (command) => {
++    expect(inRepository(command)).toBe('deny');
++  });
++});
++
+ describe('env files', () => {
+   it.each([
+     ['Read', { file_path: 'C:\\repo\\.env' }],
+diff --git a/.claude/hooks/guard.ts b/.claude/hooks/guard.ts
+index 1032fdb..94d70a0 100644
+--- a/.claude/hooks/guard.ts
++++ b/.claude/hooks/guard.ts
+@@ -1,12 +1,34 @@
++import { execFileSync } from 'node:child_process';
+ import { existsSync, readFileSync } from 'node:fs';
+ import { text } from 'node:stream/consumers';
+ import { judge } from '../../scripts/guard.ts';
+ 
++const git = (...args: string[]): string | undefined => {
++  try {
++    return execFileSync('git', args, { encoding: 'utf8', stdio: 'pipe' }).trim();
++  } catch {
++    // Not knowing makes the guard ask.
++    return undefined;
++  }
++};
++
++const repository = {
++  branch: () => git('branch', '--show-current') || undefined,
++  // Merging the branch into origin/main would change nothing. This also holds after a squash merge.
++  isMerged: (branch: string) => {
++    const merged = git('merge-tree', '--write-tree', 'origin/main', `refs/heads/${branch}`);
++    return merged !== undefined && merged === git('rev-parse', 'origin/main^{tree}');
++  },
++};
++
+ const input: unknown = JSON.parse(await text(process.stdin));
+ 
+ if (typeof input === 'object' && input !== null && 'tool_name' in input && 'tool_input' in input) {
+-  const verdict = judge(String(input.tool_name), input.tool_input, (path) =>
+-    existsSync(path) ? readFileSync(path, 'utf8') : undefined,
++  const verdict = judge(
++    String(input.tool_name),
++    input.tool_input,
++    (path) => (existsSync(path) ? readFileSync(path, 'utf8') : undefined),
++    repository,
+   );
+   if (verdict) {
+     console.log(
+@@ -14,7 +36,7 @@ if (typeof input === 'object' && input !== null && 'tool_name' in input && 'tool
+         hookSpecificOutput: {
+           hookEventName: 'PreToolUse',
+           permissionDecision: verdict.decision,
+-          permissionDecisionReason: `Blocked by .claude/hooks/guard.ts: ${verdict.reason}`,
++          permissionDecisionReason: `.claude/hooks/guard.ts: ${verdict.reason}`,
+         },
+       }),
+     );
+diff --git a/.claude/settings.json b/.claude/settings.json
+index 23dbd52..b4f093f 100644
+--- a/.claude/settings.json
++++ b/.claude/settings.json
+@@ -6,25 +6,19 @@
+   },
+   "permissions": {
+     "ask": [
+-      "Bash(rm *)",
+       "Bash(rmdir *)",
+       "Bash(git clean *)",
+       "Bash(git reset *)",
+       "Bash(git restore *)",
+-      "Bash(git branch -D *)",
+       "Bash(docker compose down *)",
+       "Bash(docker volume rm *)",
+       "Bash(docker volume prune *)",
+       "Bash(docker system prune *)",
+-      "PowerShell(Remove-Item *)",
+-      "PowerShell(rm *)",
+-      "PowerShell(del *)",
+       "PowerShell(rmdir *)",
+       "PowerShell(Clear-Content *)",
+       "PowerShell(git clean *)",
+       "PowerShell(git reset *)",
+       "PowerShell(git restore *)",
+-      "PowerShell(git branch -D *)",
+       "PowerShell(docker compose down *)",
+       "PowerShell(docker volume rm *)",
+       "PowerShell(docker volume prune *)",
+@@ -40,7 +34,76 @@
+       "PowerShell(pnpm remove *)",
+       "PowerShell(pnpm dlx *)",
+       "PowerShell(npm install *)",
+-      "PowerShell(npx *)"
++      "PowerShell(npx *)",
++      "Bash(gh pr merge *)",
++      "PowerShell(gh pr merge *)",
++      "Bash(git push * main)",
++      "PowerShell(git push * main)",
++      "Bash(git push * *:main)",
++      "PowerShell(git push * *:main)",
++      "Edit(.claude/**)",
++      "Edit(**/CLAUDE.md)",
++      "Edit(.githooks/**)",
++      "Edit(.github/**)",
++      "Edit(scripts/guard.ts)",
++      "Edit(scripts/attribution.ts)",
++      "Edit(scripts/workspace-state.ts)",
++      "Edit(scripts/verify.ts)",
++      "Edit(**/package.json)",
++      "Edit(pnpm-lock.yaml)",
++      "Edit(pnpm-workspace.yaml)"
++    ],
++    "allow": [
++      "Edit(apps/**)",
++      "Edit(packages/**)",
++      "Edit(scripts/**)",
++      "Edit(tooling/**)",
++      "Edit(docs/**)",
++      "Edit(.scratch/**)",
++      "Edit(README.md)",
++      "Edit(.gitignore)",
++      "Bash(pnpm run verify)",
++      "PowerShell(pnpm run verify)",
++      "Bash(pnpm run lint)",
++      "PowerShell(pnpm run lint)",
++      "Bash(pnpm run typecheck)",
++      "PowerShell(pnpm run typecheck)",
++      "Bash(pnpm run test)",
++      "PowerShell(pnpm run test)",
++      "Bash(pnpm test *)",
++      "PowerShell(pnpm test *)",
++      "Bash(pnpm run build)",
++      "PowerShell(pnpm run build)",
++      "Bash(pnpm run smoke)",
++      "PowerShell(pnpm run smoke)",
++      "Bash(pnpm run format:check)",
++      "PowerShell(pnpm run format:check)",
++      "Bash(pnpm run duplicates)",
++      "PowerShell(pnpm run duplicates)",
++      "Bash(git status *)",
++      "PowerShell(git status *)",
++      "Bash(git diff *)",
++      "PowerShell(git diff *)",
++      "Bash(git log *)",
++      "PowerShell(git log *)",
++      "Bash(git fetch origin)",
++      "PowerShell(git fetch origin)",
++      "Bash(git fetch -q origin)",
++      "PowerShell(git fetch -q origin)",
++      "Bash(git switch -c *)",
++      "PowerShell(git switch -c *)",
++      "Bash(git add *)",
++      "PowerShell(git add *)",
++      "Bash(git commit *)",
++      "PowerShell(git commit *)",
++      "Bash(gh pr create *)",
++      "PowerShell(gh pr create *)",
++      "Bash(gh pr view *)",
++      "PowerShell(gh pr view *)",
++      "Bash(gh pr checks *)",
++      "PowerShell(gh pr checks *)",
++      "Bash(gh pr list *)",
++      "PowerShell(gh pr list *)"
+     ],
+     "deny": [
+       "Agent",
+diff --git a/docs/process.md b/docs/process.md
+index 8acda58..935c48d 100644
+--- a/docs/process.md
++++ b/docs/process.md
+@@ -29,8 +29,8 @@ Configuration cannot block these.
+ 
+ ## Permissions, hooks and their limits
+ 
+-- `.claude/settings.json` denies reading and editing `.env` files and the `Agent` tool, and asks before deletes, resets and package changes.
+-- `.claude/hooks/guard.ts` refuses force pushes, hard resets, recursive deletes, destructive SQL, publishing and deploying, and asks before data is uploaded or a test is weakened. It reads command text, so a script or an alias gets past it.
++- `.claude/settings.json` denies reading and editing `.env` files and the `Agent` tool, asks before resets, package changes, merges and edits to the agent's own controls, and allows routine commands and code edits without a question.
++- `.claude/hooks/guard.ts` refuses force pushes, hard resets, recursive deletes, destructive SQL, publishing and deploying, asks before data is uploaded, a test is weakened, something outside `.scratch/` is deleted or `main` is pushed, and lets through a temporary file delete, a merged branch delete and a task branch push. It reads command text, so a script or an alias gets past it.
+ - Claude Code's Bash sandbox runs on macOS, Linux and WSL2, not on native Windows ([sandboxing](https://code.claude.com/docs/en/sandboxing)). Proposal: run the agent in WSL2 or a container with the sandbox on. Not decided.
+ 
+ ## Connectors (MCP servers)
