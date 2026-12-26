@@ -55,6 +55,7 @@
 <!-- prevents: 20, 24, 25 -->
 
 - Never run a command that deletes a file or folder without the user's approval for it, including temporary files you made. Name the files and ask first.
+- Temporary files go in the session's scratch folder outside the repository. `.scratch/` is ignored by Git and lint in case one lands there.
 - Before anything that loses data, is hard to undo or publishes something: state the action, the consequence and how to undo it, then wait.
 - No subagents and no agent teams (ADR 0009); `.claude/settings.json` denies the `Agent` tool.
 - Ask one question at a time, only when the decision is the user's; gather approvals that can wait into one message.
