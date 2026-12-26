@@ -21,7 +21,7 @@ export function signInRoute(auth: Auth): Router {
   return router;
 }
 
-/** What a signed-in user may do until there are roles (T16). */
+/** What every signed-in user may do, whatever their role. */
 export function ownRoutes(auth: Auth): Router {
   const router = Router();
   router.get('/auth/me', async (_request, response) => {
@@ -39,9 +39,12 @@ export function ownRoutes(auth: Auth): Router {
   return router;
 }
 
-/** Everything else is the administrator's: access is denied until something grants it. */
-export const onlyAdministrator: RequestHandler = (_request, response, next) => {
-  if (principalOf(response) === undefined) next();
+/**
+ * Everything else is the administrator's, except the records: there each route asks what
+ * the role of the user grants.
+ */
+export const onlyAdministrator: RequestHandler = (request, response, next) => {
+  if (principalOf(response) === undefined || request.path.startsWith('/data/')) next();
   else sendError(response, 403);
 };
 
