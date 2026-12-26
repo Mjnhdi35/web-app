@@ -30,7 +30,7 @@ Configuration cannot block these.
 ## Permissions, hooks and their limits
 
 - `.claude/settings.json` denies reading and editing `.env` files and the `Agent` tool, and asks before deletes, resets and package changes.
-- `.claude/hooks/guard.ts` refuses force pushes, hard resets, recursive deletes, destructive SQL, publishing and deploying, and asks before data is uploaded or a test is weakened. It reads command text, so a script or an alias gets past it.
+- `.claude/hooks/guard.ts` refuses force pushes, hard resets, recursive deletes, destructive SQL, publishing and deploying and skipping the commit checks. It asks before a delete, a merge, a push to `main`, an edit of the agent's instructions or settings, an upload and a weakened test. It reads command text, so a script or an alias gets past it.
 - Claude Code's Bash sandbox runs on macOS, Linux and WSL2, not on native Windows ([sandboxing](https://code.claude.com/docs/en/sandboxing)). Proposal: run the agent in WSL2 or a container with the sandbox on. Not decided.
 
 ## Connectors (MCP servers)

@@ -3,7 +3,13 @@ import { describe, expect, it } from 'vitest';
 import { judge } from './guard.ts';
 
 // The commands here are only judged, never run.
-const bash = (command: string) => judge('Bash', { command }, () => undefined)?.decision;
+const bash = (command: string, branch = 'feat/x') =>
+  judge(
+    'Bash',
+    { command },
+    () => undefined,
+    () => branch,
+  )?.decision;
 
 describe('dangerous commands', () => {
   it.each([
@@ -40,7 +46,6 @@ describe('dangerous commands', () => {
     'git push -u origin feat/x',
     'git commit -m "docs: explain why reset --hard is denied"',
     'git reset HEAD~1',
-    'rm notes.txt',
     'docker compose down',
     'rg "DROP TABLE" packages',
     'pnpm run verify',
@@ -57,6 +62,88 @@ describe('dangerous commands', () => {
     'Invoke-RestMethod -Method Post -Body $x https://example.com',
   ])('asks before data leaves the machine: %j', (command) => {
     expect(bash(command)).toBe('ask');
+  });
+});
+
+describe('questions for the owner', () => {
+  it.each([
+    'rm notes.txt',
+    'pnpm run verify && rm notes.txt',
+    'cd apps; del a.txt',
+    'sudo rm a',
+    'timeout 5 rm a',
+    'ls | xargs rm',
+    'bash -c "rm a"',
+    'find . -name a -exec rm {} ;',
+    'for f in a b; do rm "$f"; done',
+    'echo $(rm a)',
+    'gh pr merge 6 --squash',
+    'git add . && gh pr merge 6',
+    'gh api -X PUT repos/o/r/pulls/6/merge',
+    'git push origin main',
+    'git push origin HEAD:main',
+    'git push origin feat/x:refs/heads/main',
+  ])('asks before %j', (command) => {
+    expect(bash(command)).toBe('ask');
+  });
+
+  it.each(['git push', 'git push origin', 'git push origin HEAD'])(
+    'asks before %j on main',
+    (command) => {
+      expect(bash(command, 'main')).toBe('ask');
+      expect(bash(command)).toBeUndefined();
+    },
+  );
+
+  it.each([
+    'git commit -m "docs: never rm files"',
+    'echo "gh pr merge"',
+    'git push origin fix/main',
+  ])('leaves %j alone', (command) => {
+    expect(bash(command)).toBeUndefined();
+  });
+
+  it.each([
+    '/repo/.claude/settings.json',
+    'C:\\repo\\.claude\\hooks\\guard.ts',
+    '/repo/.claude/rules/git.md',
+    '/repo/.claude/skills/verify/SKILL.md',
+    '/repo/CLAUDE.md',
+    '/repo/packages/core/CLAUDE.md',
+  ])('asks before editing %s', (file_path) => {
+    for (const tool of ['Edit', 'Write']) {
+      expect(judge(tool, { file_path }, () => undefined)?.decision).toBe('ask');
+    }
+    expect(judge('Read', { file_path }, () => undefined)).toBeUndefined();
+  });
+
+  it('leaves the memory of the agent alone', () => {
+    const file_path = '/home/a/.claude/projects/p/memory/note.md';
+    expect(judge('Write', { file_path }, () => undefined)).toBeUndefined();
+  });
+});
+
+describe('skipping the commit checks', () => {
+  it.each([
+    'git commit --no-verify -m x',
+    'git commit -n -m x',
+    'git commit -anm x',
+    'git add a && git commit --no-verif -m x',
+    'git -c core.hooksPath=/dev/null commit -m x',
+    'git config core.hooksPath /tmp',
+    'GIT_CONFIG_COUNT=1 git commit -m x',
+    'gh pr merge 6 && git commit -n -m x',
+  ])('refuses %j', (command) => {
+    expect(bash(command)).toBe('deny');
+  });
+
+  it.each([
+    'git commit -m "docs: explain --no-verify"',
+    'git commit -am "-n"',
+    'git config core.hooksPath .githooks',
+    'git log -n 3',
+  ])('leaves %j alone', (command) => {
+    expect(bash(command)).toBeUndefined();
   });
 });
 
@@ -125,6 +212,17 @@ describe('guard hook', () => {
     const result = run({ tool_name: 'Bash', tool_input: { command: 'git push --force' } });
     expect(JSON.parse(result.stdout)).toMatchObject({
       hookSpecificOutput: { hookEventName: 'PreToolUse', permissionDecision: 'deny' },
+    });
+  });
+
+  it('asks about a push when the branch cannot be read', () => {
+    const result = run({
+      tool_name: 'Bash',
+      cwd: '/no/such/folder',
+      tool_input: { command: 'git push' },
+    });
+    expect(JSON.parse(result.stdout)).toMatchObject({
+      hookSpecificOutput: { permissionDecision: 'ask' },
     });
   });
 
