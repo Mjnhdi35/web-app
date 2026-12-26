@@ -76,6 +76,8 @@ export interface RecordWriter {
   /** Return the ids of the records touched. */
   update(table: TableDefinition, filter: Filter, values: Row): Promise<number[]>;
   delete(table: TableDefinition, filter: Filter): Promise<number[]>;
+  /** The ids of the records that match, as this transaction has left them. */
+  matching(table: TableDefinition, filter: Filter): Promise<number[]>;
 }
 
 /** What the core asks of a database (ADR 0005). An operation is added with its first caller. */

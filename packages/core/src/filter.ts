@@ -93,6 +93,15 @@ export function toStored(filter: Filter, columnId: (name: string) => number): un
   return { column_id: columnId(column), ...rest };
 }
 
+/** The ids of the columns a stored filter compares. */
+export function storedColumnIds(stored: unknown): unknown[] {
+  if (typeof stored !== 'object' || stored === null) return [];
+  const entries: [string, unknown][] = Object.entries(stored);
+  return entries.flatMap(([key, value]) =>
+    key === 'column_id' ? [value] : storedColumnIds(value),
+  );
+}
+
 /** As in SQL, a comparison with a missing value is unknown (null), not false. */
 export function matches(filter: Filter, record: Readonly<Record<string, unknown>>): boolean | null {
   if ('not' in filter) {

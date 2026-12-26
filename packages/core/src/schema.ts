@@ -15,6 +15,7 @@ export const RELATIONS = 'sys_relations';
 export const SCHEMA_STATE = 'sys_schema_state';
 export const SCHEMA_CHANGES = 'sys_schema_changes';
 export const SCHEMA_CHANGE_STEPS = 'sys_schema_change_steps';
+export const PERMISSIONS = 'sys_permissions';
 
 export const columnTypes = [
   'integer',

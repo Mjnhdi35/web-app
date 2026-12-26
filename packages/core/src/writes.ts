@@ -1,5 +1,6 @@
 /** Checks records against their definitions and writes them completely or not at all. */
 import * as z from 'zod';
+import { everything, narrowed, type Access, type Grant } from './access.ts';
 import type { Adapter, RecordWriter } from './adapter.ts';
 import { condition } from './changes.ts';
 import { checkValues } from './column-types.ts';
@@ -40,9 +41,9 @@ export interface WriteHooks {
 }
 
 export interface Writer {
-  create(table: string, records: readonly unknown[]): Promise<number[]>;
-  update(table: string, target: Target, values: unknown): Promise<number[]>;
-  delete(table: string, target: Target): Promise<number[]>;
+  create(table: string, records: readonly unknown[], access?: Access): Promise<number[]>;
+  update(table: string, target: Target, values: unknown, access?: Access): Promise<number[]>;
+  delete(table: string, target: Target, access?: Access): Promise<number[]>;
 }
 
 const targetSchema = z.union([
@@ -51,8 +52,23 @@ const targetSchema = z.union([
 ]);
 const object = z.record(z.string(), z.unknown());
 
+/** Fields the caller may not write are answered like fields that do not exist. */
+function forbidden(
+  definition: TableDefinition,
+  grant: Grant,
+  values: Row,
+  path: (field: string) => string,
+): FieldError[] {
+  const visible = new Set(narrowed(definition, grant).columns.map((c) => c.name));
+  return definition.columns
+    .filter((c) => Object.hasOwn(values, c.name) && !visible.has(c.name))
+    .map((c) => ({ path: path(c.name), message: 'no such field' }));
+}
+
 interface Draft {
   readonly definition: TableDefinition;
+  /** What the caller may do with this table. */
+  readonly grant: Grant;
   readonly values: Row;
   readonly path: string;
   /** The column that receives the id of the record this one was nested in. */
@@ -96,6 +112,27 @@ function problems(
     }
   }
   return found;
+}
+
+/** Matched in parts, because a query takes a limited number of parameters. */
+async function requireMatch(
+  writer: RecordWriter,
+  definition: TableDefinition,
+  filter: Filter,
+  ids: readonly number[],
+): Promise<void> {
+  for (let start = 0; start < ids.length; start += MAX_RECORDS) {
+    const part = ids.slice(start, start + MAX_RECORDS);
+    const found = await writer.matching(definition, {
+      and: [{ column: 'id', op: 'in', value: part }, filter],
+    });
+    if (found.length < part.length) {
+      throw new SchemaError(
+        `${definition.name}: the record would be outside what you may write`,
+        'forbidden',
+      );
+    }
+  }
 }
 
 /** The other kinds are the server's failures, not a mistake in what was sent. */
@@ -150,8 +187,10 @@ export function createWriter(
     found: FieldError[],
     budget: { left: number },
     depth: number,
+    access: Access,
     parentColumn?: string,
   ): Promise<Draft | undefined> => {
+    const grant = await access(definition, 'create');
     if (budget.left-- <= 0) {
       throw new ValidationError([], `more than ${String(MAX_RECORDS)} records in one write`);
     }
@@ -179,6 +218,7 @@ export function createWriter(
             found,
             budget,
             depth + 1,
+            access,
             relation.targetColumn,
           );
           if (child !== undefined) children.push(child);
@@ -186,8 +226,9 @@ export function createWriter(
       }
     }
     const options = parentColumn === undefined ? {} : { parentColumn };
+    found.push(...forbidden(definition, grant, values, (f) => `${path}.${f}`));
     found.push(...problems(definition, values, (f) => `${path}.${f}`, options));
-    return { definition, values, path, children, ...options };
+    return { definition, grant, values, path, children, ...options };
   };
 
   /** Lets a hook replace the values, and checks what it returns. */
@@ -204,7 +245,17 @@ export function createWriter(
     return replaced;
   };
 
-  const insert = async (writer: RecordWriter, record: Draft, parentId?: number) => {
+  interface Created {
+    readonly draft: Draft;
+    readonly id: number;
+  }
+
+  const insert = async (
+    writer: RecordWriter,
+    record: Draft,
+    created: Created[],
+    parentId?: number,
+  ) => {
     const { definition, path, parentColumn } = record;
     const table = definition.name;
     const field = (name: string) => `${path}.${name}`;
@@ -223,8 +274,25 @@ export function createWriter(
       throw inFields(error, definition, field);
     }
     await hooks.after?.({ table, action: 'create', values, ids: [id] });
-    for (const child of record.children) await insert(writer, child, id);
+    created.push({ draft: record, id });
+    for (const child of record.children) await insert(writer, child, created, id);
     return id;
+  };
+
+  /**
+   * The records an update or delete may touch. A filter of the caller tells which records
+   * hold a value, so it needs read access and stays within what may be read.
+   */
+  const targeted = async (
+    definition: TableDefinition,
+    target: Target,
+    grant: Grant,
+    access: Access,
+  ): Promise<Filter> => {
+    const read = 'filter' in target ? await access(definition, 'read') : undefined;
+    const asked = filterOf(read ? narrowed(definition, read) : definition, target);
+    const parts = [asked, grant.filter, read?.filter].filter((part) => part !== undefined);
+    return { and: parts };
   };
 
   const filterOf = (definition: TableDefinition, target: Target): Filter => {
@@ -246,7 +314,7 @@ export function createWriter(
   };
 
   return {
-    async create(table, records) {
+    async create(table, records, access = everything) {
       const definition = await definitionOf(table);
       if (records.length === 0 || records.length > MAX_RECORDS) {
         throw new ValidationError([], `give 1 to ${String(MAX_RECORDS)} records`);
@@ -255,26 +323,38 @@ export function createWriter(
       const budget = { left: MAX_RECORDS };
       const drafts: Draft[] = [];
       for (const [index, input] of records.entries()) {
-        const checked = await draft(definition, input, String(index), found, budget, 1);
+        const checked = await draft(definition, input, String(index), found, budget, 1, access);
         if (checked !== undefined) drafts.push(checked);
       }
       if (found.length > 0) throw new ValidationError(found);
       return adapter.writeRecords(async (writer) => {
         const ids: number[] = [];
-        for (const record of drafts) ids.push(await insert(writer, record));
+        const created: Created[] = [];
+        for (const record of drafts) ids.push(await insert(writer, record, created));
+        // Checked last, on what the database and the hooks have made of the records.
+        for (const [, own] of Map.groupBy(created, (c) => c.draft.definition.name)) {
+          const [first] = own;
+          if (first?.draft.grant.filter === undefined) continue;
+          const made = own.map((c) => c.id);
+          await requireMatch(writer, first.draft.definition, first.draft.grant.filter, made);
+        }
         return ids;
       });
     },
 
-    async update(table, target, input) {
+    async update(table, target, input, access = everything) {
       const definition = await definitionOf(table);
-      const filter = filterOf(definition, target);
+      const grant = await access(definition, 'update');
+      const filter = await targeted(definition, target, grant, access);
       const parsed = object.safeParse(input);
       if (!parsed.success || Object.keys(parsed.data).length === 0) {
         throw new ValidationError([], 'give the fields to change');
       }
       const field = (name: string) => name;
-      const found = problems(definition, parsed.data, field, { partial: true });
+      const found = [
+        ...forbidden(definition, grant, parsed.data, field),
+        ...problems(definition, parsed.data, field, { partial: true }),
+      ];
       if (found.length > 0) throw new ValidationError(found);
       return adapter.writeRecords(async (writer) => {
         const event = { table, action: 'update', values: parsed.data } as const;
@@ -286,13 +366,17 @@ export function createWriter(
           throw inFields(error, definition, field);
         }
         await hooks.after?.({ table, action: 'update', values, ids });
+        if (grant.filter !== undefined) {
+          await requireMatch(writer, definition, grant.filter, ids);
+        }
         return ids;
       });
     },
 
-    async delete(table, target) {
+    async delete(table, target, access = everything) {
       const definition = await definitionOf(table);
-      const filter = filterOf(definition, target);
+      const grant = await access(definition, 'delete');
+      const filter = await targeted(definition, target, grant, access);
       return adapter.writeRecords(async (writer) => {
         await hooks.before?.({ table, action: 'delete' });
         let ids: number[];

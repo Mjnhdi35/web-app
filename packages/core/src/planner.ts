@@ -3,8 +3,16 @@ import type { SchemaReader } from './adapter.ts';
 import { altered, modelOf, type Change } from './changes.ts';
 import { checkValues, keepsStorage, sameType } from './column-types.ts';
 import { SchemaError } from './errors.ts';
-import { filterColumns, renameColumns } from './filter.ts';
-import { CONSTRAINTS, RELATIONS, SCHEMA_STATE, TABLES, type ColumnModel } from './schema.ts';
+import { filterColumns, renameColumns, storedColumnIds } from './filter.ts';
+import {
+  COLUMNS,
+  CONSTRAINTS,
+  PERMISSIONS,
+  RELATIONS,
+  SCHEMA_STATE,
+  TABLES,
+  type ColumnModel,
+} from './schema.ts';
 
 /** What the database does with the existing records. */
 export type Cost = 'instant' | 'scan' | 'rewrite';
@@ -172,6 +180,18 @@ export async function buildPlan(reader: SchemaReader, changes: readonly Change[]
     return undefined;
   };
 
+  /** Removing or retyping it would change which records a role reaches. */
+  const unfiltered = async (table: Table, column: Column, where: string): Promise<void> => {
+    if (table.origin === null || column.origin === null) return;
+    const [own] = await reader.find(TABLES, { name: table.origin });
+    const tableId = Number(own?.['id']);
+    const [record] = await reader.find(COLUMNS, { table_id: tableId, name: column.origin });
+    const permissions = await reader.find(PERMISSIONS, { table_id: tableId });
+    if (permissions.some((p) => storedColumnIds(p['filter']).includes(record?.['id']))) {
+      throw new SchemaError(`${where}: a permission filters on the column; change it first`);
+    }
+  };
+
   const steps: Step[] = [];
   const step = (change: Change, cost: Cost = 'instant', lost = 0, destructive = lost > 0) =>
     steps.push({ change, cost, destructive, lost });
@@ -275,6 +295,7 @@ export async function buildPlan(reader: SchemaReader, changes: readonly Change[]
             `${change.table}.${change.column}: a constraint or index uses the column; drop it first`,
           );
         }
+        await unfiltered(table, column, `${change.table}.${change.column}`);
         const lost =
           table.origin === null || column.origin === null
             ? 0
@@ -293,6 +314,7 @@ export async function buildPlan(reader: SchemaReader, changes: readonly Change[]
         if (retyped && inForeignKey(table, column)) {
           throw new SchemaError(`${where}: a relation uses the column`);
         }
+        if (retyped) await unfiltered(table, column, where);
         let lost = 0;
         const data =
           table.origin !== null && column.origin !== null

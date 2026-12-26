@@ -17,7 +17,7 @@ function clientStatus(error: unknown): number | undefined {
   return typeof status === 'number' && status >= 400 && status < 500 ? status : undefined;
 }
 
-const schemaStatus = { invalid: 400, not_found: 404, conflict: 409 };
+const schemaStatus = { invalid: 400, forbidden: 403, not_found: 404, conflict: 409 };
 
 /** What the core refuses is told to the client: its messages hold names, never record values. */
 function refusal(error: unknown): { status: number; fields?: readonly FieldError[] } | undefined {

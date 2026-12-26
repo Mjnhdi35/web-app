@@ -36,6 +36,8 @@ export {
 export type { Condition, Filter, Scalar } from './filter.ts';
 export { createCatalog, type Catalog, type TableDescription } from './catalog.ts';
 export { createQueries, type Queries } from './queries.ts';
+export { everything, type Access, type Action, type Grant } from './access.ts';
+export { createRoles, type Roles } from './roles.ts';
 export { createAuth, type Auth, type AuthOptions, type Principal } from './auth.ts';
 export * from './schema.ts';
 export { readSystemModel } from './system-model.ts';
