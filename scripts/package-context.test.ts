@@ -1,5 +1,5 @@
 import { spawnSync } from 'node:child_process';
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
@@ -78,6 +78,22 @@ describe('package-context hook', () => {
     const compact = { hook_event_name: 'SessionStart', source: 'compact' };
     expect(run(compact).stdout).toContain('apps/api/package.json');
     expect(run(compact).stdout).toBe('');
+  });
+
+  it('stops asking once the manifest it asked for is read', () => {
+    expect(prompt().stdout).toContain('apps/api/package.json');
+    const read = run({
+      hook_event_name: 'PostToolUse',
+      tool_name: 'Read',
+      tool_input: { file_path: join(root, 'apps/api/package.json') },
+    });
+    expect(read.stdout).toBe('');
+    expect(prompt().stdout).toBe('');
+  });
+
+  it('is run after a Read', () => {
+    const settings = readFileSync('.claude/settings.json', 'utf8');
+    expect(settings).toContain('"matcher": "Bash|PowerShell|Grep|Glob|Read"');
   });
 
   it.each(['not json', '{}', '{"session_id":"../x","hook_event_name":"UserPromptSubmit"}'])(

@@ -53,7 +53,16 @@ if (/^[\w-]+$/.test(session)) {
   const unloaded = (searched: string) =>
     mentioned(searched, packages).filter((p) => !loaded.has(p.dir));
 
-  if (event === 'UserPromptSubmit') {
+  if (event === 'PostToolUse' && field(input, 'tool_name') === 'Read') {
+    // InstructionsLoaded does not fire for a file the client already holds, so reading the
+    // manifest asked for has to count, or the same request repeats for the rest of the session.
+    const read = asString(field(field(input, 'tool_input'), 'file_path')).replaceAll('\\', '/');
+    const entry = packages.find((p) => read.endsWith(`/${p.dir}/package.json`));
+    if (entry) {
+      loaded.add(entry.dir);
+      save();
+    }
+  } else if (event === 'UserPromptSubmit') {
     ask(event, unloaded(asString(field(input, 'prompt'))));
   } else if (event === 'PostToolUse') {
     const tool = field(input, 'tool_input');
