@@ -10,7 +10,7 @@ import tseslint from 'typescript-eslint';
  */
 export function createConfig(tsconfigRootDir) {
   return defineConfig(
-    globalIgnores(['**/dist/**', 'coverage/**']),
+    globalIgnores(['**/dist/**', 'coverage/**', '**/.scratch/**']),
     js.configs.recommended,
     tseslint.configs.strictTypeChecked,
     {
