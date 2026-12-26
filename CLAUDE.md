@@ -27,6 +27,10 @@ One test file: `pnpm test apps/api/src/config.test.ts`. One test by name: `pnpm 
 
 The roles are skills: `researcher`, `planner`, `designer`, `tester`, `senior`, `staff`, `reviewer`. Before a task, load one with the Skill tool: the one the user names, otherwise the one that fits the work. Start the answer with `Role: <name>`. One role per turn: when work needs several, do the first, save its result to a file and propose the next. A short question that only needs an answer takes no role.
 
+## Permissions
+
+Work up to an open pull request without asking; merging is the owner's call. `.claude/rules/workflow.md` lists what needs a question. Temporary files go in `.scratch/`, which Git and lint ignore.
+
 ## Changing agent config
 
 Changes to `.claude/` and any `CLAUDE.md` need the owner's approval; see `docs/process.md`.

@@ -50,14 +50,29 @@
 - Name the parts of the change the owner should read carefully.
 - Report commands, exit codes, tests passed and failed, and what was not run and why.
 
-## Approvals
+## Permissions
 
 <!-- prevents: 20, 24, 25 -->
 
-- Never run a command that deletes a file or folder without the user's approval for it, including temporary files you made. Name the files and ask first.
-- Before anything that loses data, is hard to undo or publishes something: state the action, the consequence and how to undo it, then wait.
-- No subagents and no agent teams (ADR 0009); `.claude/settings.json` denies the `Agent` tool.
-- Ask one question at a time, only when the decision is the user's; gather approvals that can wait into one message.
+Do these without asking:
+
+- Read and edit code and documents, and run format, lint, typecheck, tests, build and `verify`.
+- Create a branch, commit on it, push it and open its pull request.
+- Delete temporary files in `.scratch/`. Temporary files go there and nowhere else in the repository.
+- Delete a local branch after checking that it is merged.
+
+Ask first:
+
+- Merge a pull request or a branch into `main`, or push to `main`.
+- Add, update or remove a package, or run `npx`.
+- Delete anything outside `.scratch/` or the merged local branches, or run `git reset`, `git restore` or `git clean`.
+- Change `.claude/` or any `CLAUDE.md`, or change the architecture (which needs an accepted ADR).
+- Run a Docker command that removes a volume or data.
+- Anything else that loses data, is hard to undo or publishes something.
+
+When asking, state the action, the consequence and how to undo it. Ask only when the decision is the user's and gather what can wait into one message, but a merge or a push to `main` is always a question on its own.
+
+A permission prompt or a refusal from a hook stands: do not get the same thing done another way. No subagents and no agent teams (ADR 0009).
 
 ## Records
 
