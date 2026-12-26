@@ -31,6 +31,7 @@ export function recordWriter(db: Knex): RecordWriter {
       ids(table.name, matching(table.name, filter).update(toDriver(table, values)).returning('id')),
     delete: (table, filter) =>
       ids(table.name, matching(table.name, filter).delete().returning('id')),
+    matching: (table, filter) => ids(table.name, matching(table.name, filter).select('id')),
   };
 }
 

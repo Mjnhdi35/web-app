@@ -30,7 +30,7 @@ export class AdapterError extends Error {
   }
 }
 
-export type SchemaErrorCode = 'invalid' | 'not_found' | 'conflict';
+export type SchemaErrorCode = 'invalid' | 'forbidden' | 'not_found' | 'conflict';
 
 /** A definition change or request that is refused before or instead of running. */
 export class SchemaError extends Error {

@@ -3,6 +3,7 @@ import {
   createCatalog,
   createDefinitionCache,
   createQueries,
+  createRoles,
   createSchemaChanges,
   createWriter,
   type Adapter,
@@ -22,6 +23,7 @@ export function createServices(adapter: Adapter, options: AuthOptions = { sessio
   };
   return {
     auth: createAuth(adapter, definitions, options),
+    roles: createRoles(adapter, definitions),
     catalog: createCatalog(adapter),
     schema,
     queries: createQueries(adapter, definitions),

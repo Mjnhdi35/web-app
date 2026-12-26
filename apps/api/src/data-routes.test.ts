@@ -95,7 +95,8 @@ describe.skipIf(url === undefined)('data API', () => {
       addApiRoutes(
         createServices({
           ...adapter,
-          writeRecords: (work) => work({ insert: fail, update: fail, delete: fail }),
+          writeRecords: (work) =>
+            work({ insert: fail, update: fail, delete: fail, matching: fail }),
         }),
       ),
     );

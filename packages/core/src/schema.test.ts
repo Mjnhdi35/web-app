@@ -88,6 +88,9 @@ describe('parseSchema', () => {
       sys_users: ['id', 'email', 'password_hash', 'disabled', 'failed_sign_ins', 'locked_until'],
       sys_sessions: ['id', 'user_id', 'token_digest', 'expires_at'],
       sys_tokens: ['id', 'user_id', 'name', 'token_digest', 'expires_at'],
+      sys_roles: ['id', 'name', 'description'],
+      sys_user_roles: ['id', 'user_id', 'role_id'],
+      sys_permissions: ['id', 'role_id', 'table_id', 'action', 'filter', 'fields'],
     });
   });
 

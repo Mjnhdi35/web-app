@@ -20,6 +20,15 @@ async function recordsOf(name: string): Promise<Records> {
   return JSON.parse(await readFile(file, 'utf8')) as Records;
 }
 
+function merge(existing: Records, added: Records): Records {
+  return Object.fromEntries(
+    Object.keys({ ...existing, ...added }).map((key) => [
+      key,
+      [...(existing[key] ?? []), ...(added[key] ?? [])],
+    ]),
+  );
+}
+
 export const migrations: readonly Migration[] = [
   {
     name: '001-system-tables',
@@ -37,13 +46,15 @@ export const migrations: readonly Migration[] = [
     up: async (db) => {
       const existing = await recordsOf('001-system-tables');
       const added = await recordsOf('002-users');
-      const merged = Object.fromEntries(
-        Object.keys({ ...existing, ...added }).map((key) => [
-          key,
-          [...(existing[key] ?? []), ...(added[key] ?? [])],
-        ]),
-      );
-      await addSystemTables(db, parseSchema(merged), existing, added);
+      await addSystemTables(db, parseSchema(merge(existing, added)), existing, added);
+    },
+  },
+  {
+    name: '003-roles',
+    up: async (db) => {
+      const existing = merge(await recordsOf('001-system-tables'), await recordsOf('002-users'));
+      const added = await recordsOf('003-roles');
+      await addSystemTables(db, parseSchema(merge(existing, added)), existing, added);
     },
   },
 ];

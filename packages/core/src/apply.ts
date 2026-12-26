@@ -10,6 +10,7 @@ import {
   CONSTRAINTS,
   INDEX_COLUMNS,
   INDEXES,
+  PERMISSIONS,
   RELATIONS,
   SCHEMA_CHANGE_STEPS,
   SCHEMA_CHANGES,
@@ -35,6 +36,7 @@ export async function systemTables(reader: SchemaReader): Promise<SystemTables> 
     SCHEMA_STATE,
     SCHEMA_CHANGES,
     SCHEMA_CHANGE_STEPS,
+    PERMISSIONS,
   ]) {
     const definition = await reader.loadTable(name);
     if (definition !== undefined) loaded.set(name, definition);
@@ -244,10 +246,20 @@ export async function runStep(
         { name: change.to },
       );
       return [tableId, ...(await dependents(writer, tableId))];
-    case 'delete_column':
+    case 'delete_column': {
+      const columnId = (await columnIds(writer, tableId))(change.column);
+      for (const permission of await writer.find(PERMISSIONS, { table_id: tableId })) {
+        const fields: unknown = permission['fields'];
+        if (!Array.isArray(fields) || !fields.includes(columnId)) continue;
+        // A list that ends up empty allows no field; only a missing list allows all.
+        const left = fields.filter((id) => id !== columnId);
+        const where = { id: Number(permission['id']) };
+        await writer.update(system(PERMISSIONS), where, { fields: left });
+      }
       await writer.dropColumn(change.table, change.column);
       await writer.remove(COLUMNS, { table_id: tableId, name: change.column });
       break;
+    }
     case 'alter_column': {
       const definition = await writer.loadTable(change.table);
       const from = definition?.columns.find((c) => c.name === change.column);

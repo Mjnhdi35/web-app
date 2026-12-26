@@ -2,7 +2,7 @@
 
 Headless backend for developers. Self-host it or use the hosted cloud.
 
-> The project is at an early stage: tables are defined at run time and read and written over HTTP, and users can sign in, but there are no roles or permissions yet. Use it for development only.
+> The project is at an early stage: tables are defined at run time and read and written over HTTP, and users can sign in and get the records their role grants. Use it for development only.
 
 ## Requirements
 
@@ -18,7 +18,7 @@ pnpm --filter @web-app/api dev
 curl http://localhost:3000/health
 ```
 
-The server does not start without `ADMIN_TOKEN` (at least 32 characters); put one in `.env`, as `.env.example` shows. Every path except `/health` and `/auth/sign-in` needs it, or a user's token, as `Authorization: Bearer <token>`. The administrator token grants everything, so until permissions exist the server is for development only.
+The server does not start without `ADMIN_TOKEN` (at least 32 characters); put one in `.env`, as `.env.example` shows. Every path except `/health` and `/auth/sign-in` needs it, or a user's token, as `Authorization: Bearer <token>`. The administrator token grants everything; give programs and people a user with a role instead.
 
 ## Database
 
@@ -72,7 +72,26 @@ A new table has its `/data` endpoints at once. System tables (`sys_*`) can be re
 | `GET /auth/me`           | Reads the own record                                          | A user        |
 | `POST /auth/sign-out`    | Ends the session                                              | A user        |
 
-A signed-in user can do nothing else until roles exist. A session lasts `SESSION_DAYS` days, 7 by default.
+A signed-in user can do nothing else until a role grants it. A session lasts `SESSION_DAYS` days, 7 by default.
+
+## Roles and permissions
+
+A user has at most one role. A role has one permission per table and action (`read`, `create`, `update`, `delete`); what is not granted is refused with 403. Only the administrator manages them:
+
+| Path                                            | What it does                                 |
+| ----------------------------------------------- | -------------------------------------------- |
+| `POST /roles`, `DELETE /roles/:id`              | Creates (from `name`) or deletes a role      |
+| `PUT /roles/:id/permissions/:table/:action`     | Grants, with `filter` and `fields` if wanted |
+| `DELETE /roles/:id/permissions/:table/:action`  | Takes it away                                |
+| `PUT /users/:id/role`, `DELETE /users/:id/role` | Gives (from `roleId`) or removes the role    |
+
+`filter` chooses the records a role reaches, and `{ "$user": "id" }` stands for the caller. `fields` lists the columns it may read or write besides `id`. Without them a permission covers every record or column.
+
+```json
+{ "filter": { "column": "owner", "op": "eq", "value": { "$user": "id" } }, "fields": ["title"] }
+```
+
+A record outside the filter is answered like one that does not exist. Every table reached through a relation needs `read` of its own, and choosing records to update or delete by `filter` needs `read` too. A column that a filter uses cannot be deleted or given another type. A relation with `onDelete: cascade` removes related records without asking for a permission on them.
 
 ## Checks
 

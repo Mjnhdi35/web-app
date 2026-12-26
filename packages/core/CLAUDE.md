@@ -14,4 +14,5 @@ Database-neutral code. It holds no SQL and imports no adapter, Knex or driver (A
 - `src/writes.ts`: creates, updates and deletes records, with field errors, nested one-to-many creates and hooks inside the transaction. Writes take definitions from the cache.
 - `src/queries.ts`: fields, filters (also on related records), sorting, pages and relations, with the limits of requirement N2. Relations are loaded with one read each, so no join is needed.
 - `src/auth.ts`: users, sessions and machine tokens (ADR 0006); `src/passwords.ts` hashes with scrypt. `src/secrets.ts` hides the `_hash` and `_digest` columns of system tables from queries.
+- `src/access.ts`: what a caller may do with a table (ADR 0011). `src/roles.ts`: roles, their permissions and the access they give. Permissions are enforced in `queries.ts` and `writes.ts`, whose `access` argument defaults to `everything`, so a caller acting for a user must pass theirs.
 - `src/adapter.ts`: the interface an adapter implements. Add an operation with its first caller.

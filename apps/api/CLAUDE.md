@@ -15,7 +15,8 @@ TypeScript and ESLint rules come from `tooling/`; change them there, not here.
 - `src/routes.ts`: `/schema` (`schema-routes.ts`: plan, apply, tables, change history) and `/data` (`data-routes.ts`: list, query with `POST /:table/query`, read by id, create, update, delete; `PATCH` and `DELETE` also take `/:table/:id`). Every table has these at once, with no restart. System tables are read through the same endpoints and cannot be written. `src/services.ts` builds what they call; a schema change clears this instance's definition cache.
 - `src/body.ts`: checks a request body against the shape a route expects.
 - `src/auth.ts`: accepts the administrator token, a session token or a machine token; only `/health` and `POST /auth/sign-in` are open.
-- `src/auth-routes.ts`: sign-in, sign-out, own record, users and tokens (ADR 0006). A route added after `onlyAdministrator` in `app.ts` is closed to users.
+- `src/auth-routes.ts`: sign-in, sign-out, own record, users and tokens (ADR 0006). A route added after `onlyAdministrator` in `app.ts` is closed to users, except under `/data/`, where each handler passes `accessFor(response)` to the core.
+- `src/role-routes.ts`: roles, their permissions and the role of a user, for the administrator (ADR 0011).
 - `src/request-log.ts`: method, path, status and time, never the query, headers or body.
 - `src/errors.ts`: the JSON 404 and error handlers. Every error answers `{"error":{"message":...}}`. What the core refuses answers 400, 404, 409 or 503 with its own message (names, never record values) and `fields` for invalid records; anything else gives the status text only.
 - `src/shutdown.ts`: closes the server, then cuts connections that outlive the time limit.
