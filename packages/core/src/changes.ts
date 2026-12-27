@@ -1,5 +1,5 @@
 /** The changes a developer can ask for, checked once where they enter the core. */
-import * as z from 'zod';
+import * as z from '@web-app/zod';
 import type { Filter } from './filter.ts';
 import { columnTypes, valueSchema, type ColumnModel } from './schema.ts';
 import { SchemaError } from './errors.ts';

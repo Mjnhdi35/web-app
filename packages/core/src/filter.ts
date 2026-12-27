@@ -1,4 +1,4 @@
-import * as z from 'zod';
+import * as z from '@web-app/zod';
 
 export type Scalar = string | number | boolean;
 

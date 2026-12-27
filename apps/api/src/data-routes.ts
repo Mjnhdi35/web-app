@@ -1,6 +1,6 @@
 import { everything, SchemaError, ValidationError, type Access, type Target } from '@web-app/core';
 import { Router, type Response } from 'express';
-import * as z from 'zod';
+import * as z from '@web-app/zod';
 import { principalOf } from './auth-routes.ts';
 import { bodyOf } from './body.ts';
 import { idOf } from './id.ts';

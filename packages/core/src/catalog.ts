@@ -1,5 +1,5 @@
 /** Reads what has been defined and what has been changed, for an administrator. */
-import * as z from 'zod';
+import * as z from '@web-app/zod';
 import type { Adapter, RecordReader, Selection } from './adapter.ts';
 import { SchemaError, ValidationError } from './errors.ts';
 import {

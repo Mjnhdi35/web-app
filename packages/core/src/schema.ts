@@ -1,4 +1,4 @@
-import * as z from 'zod';
+import * as z from '@web-app/zod';
 import { matches, storedFilter, type Filter } from './filter.ts';
 
 /**

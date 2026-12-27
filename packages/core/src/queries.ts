@@ -1,5 +1,5 @@
 /** Turns a query on definitions into reads of one table at a time. */
-import * as z from 'zod';
+import * as z from '@web-app/zod';
 import { everything, narrowed, type Access } from './access.ts';
 import type { Adapter, RecordReader } from './adapter.ts';
 import { checkValues } from './column-types.ts';
