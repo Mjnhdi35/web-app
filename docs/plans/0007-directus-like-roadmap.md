@@ -2,7 +2,18 @@
 
 Status: Written by the agent on 2026-12-26 at the owner's request ("tự lên kế hoạch như staff ... rồi thực hiện viết mã": plan it yourself as staff, then write the code). Phase 1 is being built; each later phase starts on the owner's request.
 
-It takes up tasks T15 to T19 of [plan 0004](0004-backend-execution.md) again and keeps the principles of [plan 0003](0003-v1-roadmap.md). Features come from our own requirements and public documentation only.
+It takes up the earlier backend tasks T15 to T19 (users, roles, extensions, snapshots, release) again. Features come from our own requirements and public documentation only.
+
+## Principles
+
+Approved by the owner on 2026-12-24.
+
+1. Data is never dropped silently. A destructive change is previewed, then confirmed (ADR 0003).
+2. Access is denied by default. System tables cannot be written through the content data API.
+3. An owner can export all of their data and schema.
+4. Several API instances can run against one database.
+5. A self-host installation starts from one Docker Compose file.
+6. The future frontend uses only the public API and never reads the database directly.
 
 ## Rules for every phase
 
@@ -25,11 +36,11 @@ It takes up tasks T15 to T19 of [plan 0004](0004-backend-execution.md) again and
 | 9   | Admin frontend                      | Data model, content, users and roles, through the public API | Its own plan                                                              |
 | 10  | Cloud service                       | One instance and database per customer                       | Its own plan                                                              |
 
-Custom endpoints stored in the database (owner's decision in plan 0004) belong to phase 6 and need their ADR first.
+Decided by the owner on 2026-12-25 for phase 6: there are two kinds of custom endpoint, one written in an extension file and one created at run time through the API and stored in the database. Both take effect by hot reload, without a restart. The ADR must come first and say what a stored endpoint may contain, because stored code that runs on the server gives its author the whole server. How migrations differ between installations is checked later.
 
 ## Phase 1: table and column definitions
 
-It closes G1 to G5 of [design 0001](../design/0001-table-and-column-definitions.md). No system table changes: the description columns exist.
+No system table changes: the description columns exist.
 
 | ID   | Requirement                                                                            |
 | ---- | -------------------------------------------------------------------------------------- |
@@ -40,6 +51,6 @@ It closes G1 to G5 of [design 0001](../design/0001-table-and-column-definitions.
 | P1.5 | `add_reference` creates the column `<name>_id` and its relation in one change          |
 | P1.6 | `GET /schema/tables/:name` returns `unique` and `description` for each column          |
 
-Differs from the design draft: the input keeps `nullable`, because renaming it to `required` breaks existing callers for no new ability.
+The input keeps `nullable`, because renaming it to `required` breaks existing callers for no new ability.
 
-Not in phase 1: UUID keys (G6), readable constraint names (G7), `created_at` and `updated_at`.
+Not in phase 1: UUID keys, readable constraint names, `created_at` and `updated_at`.
