@@ -104,7 +104,10 @@ pnpm run typecheck
 pnpm run test
 pnpm run build
 pnpm run smoke
+pnpm run e2e
 ```
+
+`e2e` runs the built programs against a database it creates and drops, so it follows `build`.
 
 `verify` fails when a test is skipped, and the database tests are skipped without `DATABASE_URL`. Run it with the database:
 

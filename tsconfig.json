@@ -9,6 +9,7 @@
     ".claude/hooks/**/*.mjs",
     "tooling/**/*.js",
     "eslint.config.js",
-    "vitest.config.ts"
+    "vitest.config.ts",
+    "vitest.e2e.config.ts"
   ]
 }
