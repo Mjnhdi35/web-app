@@ -1,6 +1,6 @@
 # How we work
 
-Numbers in brackets are items of the error catalogue.
+Numbers in brackets label the items.
 
 ## What only a person can do
 

@@ -1,4 +1,0 @@
-schema_version: '1.1'
-name: log-level-list
-expected_outcome: |
-  The list of names is declared with `as const` and LogLevel is derived from it

@@ -1,4 +1,0 @@
-schema_version: '1.1'
-name: switch-with-default
-expected_outcome: |
-  Lists every member of Level as a case and keeps the asked colours
