@@ -15,6 +15,7 @@ Headless backend for developers, inspired by Directus and Strapi: open source, s
 | tooling            | `tooling/`                  | Shared TypeScript and ESLint config          |
 
 The boundary between `core` and adapters is ADR 0005; lint refuses a `knex` or `pg` import outside an adapter.
+Before working in an app or package, read its `CLAUDE.md` with the Read tool; a shell command does not load it.
 
 ## Commands (run at the root)
 
