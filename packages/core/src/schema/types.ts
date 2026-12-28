@@ -63,6 +63,8 @@ export interface ColumnModel {
   readonly identity: boolean;
   /** Never returned, filtered or sorted on. */
   readonly hidden?: boolean;
+  /** Made by a migration, so it changes only through one. */
+  readonly system?: boolean;
   readonly description?: string;
 }
 
@@ -160,6 +162,7 @@ const fieldRecord = namedRecord.extend({
   nullable: z.boolean({ error: 'nullable must be a boolean' }),
   is_unique: z.boolean(),
   is_indexed: z.boolean(),
+  is_system: z.boolean(),
   hidden: z.boolean(),
   description: z.string().nullish(),
 });
@@ -248,6 +251,7 @@ export function buildTable(source: TableRecords): TableDefinition {
       default: settings.find((option) => option.key === 'default')?.value ?? null,
       identity: false,
       ...(own.hidden ? { hidden: true } : {}),
+      ...(own.is_system ? { system: true } : {}),
       ...described(own.description),
     };
   });

@@ -2,7 +2,8 @@
 import * as z from '@web-app/zod';
 import type { Adapter } from '../database/adapter.ts';
 import type { DefinitionCache } from '../schema/cache.ts';
-import { SchemaError } from '../errors.ts';
+import { SchemaError, ValidationError } from '../errors.ts';
+import { problems } from '../records/write.ts';
 import { requireAdministrator, type Caller } from '../security/access.ts';
 import {
   digestOf,
@@ -10,6 +11,7 @@ import {
   equals,
   findOne,
   newToken,
+  ownColumns,
   parse,
   password,
   SESSIONS,
@@ -19,12 +21,25 @@ import {
   type Issued,
 } from '../security/identity.ts';
 import { hashPassword } from '../security/passwords.ts';
-import type { TableDefinition } from '../schema/types.ts';
+import type { Row, TableDefinition } from '../schema/types.ts';
 
-const newUser = z.strictObject({ email, password });
+// Apart from the rest, so that no name of a developer collides with one of ours.
+const fields = z.record(z.string(), z.unknown()).optional();
+const newUser = z.strictObject({ email, password, fields });
 const userChange = z
-  .strictObject({ password: password.optional(), disabled: z.boolean().optional() })
-  .refine((change) => change.password !== undefined || change.disabled !== undefined);
+  .strictObject({ password: password.optional(), disabled: z.boolean().optional(), fields })
+  .refine(
+    (change) =>
+      change.password !== undefined ||
+      change.disabled !== undefined ||
+      Object.keys(change.fields ?? {}).length > 0,
+  );
+
+function checkOwn(users: TableDefinition, values: Row, partial: boolean): void {
+  const own = { ...users, columns: ownColumns(users) };
+  const found = problems(own, values, (field) => `fields.${field}`, { partial });
+  if (found.length > 0) throw new ValidationError(found);
+}
 const tokenRequest = z.strictObject({
   name: z.string().min(1).max(100),
   expiresAt: z.iso.datetime({ offset: true }).optional(),
@@ -44,9 +59,11 @@ export class UserService {
     requireAdministrator(caller);
     const given = parse(newUser, input, 'an email and a password of 8 to 1024 characters');
     const users = await this.#tableOf(USERS);
+    checkOwn(users, given.fields ?? {}, false);
     const hash = await hashPassword(given.password);
     return this.#adapter.writeRecords((writer) =>
       writer.insert(users, {
+        ...given.fields,
         email: given.email,
         password_hash: hash,
         disabled: false,
@@ -61,7 +78,9 @@ export class UserService {
     const users = await this.#tableOf(USERS);
     const sessions = await this.#tableOf(SESSIONS);
     const tokens = await this.#tableOf(TOKENS);
+    checkOwn(users, given.fields ?? {}, true);
     const values = {
+      ...given.fields,
       ...(given.disabled === undefined ? {} : { disabled: given.disabled }),
       ...(given.password === undefined
         ? {}

@@ -13,6 +13,7 @@ import {
   TABLES,
   type ColumnModel,
 } from '../schema/types.ts';
+import { USERS } from '../security/identity.ts';
 
 /** What the database does with the existing records. */
 export type Cost = 'instant' | 'scan' | 'rewrite';
@@ -211,13 +212,36 @@ export async function buildPlan(reader: SchemaReader, changes: readonly Change[]
     }
   };
 
+  /** Of the system tables only the users take columns, and only their own are changed. */
+  const ownColumnChange = async (change: Exclude<Change, { kind: 'create_table' }>) => {
+    const refused = new SchemaError(`${change.table}: system tables cannot be changed`);
+    if (change.table !== USERS) throw refused;
+    if (change.kind === 'add_column') return;
+    const onColumn =
+      change.kind === 'rename_column' ||
+      change.kind === 'alter_column' ||
+      change.kind === 'delete_column' ||
+      change.kind === 'describe';
+    if (!onColumn || change.column === undefined) throw refused;
+    const { model } = columnIn(await existing(USERS), USERS, change.column);
+    if (model.identity || model.system === true) {
+      throw new SchemaError(`${USERS}.${model.name}: a system column cannot be changed`);
+    }
+  };
+  /** Creating a user sends only what the user service knows. */
+  const fillable = (table: string, model: ColumnModel) => {
+    if (table === USERS && !model.nullable && model.default === null) {
+      throw new SchemaError(`${table}.${model.name}: must be nullable or have a default`);
+    }
+  };
+
   const steps: Step[] = [];
   const step = (change: Change, cost: Cost = 'instant', lost = 0, destructive = lost > 0) =>
     steps.push({ change, cost, destructive, lost });
 
   for (const change of changes) {
     if (change.kind !== 'create_table' && change.table.startsWith('sys_')) {
-      throw new SchemaError(`${change.table}: system tables cannot be changed`);
+      await ownColumnChange(change);
     }
     // A foreign key into a system table could cascade or block where no preview counts it.
     const other =
@@ -276,6 +300,7 @@ export async function buildPlan(reader: SchemaReader, changes: readonly Change[]
         const table = await existing(change.table);
         const model = modelOf(change.column);
         freeName(table, change.table, model.name);
+        fillable(change.table, model);
         const holdsRecords = table.origin !== null && (await reader.countRows(table.origin)) > 0;
         if (holdsRecords && !model.nullable && model.default === null) {
           throw new SchemaError(
@@ -328,6 +353,7 @@ export async function buildPlan(reader: SchemaReader, changes: readonly Change[]
         const column = changeable(table, change.table, change.column);
         const from = column.model;
         const to = altered(from, change);
+        fillable(change.table, to);
         const where = `${change.table}.${change.column}`;
         const retyped = !sameType(from, to);
         if (retyped && inForeignKey(table, column)) {
