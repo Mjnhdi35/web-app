@@ -3,6 +3,8 @@ import knex from 'knex';
 import type { Adapter } from '@web-app/core';
 import { adapterFor } from './index.ts';
 
+export { createScratchDatabase } from './scratch.ts';
+
 export async function createSandbox(
   url: string,
 ): Promise<{ adapter: Adapter; discard: () => Promise<void> }> {
