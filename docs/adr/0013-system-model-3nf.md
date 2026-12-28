@@ -1,8 +1,8 @@
 # 0013. System model in third normal form
 
-- Status: Proposed
+- Status: Accepted by the owner on 2026-12-28.
 - Date: 2026-12-28
-- Supersedes, once accepted: [ADR 0008](0008-system-model.md), and the model section of [ADR 0011](0011-roles-and-permissions.md).
+- Supersedes: [ADR 0008](0008-system-model.md), and the model section of [ADR 0011](0011-roles-and-permissions.md).
 
 ## Context
 
@@ -42,6 +42,7 @@ Unique keys are those of design 0002, section 5. `sys_migrations` stays the migr
 - `id` of a user table is implicit: it has no field record.
 - Names of constraints and indexes in the database are made from ids and not stored.
 - A relation is a foreign key from one field to the `id` of a table.
+- One field that is unique or indexed is a flag on the field. A rule or index over several fields, and a descending index, are records of `sys_indexes`. A unique index is a unique constraint.
 - `condition` and `filter` are neutral filter trees that hold field ids.
 - The schema version is the `id` of the last applied change.
 - `sys_checks` is not in design 0002. It keeps the check constraints the program has today.
@@ -56,6 +57,8 @@ Unique keys are those of design 0002, section 5. `sys_migrations` stays the migr
 | Records of user tables                   | Records of `/schema/changes`: `request` and `base_change_id` replace the old ones  |
 | The answer of `/schema/tables/:name`     | Version numbers grow with every recorded change, failed ones too, so they can jump |
 | Plan, confirm, apply, one change at once | Constraint and index names in database errors and tools                            |
+
+Also refused now: a second unique rule or a second index over the same single column, a unique index with a direction, and a description on the `id` column.
 
 ## Not chosen
 
@@ -73,4 +76,4 @@ Unique keys are those of design 0002, section 5. `sys_migrations` stays the migr
 
 ## Not verified
 
-- No code uses this model yet. Steps S4b and S4c of [plan 0011](../plans/0011-restructure.md) test it.
+- CI has not run it. Steps S4b and S4c of [plan 0011](../plans/0011-restructure.md) tested it locally.

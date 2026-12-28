@@ -6,7 +6,7 @@ import { AdapterError, SchemaError } from '../errors.ts';
 import { buildPlan, readVersion, type Plan } from '../changes/planner.ts';
 import type { DefinitionCache } from '../schema/cache.ts';
 import { listRows, readRows, systemTable } from '../schema/system-records.ts';
-import { SCHEMA_CHANGE_STEPS, SCHEMA_CHANGES, type Row } from '../schema/types.ts';
+import { CHANGE_STEPS, CHANGES, type Row } from '../schema/types.ts';
 import { requireAdministrator, type Caller } from '../security/access.ts';
 
 /** Only the changes and the version are used; everything else is worked out again. */
@@ -82,9 +82,9 @@ export class ChangeService {
           running = index;
           for (const id of await runStep(writer, system, change)) touched.add(id);
         }
-        await raiseVersions(writer, system, touched, version + 1);
-        await record(writer, system, { plan: checked, actorId: actor, startedAt });
-        return { version: version + 1 };
+        await raiseVersions(writer, system, touched);
+        const id = await record(writer, system, { plan: checked, actorId: actor, startedAt });
+        return { version: id };
       });
       this.#definitions.clear();
       return applied;
@@ -112,14 +112,14 @@ export class ChangeService {
 
   async listChanges(caller: Caller, query: unknown = {}): Promise<Row[]> {
     requireAdministrator(caller);
-    return listRows(this.#adapter, SCHEMA_CHANGES, 'id', true, query);
+    return listRows(this.#adapter, CHANGES, 'id', true, query);
   }
 
   /** A change with its steps. */
   async getChange(caller: Caller, id: number): Promise<Row> {
     requireAdministrator(caller);
-    const changes = await systemTable(this.#adapter, SCHEMA_CHANGES);
-    const steps = await systemTable(this.#adapter, SCHEMA_CHANGE_STEPS);
+    const changes = await systemTable(this.#adapter, CHANGES);
+    const steps = await systemTable(this.#adapter, CHANGE_STEPS);
     return this.#adapter.readRecords(async (reader) => {
       const [change] = await readRows(reader, changes, {
         condition: { column: 'id', op: 'eq', value: id },

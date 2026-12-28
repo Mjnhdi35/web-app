@@ -1,758 +1,1374 @@
 {
   "sys_tables": [
-    { "id": 1, "name": "sys_tables", "description": "Describes every table, including itself" },
-    { "id": 2, "name": "sys_columns", "description": "Describes every column" },
+    {
+      "id": 1,
+      "name": "sys_tables",
+      "description": "Tables, the system ones included",
+      "version": 0,
+      "is_system": true
+    },
+    {
+      "id": 2,
+      "name": "sys_fields",
+      "description": "Fields of tables; the id column of a table has none",
+      "version": 0,
+      "is_system": true
+    },
     {
       "id": 3,
-      "name": "sys_constraints",
-      "description": "Keys, unique rules, foreign keys and checks"
+      "name": "sys_field_options",
+      "description": "Settings only some types have",
+      "version": 0,
+      "is_system": true
     },
     {
       "id": 4,
-      "name": "sys_constraint_columns",
-      "description": "The columns of a constraint, in order"
+      "name": "sys_relations",
+      "description": "Foreign keys and the names they are read by",
+      "version": 0,
+      "is_system": true
     },
-    { "id": 5, "name": "sys_relations", "description": "Names a foreign key in one direction" },
-    { "id": 6, "name": "sys_indexes", "description": "Indexes" },
-    { "id": 7, "name": "sys_index_columns", "description": "The columns of an index, in order" },
+    {
+      "id": 5,
+      "name": "sys_links",
+      "description": "Many-to-many, over the two relations of a junction table",
+      "version": 0,
+      "is_system": true
+    },
+    {
+      "id": 6,
+      "name": "sys_indexes",
+      "description": "Indexes that a flag on one field cannot say",
+      "version": 0,
+      "is_system": true
+    },
+    {
+      "id": 7,
+      "name": "sys_index_fields",
+      "description": "Fields of an index; an empty field is the id column",
+      "version": 0,
+      "is_system": true
+    },
     {
       "id": 8,
-      "name": "sys_schema_state",
-      "description": "Versions: the row without a table is the whole schema"
+      "name": "sys_checks",
+      "description": "Check constraints",
+      "version": 0,
+      "is_system": true
     },
-    { "id": 9, "name": "sys_schema_changes", "description": "History of definition changes" },
-    { "id": 10, "name": "sys_schema_change_steps", "description": "The steps of a change" },
-    { "id": 11, "name": "sys_users", "description": "Operators and end users" },
-    { "id": 12, "name": "sys_sessions", "description": "Signed-in people" },
-    { "id": 13, "name": "sys_tokens", "description": "Tokens of programs" },
-    { "id": 14, "name": "sys_roles", "description": "What a user may do" },
-    { "id": 15, "name": "sys_user_roles", "description": "The role of a user" },
-    { "id": 16, "name": "sys_permissions", "description": "What a role may do with a table" }
+    {
+      "id": 9,
+      "name": "sys_changes",
+      "description": "Changes of definitions",
+      "version": 0,
+      "is_system": true
+    },
+    {
+      "id": 10,
+      "name": "sys_change_steps",
+      "description": "Steps of a change",
+      "version": 0,
+      "is_system": true
+    },
+    {
+      "id": 11,
+      "name": "sys_roles",
+      "description": "Roles",
+      "version": 0,
+      "is_system": true
+    },
+    {
+      "id": 12,
+      "name": "sys_users",
+      "description": "Operators and end users",
+      "version": 0,
+      "is_system": true
+    },
+    {
+      "id": 13,
+      "name": "sys_sessions",
+      "description": "Signed-in people",
+      "version": 0,
+      "is_system": true
+    },
+    {
+      "id": 14,
+      "name": "sys_tokens",
+      "description": "Tokens of programs",
+      "version": 0,
+      "is_system": true
+    },
+    {
+      "id": 15,
+      "name": "sys_permissions",
+      "description": "What a role may do with a table",
+      "version": 0,
+      "is_system": true
+    },
+    {
+      "id": 16,
+      "name": "sys_permission_fields",
+      "description": "The fields of a permission that does not reach all",
+      "version": 0,
+      "is_system": true
+    }
   ],
-  "sys_columns": [
+  "sys_fields": [
     {
       "id": 1,
       "table_id": 1,
-      "name": "id",
+      "name": "name",
       "position": 1,
-      "type": "integer",
+      "type": "string",
       "nullable": false,
-      "generation": "identity"
+      "is_unique": true,
+      "is_indexed": false,
+      "is_system": true,
+      "hidden": false
     },
     {
       "id": 2,
       "table_id": 1,
-      "name": "name",
+      "name": "description",
       "position": 2,
-      "type": "string",
-      "length": 63,
-      "nullable": false
+      "type": "text",
+      "nullable": true,
+      "is_unique": false,
+      "is_indexed": false,
+      "is_system": true,
+      "hidden": false
     },
     {
       "id": 3,
       "table_id": 1,
-      "name": "description",
+      "name": "version",
       "position": 3,
-      "type": "text",
-      "nullable": true
+      "type": "integer",
+      "nullable": false,
+      "is_unique": false,
+      "is_indexed": false,
+      "is_system": true,
+      "hidden": false
     },
     {
       "id": 4,
-      "table_id": 2,
-      "name": "id",
-      "position": 1,
-      "type": "integer",
+      "table_id": 1,
+      "name": "is_system",
+      "position": 4,
+      "type": "boolean",
       "nullable": false,
-      "generation": "identity"
+      "is_unique": false,
+      "is_indexed": false,
+      "is_system": true,
+      "hidden": false
     },
     {
       "id": 5,
       "table_id": 2,
       "name": "table_id",
-      "position": 2,
+      "position": 1,
       "type": "integer",
-      "nullable": false
+      "nullable": false,
+      "is_unique": false,
+      "is_indexed": false,
+      "is_system": true,
+      "hidden": false
     },
     {
       "id": 6,
       "table_id": 2,
       "name": "name",
-      "position": 3,
+      "position": 2,
       "type": "string",
-      "length": 63,
-      "nullable": false
+      "nullable": false,
+      "is_unique": false,
+      "is_indexed": false,
+      "is_system": true,
+      "hidden": false
     },
     {
       "id": 7,
       "table_id": 2,
       "name": "position",
-      "position": 4,
+      "position": 3,
       "type": "integer",
-      "nullable": false
+      "nullable": false,
+      "is_unique": false,
+      "is_indexed": false,
+      "is_system": true,
+      "hidden": false
     },
     {
       "id": 8,
       "table_id": 2,
       "name": "type",
-      "position": 5,
+      "position": 4,
       "type": "string",
-      "length": 63,
-      "nullable": false
+      "nullable": false,
+      "is_unique": false,
+      "is_indexed": false,
+      "is_system": true,
+      "hidden": false
     },
     {
       "id": 9,
       "table_id": 2,
-      "name": "length",
-      "position": 6,
-      "type": "integer",
-      "nullable": true
+      "name": "nullable",
+      "position": 5,
+      "type": "boolean",
+      "nullable": false,
+      "is_unique": false,
+      "is_indexed": false,
+      "is_system": true,
+      "hidden": false
     },
     {
       "id": 10,
       "table_id": 2,
-      "name": "precision",
-      "position": 7,
-      "type": "integer",
-      "nullable": true
+      "name": "is_unique",
+      "position": 6,
+      "type": "boolean",
+      "nullable": false,
+      "is_unique": false,
+      "is_indexed": false,
+      "is_system": true,
+      "hidden": false
     },
     {
       "id": 11,
       "table_id": 2,
-      "name": "scale",
-      "position": 8,
-      "type": "integer",
-      "nullable": true
+      "name": "is_indexed",
+      "position": 7,
+      "type": "boolean",
+      "nullable": false,
+      "is_unique": false,
+      "is_indexed": false,
+      "is_system": true,
+      "hidden": false
     },
     {
       "id": 12,
       "table_id": 2,
-      "name": "nullable",
-      "position": 9,
+      "name": "is_system",
+      "position": 8,
       "type": "boolean",
-      "nullable": false
+      "nullable": false,
+      "is_unique": false,
+      "is_indexed": false,
+      "is_system": true,
+      "hidden": false
     },
     {
       "id": 13,
       "table_id": 2,
-      "name": "default_value",
-      "position": 10,
-      "type": "json",
-      "nullable": true
+      "name": "hidden",
+      "position": 9,
+      "type": "boolean",
+      "nullable": false,
+      "is_unique": false,
+      "is_indexed": false,
+      "is_system": true,
+      "hidden": false
     },
     {
       "id": 14,
       "table_id": 2,
-      "name": "generation",
-      "position": 11,
-      "type": "string",
-      "length": 63,
-      "nullable": true
+      "name": "description",
+      "position": 10,
+      "type": "text",
+      "nullable": true,
+      "is_unique": false,
+      "is_indexed": false,
+      "is_system": true,
+      "hidden": false
     },
     {
       "id": 15,
-      "table_id": 2,
-      "name": "description",
-      "position": 12,
-      "type": "text",
-      "nullable": true
+      "table_id": 3,
+      "name": "field_id",
+      "position": 1,
+      "type": "integer",
+      "nullable": false,
+      "is_unique": false,
+      "is_indexed": false,
+      "is_system": true,
+      "hidden": false
     },
     {
       "id": 16,
       "table_id": 3,
-      "name": "id",
-      "position": 1,
-      "type": "integer",
+      "name": "key",
+      "position": 2,
+      "type": "string",
       "nullable": false,
-      "generation": "identity"
+      "is_unique": false,
+      "is_indexed": false,
+      "is_system": true,
+      "hidden": false
     },
     {
       "id": 17,
       "table_id": 3,
-      "name": "table_id",
-      "position": 2,
-      "type": "integer",
-      "nullable": false
+      "name": "value",
+      "position": 3,
+      "type": "json",
+      "nullable": false,
+      "is_unique": false,
+      "is_indexed": false,
+      "is_system": true,
+      "hidden": false
     },
     {
       "id": 18,
-      "table_id": 3,
-      "name": "name",
-      "position": 3,
-      "type": "string",
-      "length": 63,
-      "nullable": false
+      "table_id": 4,
+      "name": "field_id",
+      "position": 1,
+      "type": "integer",
+      "nullable": false,
+      "is_unique": true,
+      "is_indexed": false,
+      "is_system": true,
+      "hidden": false
     },
     {
       "id": 19,
-      "table_id": 3,
-      "name": "kind",
-      "position": 4,
-      "type": "string",
-      "length": 63,
-      "nullable": false
+      "table_id": 4,
+      "name": "target_table_id",
+      "position": 2,
+      "type": "integer",
+      "nullable": false,
+      "is_unique": false,
+      "is_indexed": false,
+      "is_system": true,
+      "hidden": false
     },
     {
       "id": 20,
-      "table_id": 3,
-      "name": "referenced_table_id",
-      "position": 5,
-      "type": "integer",
-      "nullable": true
+      "table_id": 4,
+      "name": "name",
+      "position": 3,
+      "type": "string",
+      "nullable": true,
+      "is_unique": false,
+      "is_indexed": false,
+      "is_system": true,
+      "hidden": false
     },
     {
       "id": 21,
-      "table_id": 3,
-      "name": "on_delete",
-      "position": 6,
+      "table_id": 4,
+      "name": "reverse_name",
+      "position": 4,
       "type": "string",
-      "length": 63,
-      "nullable": true
+      "nullable": true,
+      "is_unique": false,
+      "is_indexed": false,
+      "is_system": true,
+      "hidden": false
     },
     {
       "id": 22,
-      "table_id": 3,
-      "name": "condition",
-      "position": 7,
-      "type": "json",
-      "nullable": true
+      "table_id": 4,
+      "name": "on_delete",
+      "position": 5,
+      "type": "string",
+      "nullable": false,
+      "is_unique": false,
+      "is_indexed": false,
+      "is_system": true,
+      "hidden": false
     },
     {
       "id": 23,
-      "table_id": 4,
-      "name": "id",
+      "table_id": 5,
+      "name": "near_relation_id",
       "position": 1,
       "type": "integer",
       "nullable": false,
-      "generation": "identity"
+      "is_unique": false,
+      "is_indexed": false,
+      "is_system": true,
+      "hidden": false
     },
     {
       "id": 24,
-      "table_id": 4,
-      "name": "constraint_id",
+      "table_id": 5,
+      "name": "far_relation_id",
       "position": 2,
       "type": "integer",
-      "nullable": false
+      "nullable": false,
+      "is_unique": false,
+      "is_indexed": true,
+      "is_system": true,
+      "hidden": false
     },
     {
       "id": 25,
-      "table_id": 4,
-      "name": "column_id",
+      "table_id": 5,
+      "name": "name",
       "position": 3,
-      "type": "integer",
-      "nullable": false
+      "type": "string",
+      "nullable": false,
+      "is_unique": false,
+      "is_indexed": false,
+      "is_system": true,
+      "hidden": false
     },
     {
       "id": 26,
-      "table_id": 4,
-      "name": "referenced_column_id",
-      "position": 4,
+      "table_id": 6,
+      "name": "table_id",
+      "position": 1,
       "type": "integer",
-      "nullable": true
+      "nullable": false,
+      "is_unique": false,
+      "is_indexed": true,
+      "is_system": true,
+      "hidden": false
     },
     {
       "id": 27,
-      "table_id": 4,
-      "name": "position",
-      "position": 5,
-      "type": "integer",
-      "nullable": false
+      "table_id": 6,
+      "name": "is_unique",
+      "position": 2,
+      "type": "boolean",
+      "nullable": false,
+      "is_unique": false,
+      "is_indexed": false,
+      "is_system": true,
+      "hidden": false
     },
     {
       "id": 28,
-      "table_id": 5,
-      "name": "id",
+      "table_id": 7,
+      "name": "index_id",
       "position": 1,
       "type": "integer",
       "nullable": false,
-      "generation": "identity"
+      "is_unique": false,
+      "is_indexed": false,
+      "is_system": true,
+      "hidden": false
     },
     {
       "id": 29,
-      "table_id": 5,
-      "name": "table_id",
+      "table_id": 7,
+      "name": "field_id",
       "position": 2,
       "type": "integer",
-      "nullable": false
+      "nullable": true,
+      "is_unique": false,
+      "is_indexed": true,
+      "is_system": true,
+      "hidden": false
     },
     {
       "id": 30,
-      "table_id": 5,
-      "name": "name",
+      "table_id": 7,
+      "name": "position",
       "position": 3,
-      "type": "string",
-      "length": 63,
-      "nullable": false
+      "type": "integer",
+      "nullable": false,
+      "is_unique": false,
+      "is_indexed": false,
+      "is_system": true,
+      "hidden": false
     },
     {
       "id": 31,
-      "table_id": 5,
-      "name": "constraint_id",
+      "table_id": 7,
+      "name": "descending",
       "position": 4,
-      "type": "integer",
-      "nullable": false
+      "type": "boolean",
+      "nullable": false,
+      "is_unique": false,
+      "is_indexed": false,
+      "is_system": true,
+      "hidden": false
     },
     {
       "id": 32,
-      "table_id": 5,
-      "name": "direction",
-      "position": 5,
-      "type": "string",
-      "length": 63,
-      "nullable": false
+      "table_id": 8,
+      "name": "table_id",
+      "position": 1,
+      "type": "integer",
+      "nullable": false,
+      "is_unique": false,
+      "is_indexed": true,
+      "is_system": true,
+      "hidden": false
     },
     {
       "id": 33,
-      "table_id": 5,
-      "name": "through_constraint_id",
-      "position": 6,
-      "type": "integer",
-      "nullable": true
+      "table_id": 8,
+      "name": "condition",
+      "position": 2,
+      "type": "json",
+      "nullable": false,
+      "is_unique": false,
+      "is_indexed": false,
+      "is_system": true,
+      "hidden": false
     },
     {
       "id": 34,
-      "table_id": 6,
-      "name": "id",
+      "table_id": 9,
+      "name": "actor_id",
       "position": 1,
       "type": "integer",
-      "nullable": false,
-      "generation": "identity"
+      "nullable": true,
+      "is_unique": false,
+      "is_indexed": false,
+      "is_system": true,
+      "hidden": false
     },
     {
       "id": 35,
-      "table_id": 6,
-      "name": "table_id",
+      "table_id": 9,
+      "name": "base_change_id",
       "position": 2,
       "type": "integer",
-      "nullable": false
+      "nullable": true,
+      "is_unique": false,
+      "is_indexed": false,
+      "is_system": true,
+      "hidden": false
     },
     {
       "id": 36,
-      "table_id": 6,
-      "name": "name",
+      "table_id": 9,
+      "name": "request",
       "position": 3,
-      "type": "string",
-      "length": 63,
-      "nullable": false
+      "type": "json",
+      "nullable": false,
+      "is_unique": false,
+      "is_indexed": false,
+      "is_system": true,
+      "hidden": false
     },
     {
       "id": 37,
-      "table_id": 6,
-      "name": "is_unique",
+      "table_id": 9,
+      "name": "status",
       "position": 4,
-      "type": "boolean",
-      "nullable": false
+      "type": "string",
+      "nullable": false,
+      "is_unique": false,
+      "is_indexed": false,
+      "is_system": true,
+      "hidden": false
     },
     {
       "id": 38,
-      "table_id": 7,
-      "name": "id",
-      "position": 1,
-      "type": "integer",
-      "nullable": false,
-      "generation": "identity"
+      "table_id": 9,
+      "name": "error",
+      "position": 5,
+      "type": "text",
+      "nullable": true,
+      "is_unique": false,
+      "is_indexed": false,
+      "is_system": true,
+      "hidden": false
     },
     {
       "id": 39,
-      "table_id": 7,
-      "name": "index_id",
-      "position": 2,
-      "type": "integer",
-      "nullable": false
+      "table_id": 9,
+      "name": "created_at",
+      "position": 6,
+      "type": "datetime",
+      "nullable": false,
+      "is_unique": false,
+      "is_indexed": false,
+      "is_system": true,
+      "hidden": false
     },
     {
       "id": 40,
-      "table_id": 7,
-      "name": "column_id",
-      "position": 3,
-      "type": "integer",
-      "nullable": false
+      "table_id": 9,
+      "name": "finished_at",
+      "position": 7,
+      "type": "datetime",
+      "nullable": true,
+      "is_unique": false,
+      "is_indexed": false,
+      "is_system": true,
+      "hidden": false
     },
     {
       "id": 41,
-      "table_id": 7,
-      "name": "position",
-      "position": 4,
+      "table_id": 10,
+      "name": "change_id",
+      "position": 1,
       "type": "integer",
-      "nullable": false
+      "nullable": false,
+      "is_unique": false,
+      "is_indexed": false,
+      "is_system": true,
+      "hidden": false
     },
     {
       "id": 42,
-      "table_id": 7,
-      "name": "descending",
-      "position": 5,
-      "type": "boolean",
-      "nullable": false
+      "table_id": 10,
+      "name": "position",
+      "position": 2,
+      "type": "integer",
+      "nullable": false,
+      "is_unique": false,
+      "is_indexed": false,
+      "is_system": true,
+      "hidden": false
     },
     {
       "id": 43,
-      "table_id": 8,
-      "name": "id",
-      "position": 1,
-      "type": "integer",
+      "table_id": 10,
+      "name": "operation",
+      "position": 3,
+      "type": "json",
       "nullable": false,
-      "generation": "identity"
+      "is_unique": false,
+      "is_indexed": false,
+      "is_system": true,
+      "hidden": false
     },
     {
       "id": 44,
-      "table_id": 8,
-      "name": "table_id",
-      "position": 2,
-      "type": "integer",
-      "nullable": true
+      "table_id": 10,
+      "name": "cost",
+      "position": 4,
+      "type": "string",
+      "nullable": false,
+      "is_unique": false,
+      "is_indexed": false,
+      "is_system": true,
+      "hidden": false
     },
     {
       "id": 45,
-      "table_id": 8,
-      "name": "version",
-      "position": 3,
-      "type": "integer",
-      "nullable": false
+      "table_id": 10,
+      "name": "loses_data",
+      "position": 5,
+      "type": "boolean",
+      "nullable": false,
+      "is_unique": false,
+      "is_indexed": false,
+      "is_system": true,
+      "hidden": false
     },
     {
       "id": 46,
-      "table_id": 9,
-      "name": "id",
-      "position": 1,
-      "type": "integer",
+      "table_id": 10,
+      "name": "status",
+      "position": 6,
+      "type": "string",
       "nullable": false,
-      "generation": "identity"
+      "is_unique": false,
+      "is_indexed": false,
+      "is_system": true,
+      "hidden": false
     },
     {
       "id": 47,
-      "table_id": 9,
-      "name": "base_version",
-      "position": 2,
-      "type": "integer",
-      "nullable": false
+      "table_id": 10,
+      "name": "error",
+      "position": 7,
+      "type": "text",
+      "nullable": true,
+      "is_unique": false,
+      "is_indexed": false,
+      "is_system": true,
+      "hidden": false
     },
     {
       "id": 48,
-      "table_id": 9,
-      "name": "status",
-      "position": 3,
+      "table_id": 11,
+      "name": "name",
+      "position": 1,
       "type": "string",
-      "length": 63,
-      "nullable": false
+      "nullable": false,
+      "is_unique": true,
+      "is_indexed": false,
+      "is_system": true,
+      "hidden": false
     },
-    { "id": 49, "table_id": 9, "name": "plan", "position": 4, "type": "json", "nullable": false },
+    {
+      "id": 49,
+      "table_id": 11,
+      "name": "description",
+      "position": 2,
+      "type": "text",
+      "nullable": true,
+      "is_unique": false,
+      "is_indexed": false,
+      "is_system": true,
+      "hidden": false
+    },
     {
       "id": 50,
-      "table_id": 9,
-      "name": "destructive",
-      "position": 5,
-      "type": "boolean",
-      "nullable": false
+      "table_id": 12,
+      "name": "email",
+      "position": 1,
+      "type": "string",
+      "nullable": false,
+      "is_unique": true,
+      "is_indexed": false,
+      "is_system": true,
+      "hidden": false
     },
     {
       "id": 51,
-      "table_id": 9,
-      "name": "actor_id",
-      "position": 6,
-      "type": "integer",
-      "nullable": true
+      "table_id": 12,
+      "name": "password_hash",
+      "position": 2,
+      "type": "string",
+      "nullable": false,
+      "is_unique": false,
+      "is_indexed": false,
+      "is_system": true,
+      "hidden": true
     },
     {
       "id": 52,
-      "table_id": 9,
-      "name": "created_at",
-      "position": 7,
-      "type": "datetime",
-      "nullable": false
+      "table_id": 12,
+      "name": "disabled",
+      "position": 3,
+      "type": "boolean",
+      "nullable": false,
+      "is_unique": false,
+      "is_indexed": false,
+      "is_system": true,
+      "hidden": false
     },
     {
       "id": 53,
-      "table_id": 9,
-      "name": "finished_at",
-      "position": 8,
-      "type": "datetime",
-      "nullable": true
+      "table_id": 12,
+      "name": "role_id",
+      "position": 4,
+      "type": "integer",
+      "nullable": true,
+      "is_unique": false,
+      "is_indexed": true,
+      "is_system": true,
+      "hidden": false
     },
     {
       "id": 54,
-      "table_id": 10,
-      "name": "id",
-      "position": 1,
-      "type": "integer",
-      "nullable": false,
-      "generation": "identity"
-    },
-    {
-      "id": 55,
-      "table_id": 10,
-      "name": "change_id",
-      "position": 2,
-      "type": "integer",
-      "nullable": false
-    },
-    {
-      "id": 56,
-      "table_id": 10,
-      "name": "position",
-      "position": 3,
-      "type": "integer",
-      "nullable": false
-    },
-    {
-      "id": 57,
-      "table_id": 10,
-      "name": "operation",
-      "position": 4,
-      "type": "json",
-      "nullable": false
-    },
-    {
-      "id": 58,
-      "table_id": 10,
-      "name": "status",
-      "position": 5,
-      "type": "string",
-      "length": 63,
-      "nullable": false
-    },
-    { "id": 59, "table_id": 10, "name": "error", "position": 6, "type": "text", "nullable": true },
-    {
-      "id": 60,
-      "table_id": 11,
-      "name": "id",
-      "position": 1,
-      "type": "integer",
-      "nullable": false,
-      "generation": "identity"
-    },
-    {
-      "id": 61,
-      "table_id": 11,
-      "name": "email",
-      "position": 2,
-      "type": "string",
-      "length": 254,
-      "nullable": false
-    },
-    {
-      "id": 62,
-      "table_id": 11,
-      "name": "password_hash",
-      "position": 3,
-      "type": "string",
-      "length": 255,
-      "nullable": false
-    },
-    {
-      "id": 63,
-      "table_id": 11,
-      "name": "disabled",
-      "position": 4,
-      "type": "boolean",
-      "nullable": false
-    },
-    {
-      "id": 64,
-      "table_id": 11,
+      "table_id": 12,
       "name": "failed_sign_ins",
       "position": 5,
       "type": "integer",
-      "nullable": false
+      "nullable": false,
+      "is_unique": false,
+      "is_indexed": false,
+      "is_system": true,
+      "hidden": false
     },
     {
-      "id": 65,
-      "table_id": 11,
+      "id": 55,
+      "table_id": 12,
       "name": "locked_until",
       "position": 6,
       "type": "datetime",
-      "nullable": true
+      "nullable": true,
+      "is_unique": false,
+      "is_indexed": false,
+      "is_system": true,
+      "hidden": false
+    },
+    {
+      "id": 56,
+      "table_id": 13,
+      "name": "user_id",
+      "position": 1,
+      "type": "integer",
+      "nullable": false,
+      "is_unique": false,
+      "is_indexed": true,
+      "is_system": true,
+      "hidden": false
+    },
+    {
+      "id": 57,
+      "table_id": 13,
+      "name": "token_digest",
+      "position": 2,
+      "type": "string",
+      "nullable": false,
+      "is_unique": true,
+      "is_indexed": false,
+      "is_system": true,
+      "hidden": true
+    },
+    {
+      "id": 58,
+      "table_id": 13,
+      "name": "expires_at",
+      "position": 3,
+      "type": "datetime",
+      "nullable": false,
+      "is_unique": false,
+      "is_indexed": false,
+      "is_system": true,
+      "hidden": false
+    },
+    {
+      "id": 59,
+      "table_id": 14,
+      "name": "user_id",
+      "position": 1,
+      "type": "integer",
+      "nullable": false,
+      "is_unique": false,
+      "is_indexed": true,
+      "is_system": true,
+      "hidden": false
+    },
+    {
+      "id": 60,
+      "table_id": 14,
+      "name": "name",
+      "position": 2,
+      "type": "string",
+      "nullable": false,
+      "is_unique": false,
+      "is_indexed": false,
+      "is_system": true,
+      "hidden": false
+    },
+    {
+      "id": 61,
+      "table_id": 14,
+      "name": "token_digest",
+      "position": 3,
+      "type": "string",
+      "nullable": false,
+      "is_unique": true,
+      "is_indexed": false,
+      "is_system": true,
+      "hidden": true
+    },
+    {
+      "id": 62,
+      "table_id": 14,
+      "name": "expires_at",
+      "position": 4,
+      "type": "datetime",
+      "nullable": true,
+      "is_unique": false,
+      "is_indexed": false,
+      "is_system": true,
+      "hidden": false
+    },
+    {
+      "id": 63,
+      "table_id": 15,
+      "name": "role_id",
+      "position": 1,
+      "type": "integer",
+      "nullable": false,
+      "is_unique": false,
+      "is_indexed": false,
+      "is_system": true,
+      "hidden": false
+    },
+    {
+      "id": 64,
+      "table_id": 15,
+      "name": "table_id",
+      "position": 2,
+      "type": "integer",
+      "nullable": false,
+      "is_unique": false,
+      "is_indexed": true,
+      "is_system": true,
+      "hidden": false
+    },
+    {
+      "id": 65,
+      "table_id": 15,
+      "name": "action",
+      "position": 3,
+      "type": "string",
+      "nullable": false,
+      "is_unique": false,
+      "is_indexed": false,
+      "is_system": true,
+      "hidden": false
     },
     {
       "id": 66,
-      "table_id": 12,
-      "name": "id",
-      "position": 1,
-      "type": "integer",
-      "nullable": false,
-      "generation": "identity"
+      "table_id": 15,
+      "name": "filter",
+      "position": 4,
+      "type": "json",
+      "nullable": true,
+      "is_unique": false,
+      "is_indexed": false,
+      "is_system": true,
+      "hidden": false
     },
     {
       "id": 67,
-      "table_id": 12,
-      "name": "user_id",
-      "position": 2,
-      "type": "integer",
-      "nullable": false
+      "table_id": 15,
+      "name": "all_fields",
+      "position": 5,
+      "type": "boolean",
+      "nullable": false,
+      "is_unique": false,
+      "is_indexed": false,
+      "is_system": true,
+      "hidden": false
     },
     {
       "id": 68,
-      "table_id": 12,
-      "name": "token_digest",
-      "position": 3,
-      "type": "string",
-      "length": 64,
-      "nullable": false
+      "table_id": 16,
+      "name": "permission_id",
+      "position": 1,
+      "type": "integer",
+      "nullable": false,
+      "is_unique": false,
+      "is_indexed": false,
+      "is_system": true,
+      "hidden": false
     },
     {
       "id": 69,
-      "table_id": 12,
-      "name": "expires_at",
-      "position": 4,
-      "type": "datetime",
-      "nullable": false
-    },
-    {
-      "id": 70,
-      "table_id": 13,
-      "name": "id",
-      "position": 1,
-      "type": "integer",
-      "nullable": false,
-      "generation": "identity"
-    },
-    {
-      "id": 71,
-      "table_id": 13,
-      "name": "user_id",
+      "table_id": 16,
+      "name": "field_id",
       "position": 2,
       "type": "integer",
-      "nullable": false
-    },
-    {
-      "id": 72,
-      "table_id": 13,
-      "name": "name",
-      "position": 3,
-      "type": "string",
-      "length": 100,
-      "nullable": false
-    },
-    {
-      "id": 73,
-      "table_id": 13,
-      "name": "token_digest",
-      "position": 4,
-      "type": "string",
-      "length": 64,
-      "nullable": false
-    },
-    {
-      "id": 74,
-      "table_id": 13,
-      "name": "expires_at",
-      "position": 5,
-      "type": "datetime",
-      "nullable": true
-    },
-    {
-      "id": 75,
-      "table_id": 14,
-      "name": "id",
-      "position": 1,
-      "type": "integer",
       "nullable": false,
-      "generation": "identity"
-    },
-    {
-      "id": 76,
-      "table_id": 14,
-      "name": "name",
-      "position": 2,
-      "type": "string",
-      "length": 63,
-      "nullable": false
-    },
-    {
-      "id": 77,
-      "table_id": 14,
-      "name": "description",
-      "position": 3,
-      "type": "text",
-      "nullable": true
-    },
-    {
-      "id": 78,
-      "table_id": 15,
-      "name": "id",
-      "position": 1,
-      "type": "integer",
-      "nullable": false,
-      "generation": "identity"
-    },
-    {
-      "id": 79,
-      "table_id": 15,
-      "name": "user_id",
-      "position": 2,
-      "type": "integer",
-      "nullable": false
-    },
-    {
-      "id": 80,
-      "table_id": 15,
-      "name": "role_id",
-      "position": 3,
-      "type": "integer",
-      "nullable": false
-    },
-    {
-      "id": 81,
-      "table_id": 16,
-      "name": "id",
-      "position": 1,
-      "type": "integer",
-      "nullable": false,
-      "generation": "identity"
-    },
-    {
-      "id": 82,
-      "table_id": 16,
-      "name": "role_id",
-      "position": 2,
-      "type": "integer",
-      "nullable": false
-    },
-    {
-      "id": 83,
-      "table_id": 16,
-      "name": "table_id",
-      "position": 3,
-      "type": "integer",
-      "nullable": false
-    },
-    {
-      "id": 84,
-      "table_id": 16,
-      "name": "action",
-      "position": 4,
-      "type": "string",
-      "length": 6,
-      "nullable": false
-    },
-    { "id": 85, "table_id": 16, "name": "filter", "position": 5, "type": "json", "nullable": true },
-    { "id": 86, "table_id": 16, "name": "fields", "position": 6, "type": "json", "nullable": true }
+      "is_unique": false,
+      "is_indexed": true,
+      "is_system": true,
+      "hidden": false
+    }
   ],
-  "sys_constraints": [
-    { "id": 1, "table_id": 1, "name": "sys_tables_pkey", "kind": "primary_key" },
-    { "id": 2, "table_id": 2, "name": "sys_columns_pkey", "kind": "primary_key" },
-    { "id": 3, "table_id": 3, "name": "sys_constraints_pkey", "kind": "primary_key" },
-    { "id": 4, "table_id": 4, "name": "sys_constraint_columns_pkey", "kind": "primary_key" },
-    { "id": 5, "table_id": 5, "name": "sys_relations_pkey", "kind": "primary_key" },
-    { "id": 6, "table_id": 6, "name": "sys_indexes_pkey", "kind": "primary_key" },
-    { "id": 7, "table_id": 7, "name": "sys_index_columns_pkey", "kind": "primary_key" },
-    { "id": 8, "table_id": 8, "name": "sys_schema_state_pkey", "kind": "primary_key" },
-    { "id": 9, "table_id": 9, "name": "sys_schema_changes_pkey", "kind": "primary_key" },
-    { "id": 10, "table_id": 10, "name": "sys_schema_change_steps_pkey", "kind": "primary_key" },
-    { "id": 11, "table_id": 1, "name": "sys_tables_name_key", "kind": "unique" },
-    { "id": 12, "table_id": 2, "name": "sys_columns_table_id_name_key", "kind": "unique" },
-    { "id": 13, "table_id": 2, "name": "sys_columns_table_id_position_key", "kind": "unique" },
+  "sys_field_options": [
+    {
+      "id": 1,
+      "field_id": 1,
+      "key": "length",
+      "value": 63
+    },
+    {
+      "id": 2,
+      "field_id": 6,
+      "key": "length",
+      "value": 63
+    },
+    {
+      "id": 3,
+      "field_id": 8,
+      "key": "length",
+      "value": 63
+    },
+    {
+      "id": 4,
+      "field_id": 16,
+      "key": "length",
+      "value": 63
+    },
+    {
+      "id": 5,
+      "field_id": 20,
+      "key": "length",
+      "value": 63
+    },
+    {
+      "id": 6,
+      "field_id": 21,
+      "key": "length",
+      "value": 63
+    },
+    {
+      "id": 7,
+      "field_id": 22,
+      "key": "length",
+      "value": 63
+    },
+    {
+      "id": 8,
+      "field_id": 25,
+      "key": "length",
+      "value": 63
+    },
+    {
+      "id": 9,
+      "field_id": 37,
+      "key": "length",
+      "value": 63
+    },
+    {
+      "id": 10,
+      "field_id": 44,
+      "key": "length",
+      "value": 63
+    },
+    {
+      "id": 11,
+      "field_id": 46,
+      "key": "length",
+      "value": 63
+    },
+    {
+      "id": 12,
+      "field_id": 48,
+      "key": "length",
+      "value": 63
+    },
+    {
+      "id": 13,
+      "field_id": 50,
+      "key": "length",
+      "value": 254
+    },
     {
       "id": 14,
-      "table_id": 2,
-      "name": "sys_columns_table_id_fkey",
-      "kind": "foreign_key",
-      "referenced_table_id": 1,
+      "field_id": 51,
+      "key": "length",
+      "value": 255
+    },
+    {
+      "id": 15,
+      "field_id": 57,
+      "key": "length",
+      "value": 64
+    },
+    {
+      "id": 16,
+      "field_id": 60,
+      "key": "length",
+      "value": 100
+    },
+    {
+      "id": 17,
+      "field_id": 61,
+      "key": "length",
+      "value": 64
+    },
+    {
+      "id": 18,
+      "field_id": 65,
+      "key": "length",
+      "value": 6
+    }
+  ],
+  "sys_relations": [
+    {
+      "id": 1,
+      "field_id": 5,
+      "target_table_id": 1,
+      "on_delete": "cascade"
+    },
+    {
+      "id": 2,
+      "field_id": 15,
+      "target_table_id": 2,
+      "on_delete": "cascade"
+    },
+    {
+      "id": 3,
+      "field_id": 18,
+      "target_table_id": 2,
+      "on_delete": "cascade"
+    },
+    {
+      "id": 4,
+      "field_id": 19,
+      "target_table_id": 1,
+      "on_delete": "no_action"
+    },
+    {
+      "id": 5,
+      "field_id": 23,
+      "target_table_id": 4,
+      "on_delete": "cascade"
+    },
+    {
+      "id": 6,
+      "field_id": 24,
+      "target_table_id": 4,
+      "on_delete": "cascade"
+    },
+    {
+      "id": 7,
+      "field_id": 26,
+      "target_table_id": 1,
+      "on_delete": "cascade"
+    },
+    {
+      "id": 8,
+      "field_id": 28,
+      "target_table_id": 6,
+      "on_delete": "cascade"
+    },
+    {
+      "id": 9,
+      "field_id": 29,
+      "target_table_id": 2,
+      "on_delete": "no_action"
+    },
+    {
+      "id": 10,
+      "field_id": 32,
+      "target_table_id": 1,
+      "on_delete": "cascade"
+    },
+    {
+      "id": 11,
+      "field_id": 41,
+      "target_table_id": 9,
+      "on_delete": "cascade"
+    },
+    {
+      "id": 12,
+      "field_id": 53,
+      "target_table_id": 11,
+      "on_delete": "set_null"
+    },
+    {
+      "id": 13,
+      "field_id": 56,
+      "target_table_id": 12,
+      "on_delete": "cascade"
+    },
+    {
+      "id": 14,
+      "field_id": 59,
+      "target_table_id": 12,
       "on_delete": "cascade"
     },
     {
       "id": 15,
+      "field_id": 63,
+      "target_table_id": 11,
+      "on_delete": "cascade"
+    },
+    {
+      "id": 16,
+      "field_id": 64,
+      "target_table_id": 1,
+      "on_delete": "cascade"
+    },
+    {
+      "id": 17,
+      "field_id": 68,
+      "target_table_id": 15,
+      "on_delete": "cascade"
+    },
+    {
+      "id": 18,
+      "field_id": 69,
+      "target_table_id": 2,
+      "on_delete": "cascade"
+    }
+  ],
+  "sys_links": [],
+  "sys_indexes": [
+    {
+      "id": 1,
       "table_id": 2,
-      "name": "sys_columns_type_check",
-      "kind": "check",
+      "is_unique": true
+    },
+    {
+      "id": 2,
+      "table_id": 2,
+      "is_unique": true
+    },
+    {
+      "id": 3,
+      "table_id": 3,
+      "is_unique": true
+    },
+    {
+      "id": 4,
+      "table_id": 4,
+      "is_unique": true
+    },
+    {
+      "id": 5,
+      "table_id": 5,
+      "is_unique": true
+    },
+    {
+      "id": 6,
+      "table_id": 7,
+      "is_unique": true
+    },
+    {
+      "id": 7,
+      "table_id": 7,
+      "is_unique": true
+    },
+    {
+      "id": 8,
+      "table_id": 10,
+      "is_unique": true
+    },
+    {
+      "id": 9,
+      "table_id": 15,
+      "is_unique": true
+    },
+    {
+      "id": 10,
+      "table_id": 16,
+      "is_unique": true
+    }
+  ],
+  "sys_index_fields": [
+    {
+      "id": 1,
+      "index_id": 1,
+      "field_id": 5,
+      "position": 1,
+      "descending": false
+    },
+    {
+      "id": 2,
+      "index_id": 1,
+      "field_id": 6,
+      "position": 2,
+      "descending": false
+    },
+    {
+      "id": 3,
+      "index_id": 2,
+      "field_id": 5,
+      "position": 1,
+      "descending": false
+    },
+    {
+      "id": 4,
+      "index_id": 2,
+      "field_id": 7,
+      "position": 2,
+      "descending": false
+    },
+    {
+      "id": 5,
+      "index_id": 3,
+      "field_id": 15,
+      "position": 1,
+      "descending": false
+    },
+    {
+      "id": 6,
+      "index_id": 3,
+      "field_id": 16,
+      "position": 2,
+      "descending": false
+    },
+    {
+      "id": 7,
+      "index_id": 4,
+      "field_id": 19,
+      "position": 1,
+      "descending": false
+    },
+    {
+      "id": 8,
+      "index_id": 4,
+      "field_id": 21,
+      "position": 2,
+      "descending": false
+    },
+    {
+      "id": 9,
+      "index_id": 5,
+      "field_id": 23,
+      "position": 1,
+      "descending": false
+    },
+    {
+      "id": 10,
+      "index_id": 5,
+      "field_id": 24,
+      "position": 2,
+      "descending": false
+    },
+    {
+      "id": 11,
+      "index_id": 6,
+      "field_id": 28,
+      "position": 1,
+      "descending": false
+    },
+    {
+      "id": 12,
+      "index_id": 6,
+      "field_id": 30,
+      "position": 2,
+      "descending": false
+    },
+    {
+      "id": 13,
+      "index_id": 7,
+      "field_id": 28,
+      "position": 1,
+      "descending": false
+    },
+    {
+      "id": 14,
+      "index_id": 7,
+      "field_id": 29,
+      "position": 2,
+      "descending": false
+    },
+    {
+      "id": 15,
+      "index_id": 8,
+      "field_id": 41,
+      "position": 1,
+      "descending": false
+    },
+    {
+      "id": 16,
+      "index_id": 8,
+      "field_id": 42,
+      "position": 2,
+      "descending": false
+    },
+    {
+      "id": 17,
+      "index_id": 9,
+      "field_id": 63,
+      "position": 1,
+      "descending": false
+    },
+    {
+      "id": 18,
+      "index_id": 9,
+      "field_id": 64,
+      "position": 2,
+      "descending": false
+    },
+    {
+      "id": 19,
+      "index_id": 9,
+      "field_id": 65,
+      "position": 3,
+      "descending": false
+    },
+    {
+      "id": 20,
+      "index_id": 10,
+      "field_id": 68,
+      "position": 1,
+      "descending": false
+    },
+    {
+      "id": 21,
+      "index_id": 10,
+      "field_id": 69,
+      "position": 2,
+      "descending": false
+    }
+  ],
+  "sys_checks": [
+    {
+      "id": 1,
+      "table_id": 2,
       "condition": {
         "column_id": 8,
         "op": "in",
@@ -771,519 +1387,93 @@
       }
     },
     {
-      "id": 16,
+      "id": 2,
       "table_id": 2,
-      "name": "sys_columns_generation_check",
-      "kind": "check",
-      "condition": { "column_id": 14, "op": "in", "value": ["identity"] }
-    },
-    {
-      "id": 17,
-      "table_id": 2,
-      "name": "sys_columns_position_check",
-      "kind": "check",
-      "condition": { "column_id": 7, "op": "gte", "value": 1 }
-    },
-    {
-      "id": 18,
-      "table_id": 2,
-      "name": "sys_columns_length_check",
-      "kind": "check",
-      "condition": { "column_id": 9, "op": "gte", "value": 1 }
-    },
-    {
-      "id": 19,
-      "table_id": 2,
-      "name": "sys_columns_precision_check",
-      "kind": "check",
-      "condition": { "column_id": 10, "op": "gte", "value": 1 }
-    },
-    {
-      "id": 20,
-      "table_id": 2,
-      "name": "sys_columns_scale_check",
-      "kind": "check",
-      "condition": { "column_id": 11, "op": "gte", "value": 0 }
-    },
-    { "id": 21, "table_id": 3, "name": "sys_constraints_table_id_name_key", "kind": "unique" },
-    {
-      "id": 22,
-      "table_id": 3,
-      "name": "sys_constraints_table_id_fkey",
-      "kind": "foreign_key",
-      "referenced_table_id": 1,
-      "on_delete": "cascade"
-    },
-    {
-      "id": 23,
-      "table_id": 3,
-      "name": "sys_constraints_referenced_table_id_fkey",
-      "kind": "foreign_key",
-      "referenced_table_id": 1,
-      "on_delete": "no_action"
-    },
-    {
-      "id": 24,
-      "table_id": 3,
-      "name": "sys_constraints_kind_check",
-      "kind": "check",
       "condition": {
-        "column_id": 19,
-        "op": "in",
-        "value": ["primary_key", "unique", "foreign_key", "check"]
+        "column_id": 7,
+        "op": "gte",
+        "value": 1
       }
     },
     {
-      "id": 25,
+      "id": 3,
       "table_id": 3,
-      "name": "sys_constraints_on_delete_check",
-      "kind": "check",
       "condition": {
-        "column_id": 21,
+        "column_id": 16,
+        "op": "in",
+        "value": ["length", "precision", "scale", "default"]
+      }
+    },
+    {
+      "id": 4,
+      "table_id": 4,
+      "condition": {
+        "column_id": 22,
         "op": "in",
         "value": ["cascade", "restrict", "set_null", "no_action"]
       }
     },
     {
-      "id": 26,
-      "table_id": 3,
-      "name": "sys_constraints_target_check",
-      "kind": "check",
+      "id": 5,
+      "table_id": 7,
       "condition": {
-        "or": [
-          {
-            "and": [
-              { "column_id": 19, "op": "eq", "value": "foreign_key" },
-              { "column_id": 20, "op": "is_null", "value": false }
-            ]
-          },
-          {
-            "and": [
-              { "column_id": 19, "op": "ne", "value": "foreign_key" },
-              { "column_id": 20, "op": "is_null", "value": true },
-              { "column_id": 21, "op": "is_null", "value": true }
-            ]
-          }
-        ]
+        "column_id": 30,
+        "op": "gte",
+        "value": 1
       }
     },
     {
-      "id": 27,
-      "table_id": 3,
-      "name": "sys_constraints_condition_check",
-      "kind": "check",
-      "condition": {
-        "or": [
-          {
-            "and": [
-              { "column_id": 19, "op": "eq", "value": "check" },
-              { "column_id": 22, "op": "is_null", "value": false }
-            ]
-          },
-          {
-            "and": [
-              { "column_id": 19, "op": "ne", "value": "check" },
-              { "column_id": 22, "op": "is_null", "value": true }
-            ]
-          }
-        ]
-      }
-    },
-    {
-      "id": 28,
-      "table_id": 4,
-      "name": "sys_constraint_columns_constraint_id_position_key",
-      "kind": "unique"
-    },
-    {
-      "id": 29,
-      "table_id": 4,
-      "name": "sys_constraint_columns_constraint_id_column_id_key",
-      "kind": "unique"
-    },
-    {
-      "id": 30,
-      "table_id": 4,
-      "name": "sys_constraint_columns_constraint_id_fkey",
-      "kind": "foreign_key",
-      "referenced_table_id": 3,
-      "on_delete": "cascade"
-    },
-    {
-      "id": 31,
-      "table_id": 4,
-      "name": "sys_constraint_columns_column_id_fkey",
-      "kind": "foreign_key",
-      "referenced_table_id": 2,
-      "on_delete": "no_action"
-    },
-    {
-      "id": 32,
-      "table_id": 4,
-      "name": "sys_constraint_columns_referenced_column_id_fkey",
-      "kind": "foreign_key",
-      "referenced_table_id": 2,
-      "on_delete": "no_action"
-    },
-    {
-      "id": 33,
-      "table_id": 4,
-      "name": "sys_constraint_columns_position_check",
-      "kind": "check",
-      "condition": { "column_id": 27, "op": "gte", "value": 1 }
-    },
-    { "id": 34, "table_id": 5, "name": "sys_relations_table_id_name_key", "kind": "unique" },
-    {
-      "id": 35,
-      "table_id": 5,
-      "name": "sys_relations_table_id_fkey",
-      "kind": "foreign_key",
-      "referenced_table_id": 1,
-      "on_delete": "cascade"
-    },
-    {
-      "id": 36,
-      "table_id": 5,
-      "name": "sys_relations_constraint_id_fkey",
-      "kind": "foreign_key",
-      "referenced_table_id": 3,
-      "on_delete": "cascade"
-    },
-    {
-      "id": 37,
-      "table_id": 5,
-      "name": "sys_relations_through_constraint_id_fkey",
-      "kind": "foreign_key",
-      "referenced_table_id": 3,
-      "on_delete": "cascade"
-    },
-    {
-      "id": 38,
-      "table_id": 5,
-      "name": "sys_relations_direction_check",
-      "kind": "check",
-      "condition": { "column_id": 32, "op": "in", "value": ["forward", "reverse"] }
-    },
-    { "id": 39, "table_id": 6, "name": "sys_indexes_table_id_name_key", "kind": "unique" },
-    {
-      "id": 40,
-      "table_id": 6,
-      "name": "sys_indexes_table_id_fkey",
-      "kind": "foreign_key",
-      "referenced_table_id": 1,
-      "on_delete": "cascade"
-    },
-    {
-      "id": 41,
-      "table_id": 7,
-      "name": "sys_index_columns_index_id_position_key",
-      "kind": "unique"
-    },
-    {
-      "id": 42,
-      "table_id": 7,
-      "name": "sys_index_columns_index_id_column_id_key",
-      "kind": "unique"
-    },
-    {
-      "id": 43,
-      "table_id": 7,
-      "name": "sys_index_columns_index_id_fkey",
-      "kind": "foreign_key",
-      "referenced_table_id": 6,
-      "on_delete": "cascade"
-    },
-    {
-      "id": 44,
-      "table_id": 7,
-      "name": "sys_index_columns_column_id_fkey",
-      "kind": "foreign_key",
-      "referenced_table_id": 2,
-      "on_delete": "no_action"
-    },
-    {
-      "id": 45,
-      "table_id": 7,
-      "name": "sys_index_columns_position_check",
-      "kind": "check",
-      "condition": { "column_id": 41, "op": "gte", "value": 1 }
-    },
-    { "id": 46, "table_id": 8, "name": "sys_schema_state_table_id_key", "kind": "unique" },
-    {
-      "id": 47,
-      "table_id": 8,
-      "name": "sys_schema_state_table_id_fkey",
-      "kind": "foreign_key",
-      "referenced_table_id": 1,
-      "on_delete": "cascade"
-    },
-    {
-      "id": 48,
-      "table_id": 8,
-      "name": "sys_schema_state_version_check",
-      "kind": "check",
-      "condition": { "column_id": 45, "op": "gte", "value": 0 }
-    },
-    {
-      "id": 49,
-      "table_id": 8,
-      "name": "sys_schema_state_global_check",
-      "kind": "check",
-      "condition": {
-        "or": [
-          {
-            "and": [
-              { "column_id": 43, "op": "eq", "value": 1 },
-              { "column_id": 44, "op": "is_null", "value": true }
-            ]
-          },
-          {
-            "and": [
-              { "column_id": 43, "op": "ne", "value": 1 },
-              { "column_id": 44, "op": "is_null", "value": false }
-            ]
-          }
-        ]
-      }
-    },
-    {
-      "id": 50,
+      "id": 6,
       "table_id": 9,
-      "name": "sys_schema_changes_status_check",
-      "kind": "check",
       "condition": {
-        "column_id": 48,
+        "column_id": 37,
         "op": "in",
         "value": ["planned", "applying", "applied", "failed"]
       }
     },
     {
-      "id": 51,
-      "table_id": 9,
-      "name": "sys_schema_changes_base_version_check",
-      "kind": "check",
-      "condition": { "column_id": 47, "op": "gte", "value": 0 }
-    },
-    {
-      "id": 52,
+      "id": 7,
       "table_id": 10,
-      "name": "sys_schema_change_steps_change_id_position_key",
-      "kind": "unique"
-    },
-    {
-      "id": 53,
-      "table_id": 10,
-      "name": "sys_schema_change_steps_change_id_fkey",
-      "kind": "foreign_key",
-      "referenced_table_id": 9,
-      "on_delete": "cascade"
-    },
-    {
-      "id": 54,
-      "table_id": 10,
-      "name": "sys_schema_change_steps_status_check",
-      "kind": "check",
       "condition": {
-        "column_id": 58,
+        "column_id": 46,
         "op": "in",
         "value": ["planned", "applying", "applied", "failed"]
       }
     },
     {
-      "id": 55,
+      "id": 8,
       "table_id": 10,
-      "name": "sys_schema_change_steps_position_check",
-      "kind": "check",
-      "condition": { "column_id": 56, "op": "gte", "value": 1 }
+      "condition": {
+        "column_id": 44,
+        "op": "in",
+        "value": ["instant", "scan", "rewrite"]
+      }
     },
-    { "id": 56, "table_id": 11, "name": "sys_users_pkey", "kind": "primary_key" },
-    { "id": 57, "table_id": 12, "name": "sys_sessions_pkey", "kind": "primary_key" },
-    { "id": 58, "table_id": 13, "name": "sys_tokens_pkey", "kind": "primary_key" },
-    { "id": 59, "table_id": 11, "name": "sys_users_email_key", "kind": "unique" },
-    { "id": 60, "table_id": 12, "name": "sys_sessions_token_digest_key", "kind": "unique" },
     {
-      "id": 61,
-      "table_id": 12,
-      "name": "sys_sessions_user_id_fkey",
-      "kind": "foreign_key",
-      "referenced_table_id": 11,
-      "on_delete": "cascade"
+      "id": 9,
+      "table_id": 10,
+      "condition": {
+        "column_id": 42,
+        "op": "gte",
+        "value": 1
+      }
     },
-    { "id": 62, "table_id": 13, "name": "sys_tokens_token_digest_key", "kind": "unique" },
     {
-      "id": 63,
-      "table_id": 13,
-      "name": "sys_tokens_user_id_fkey",
-      "kind": "foreign_key",
-      "referenced_table_id": 11,
-      "on_delete": "cascade"
-    },
-    { "id": 64, "table_id": 14, "name": "sys_roles_pkey", "kind": "primary_key" },
-    { "id": 65, "table_id": 15, "name": "sys_user_roles_pkey", "kind": "primary_key" },
-    { "id": 66, "table_id": 16, "name": "sys_permissions_pkey", "kind": "primary_key" },
-    { "id": 67, "table_id": 14, "name": "sys_roles_name_key", "kind": "unique" },
-    { "id": 68, "table_id": 15, "name": "sys_user_roles_user_id_key", "kind": "unique" },
-    {
-      "id": 69,
+      "id": 10,
       "table_id": 15,
-      "name": "sys_user_roles_user_id_fkey",
-      "kind": "foreign_key",
-      "referenced_table_id": 11,
-      "on_delete": "cascade"
-    },
-    {
-      "id": 70,
-      "table_id": 15,
-      "name": "sys_user_roles_role_id_fkey",
-      "kind": "foreign_key",
-      "referenced_table_id": 14,
-      "on_delete": "cascade"
-    },
-    {
-      "id": 71,
-      "table_id": 16,
-      "name": "sys_permissions_role_id_table_id_action_key",
-      "kind": "unique"
-    },
-    {
-      "id": 72,
-      "table_id": 16,
-      "name": "sys_permissions_role_id_fkey",
-      "kind": "foreign_key",
-      "referenced_table_id": 14,
-      "on_delete": "cascade"
-    },
-    {
-      "id": 73,
-      "table_id": 16,
-      "name": "sys_permissions_table_id_fkey",
-      "kind": "foreign_key",
-      "referenced_table_id": 1,
-      "on_delete": "cascade"
-    },
-    {
-      "id": 74,
-      "table_id": 16,
-      "name": "sys_permissions_action_check",
-      "kind": "check",
-      "condition": { "column_id": 84, "op": "in", "value": ["read", "create", "update", "delete"] }
+      "condition": {
+        "column_id": 65,
+        "op": "in",
+        "value": ["read", "create", "update", "delete"]
+      }
     }
   ],
-  "sys_constraint_columns": [
-    { "id": 1, "constraint_id": 1, "column_id": 1, "position": 1 },
-    { "id": 2, "constraint_id": 2, "column_id": 4, "position": 1 },
-    { "id": 3, "constraint_id": 3, "column_id": 16, "position": 1 },
-    { "id": 4, "constraint_id": 4, "column_id": 23, "position": 1 },
-    { "id": 5, "constraint_id": 5, "column_id": 28, "position": 1 },
-    { "id": 6, "constraint_id": 6, "column_id": 34, "position": 1 },
-    { "id": 7, "constraint_id": 7, "column_id": 38, "position": 1 },
-    { "id": 8, "constraint_id": 8, "column_id": 43, "position": 1 },
-    { "id": 9, "constraint_id": 9, "column_id": 46, "position": 1 },
-    { "id": 10, "constraint_id": 10, "column_id": 54, "position": 1 },
-    { "id": 11, "constraint_id": 11, "column_id": 2, "position": 1 },
-    { "id": 12, "constraint_id": 12, "column_id": 5, "position": 1 },
-    { "id": 13, "constraint_id": 12, "column_id": 6, "position": 2 },
-    { "id": 14, "constraint_id": 13, "column_id": 5, "position": 1 },
-    { "id": 15, "constraint_id": 13, "column_id": 7, "position": 2 },
-    { "id": 16, "constraint_id": 14, "column_id": 5, "referenced_column_id": 1, "position": 1 },
-    { "id": 17, "constraint_id": 21, "column_id": 17, "position": 1 },
-    { "id": 18, "constraint_id": 21, "column_id": 18, "position": 2 },
-    { "id": 19, "constraint_id": 22, "column_id": 17, "referenced_column_id": 1, "position": 1 },
-    { "id": 20, "constraint_id": 23, "column_id": 20, "referenced_column_id": 1, "position": 1 },
-    { "id": 21, "constraint_id": 28, "column_id": 24, "position": 1 },
-    { "id": 22, "constraint_id": 28, "column_id": 27, "position": 2 },
-    { "id": 23, "constraint_id": 29, "column_id": 24, "position": 1 },
-    { "id": 24, "constraint_id": 29, "column_id": 25, "position": 2 },
-    { "id": 25, "constraint_id": 30, "column_id": 24, "referenced_column_id": 16, "position": 1 },
-    { "id": 26, "constraint_id": 31, "column_id": 25, "referenced_column_id": 4, "position": 1 },
-    { "id": 27, "constraint_id": 32, "column_id": 26, "referenced_column_id": 4, "position": 1 },
-    { "id": 28, "constraint_id": 34, "column_id": 29, "position": 1 },
-    { "id": 29, "constraint_id": 34, "column_id": 30, "position": 2 },
-    { "id": 30, "constraint_id": 35, "column_id": 29, "referenced_column_id": 1, "position": 1 },
-    { "id": 31, "constraint_id": 36, "column_id": 31, "referenced_column_id": 16, "position": 1 },
-    { "id": 32, "constraint_id": 37, "column_id": 33, "referenced_column_id": 16, "position": 1 },
-    { "id": 33, "constraint_id": 39, "column_id": 35, "position": 1 },
-    { "id": 34, "constraint_id": 39, "column_id": 36, "position": 2 },
-    { "id": 35, "constraint_id": 40, "column_id": 35, "referenced_column_id": 1, "position": 1 },
-    { "id": 36, "constraint_id": 41, "column_id": 39, "position": 1 },
-    { "id": 37, "constraint_id": 41, "column_id": 41, "position": 2 },
-    { "id": 38, "constraint_id": 42, "column_id": 39, "position": 1 },
-    { "id": 39, "constraint_id": 42, "column_id": 40, "position": 2 },
-    { "id": 40, "constraint_id": 43, "column_id": 39, "referenced_column_id": 34, "position": 1 },
-    { "id": 41, "constraint_id": 44, "column_id": 40, "referenced_column_id": 4, "position": 1 },
-    { "id": 42, "constraint_id": 46, "column_id": 44, "position": 1 },
-    { "id": 43, "constraint_id": 47, "column_id": 44, "referenced_column_id": 1, "position": 1 },
-    { "id": 44, "constraint_id": 52, "column_id": 55, "position": 1 },
-    { "id": 45, "constraint_id": 52, "column_id": 56, "position": 2 },
-    { "id": 46, "constraint_id": 53, "column_id": 55, "referenced_column_id": 46, "position": 1 },
-    { "id": 47, "constraint_id": 56, "column_id": 60, "position": 1 },
-    { "id": 48, "constraint_id": 57, "column_id": 66, "position": 1 },
-    { "id": 49, "constraint_id": 58, "column_id": 70, "position": 1 },
-    { "id": 50, "constraint_id": 59, "column_id": 61, "position": 1 },
-    { "id": 51, "constraint_id": 60, "column_id": 68, "position": 1 },
-    { "id": 52, "constraint_id": 61, "column_id": 67, "referenced_column_id": 60, "position": 1 },
-    { "id": 53, "constraint_id": 62, "column_id": 73, "position": 1 },
-    { "id": 54, "constraint_id": 63, "column_id": 71, "referenced_column_id": 60, "position": 1 },
-    { "id": 55, "constraint_id": 64, "column_id": 75, "position": 1 },
-    { "id": 56, "constraint_id": 65, "column_id": 78, "position": 1 },
-    { "id": 57, "constraint_id": 66, "column_id": 81, "position": 1 },
-    { "id": 58, "constraint_id": 67, "column_id": 76, "position": 1 },
-    { "id": 59, "constraint_id": 68, "column_id": 79, "position": 1 },
-    { "id": 60, "constraint_id": 69, "column_id": 79, "referenced_column_id": 60, "position": 1 },
-    { "id": 61, "constraint_id": 70, "column_id": 80, "referenced_column_id": 75, "position": 1 },
-    { "id": 62, "constraint_id": 71, "column_id": 82, "position": 1 },
-    { "id": 63, "constraint_id": 71, "column_id": 83, "position": 2 },
-    { "id": 64, "constraint_id": 71, "column_id": 84, "position": 3 },
-    { "id": 65, "constraint_id": 72, "column_id": 82, "referenced_column_id": 75, "position": 1 },
-    { "id": 66, "constraint_id": 73, "column_id": 83, "referenced_column_id": 1, "position": 1 }
-  ],
-  "sys_relations": [],
-  "sys_indexes": [
-    {
-      "id": 1,
-      "table_id": 3,
-      "name": "sys_constraints_referenced_table_id_idx",
-      "is_unique": false
-    },
-    { "id": 2, "table_id": 4, "name": "sys_constraint_columns_column_id_idx", "is_unique": false },
-    {
-      "id": 3,
-      "table_id": 4,
-      "name": "sys_constraint_columns_referenced_column_id_idx",
-      "is_unique": false
-    },
-    { "id": 4, "table_id": 5, "name": "sys_relations_constraint_id_idx", "is_unique": false },
-    {
-      "id": 5,
-      "table_id": 5,
-      "name": "sys_relations_through_constraint_id_idx",
-      "is_unique": false
-    },
-    { "id": 6, "table_id": 7, "name": "sys_index_columns_column_id_idx", "is_unique": false },
-    { "id": 7, "table_id": 12, "name": "sys_sessions_user_id_idx", "is_unique": false },
-    { "id": 8, "table_id": 13, "name": "sys_tokens_user_id_idx", "is_unique": false },
-    { "id": 9, "table_id": 15, "name": "sys_user_roles_role_id_idx", "is_unique": false },
-    { "id": 10, "table_id": 16, "name": "sys_permissions_table_id_idx", "is_unique": false }
-  ],
-  "sys_index_columns": [
-    { "id": 1, "index_id": 1, "column_id": 20, "position": 1, "descending": false },
-    { "id": 2, "index_id": 2, "column_id": 25, "position": 1, "descending": false },
-    { "id": 3, "index_id": 3, "column_id": 26, "position": 1, "descending": false },
-    { "id": 4, "index_id": 4, "column_id": 31, "position": 1, "descending": false },
-    { "id": 5, "index_id": 5, "column_id": 33, "position": 1, "descending": false },
-    { "id": 6, "index_id": 6, "column_id": 40, "position": 1, "descending": false },
-    { "id": 7, "index_id": 7, "column_id": 67, "position": 1, "descending": false },
-    { "id": 8, "index_id": 8, "column_id": 71, "position": 1, "descending": false },
-    { "id": 9, "index_id": 9, "column_id": 80, "position": 1, "descending": false },
-    { "id": 10, "index_id": 10, "column_id": 83, "position": 1, "descending": false }
-  ],
-  "sys_schema_state": [{ "id": 1, "version": 0 }],
-  "sys_schema_changes": [],
-  "sys_schema_change_steps": [],
+  "sys_changes": [],
+  "sys_change_steps": [],
+  "sys_roles": [],
   "sys_users": [],
   "sys_sessions": [],
   "sys_tokens": [],
-  "sys_roles": [],
-  "sys_user_roles": [],
-  "sys_permissions": []
+  "sys_permissions": [],
+  "sys_permission_fields": []
 }

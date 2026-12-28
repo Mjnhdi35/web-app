@@ -61,7 +61,7 @@ describe.skipIf(url === undefined)('schema API', () => {
     });
     // The list has the system tables, and no product yet.
     const listed = await call('/tables');
-    expect(JSON.stringify(listed.answer)).toContain('"name":"sys_columns"');
+    expect(JSON.stringify(listed.answer)).toContain('"name":"sys_fields"');
     expect(JSON.stringify(listed.answer)).not.toContain('"name":"product"');
     await expect(call('/tables/product')).resolves.toMatchObject({ status: 404 });
 

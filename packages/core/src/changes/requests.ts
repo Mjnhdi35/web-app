@@ -163,6 +163,16 @@ function expand(change: Requested): Change[] {
         },
       ];
     }
+    case 'add_index': {
+      if (!change.unique) return [change];
+      if (change.columns.some((c) => c.descending)) {
+        throw new SchemaError(`${change.table}: a unique rule has no direction`);
+      }
+      const columns = change.columns.map((c) => c.name);
+      return [
+        { kind: 'add_constraint', table: change.table, constraint: { kind: 'unique', columns } },
+      ];
+    }
     case 'rename_table':
     case 'delete_table':
     case 'rename_column':
@@ -170,7 +180,6 @@ function expand(change: Requested): Change[] {
     case 'alter_column':
     case 'add_constraint':
     case 'drop_constraint':
-    case 'add_index':
     case 'drop_index':
     case 'add_relation':
     case 'add_many_to_many':

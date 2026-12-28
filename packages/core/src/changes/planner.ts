@@ -5,11 +5,11 @@ import { checkValues, keepsStorage, sameType } from '../schema/column-types.ts';
 import { SchemaError } from '../errors.ts';
 import { filterColumns, renameColumns, storedColumnIds } from '../records/filter.ts';
 import {
-  COLUMNS,
-  CONSTRAINTS,
+  CHANGES,
+  FIELDS,
+  names,
   PERMISSIONS,
   RELATIONS,
-  SCHEMA_STATE,
   TABLES,
   type ColumnModel,
 } from '../schema/types.ts';
@@ -50,16 +50,15 @@ interface Table {
   readonly origin: string | null;
   readonly columns: Map<string, Column>;
   readonly constraints: Map<string, Constraint>;
-  readonly indexes: Map<string, readonly Column[]>;
+  /** `plain`: the flag of one field says it all. */
+  readonly indexes: Map<string, { readonly columns: readonly Column[]; readonly plain: boolean }>;
   readonly relations: Set<string>;
 }
 
+/** The id of the last change that was applied; 0 before the first. */
 export async function readVersion(reader: SchemaReader): Promise<number> {
-  const [state] = await reader.find(SCHEMA_STATE, { id: 1 });
-  const version = state?.['version'];
-  if (typeof version !== 'number')
-    throw new SchemaError('the schema has no version; migrate first');
-  return version;
+  const applied = await reader.find(CHANGES, { status: 'applied' });
+  return Number(applied.at(-1)?.['id'] ?? 0);
 }
 
 const records = (count: number) => `${String(count)} record(s)`;
@@ -75,8 +74,6 @@ export async function buildPlan(reader: SchemaReader, changes: readonly Change[]
       definition.columns.map((model) => [model.name, { origin: model.name, model }]),
     );
     const pick = (names: readonly string[]) => names.flatMap((column) => columns.get(column) ?? []);
-    const [record] = await reader.find(TABLES, { name });
-    const relations = await reader.find(RELATIONS, { table_id: Number(record?.['id']) });
     return {
       origin: name,
       columns,
@@ -91,9 +88,13 @@ export async function buildPlan(reader: SchemaReader, changes: readonly Change[]
         ]),
       ),
       indexes: new Map(
-        definition.indexes.map((i) => [i.name, pick(i.columns.map((column) => column.name))]),
+        definition.indexes.map((i) => {
+          const columns = pick(i.columns.map((column) => column.name));
+          const plain = i.columns.length === 1 && i.columns[0]?.descending === false;
+          return [i.name, { columns, plain }];
+        }),
       ),
-      relations: new Set(relations.map((r) => String(r['name']))),
+      relations: new Set(definition.relations.map((r) => r.name)),
     };
   };
 
@@ -131,6 +132,20 @@ export async function buildPlan(reader: SchemaReader, changes: readonly Change[]
       throw new SchemaError(`${tableName}.${name}: the name already exists`);
     }
   };
+  const indexed = (table: Table, column: Column) =>
+    [...table.indexes.values()].some((i) => i.plain && i.columns[0] === column);
+  const unrepeated = (table: Table, columns: readonly Column[], where: string) => {
+    const [first] = columns;
+    if (columns.length !== 1 || first === undefined) return;
+    const unique = [...table.constraints.values()].some(
+      (c) =>
+        c.kind !== 'foreign_key' &&
+        c.kind !== 'check' &&
+        c.columns.length === 1 &&
+        c.columns[0] === first,
+    );
+    if (unique) throw new SchemaError(`${where}: the column is unique already`);
+  };
   const inForeignKey = (table: Table, column: Column) =>
     [...table.constraints.values()].some(
       (c) => c.kind === 'foreign_key' && c.columns.includes(column),
@@ -161,12 +176,16 @@ export async function buildPlan(reader: SchemaReader, changes: readonly Change[]
     if (table.origin !== null) {
       const [own] = await reader.find(TABLES, { name: table.origin });
       const id = Number(own?.['id']);
-      for (const record of await reader.find(CONSTRAINTS, { referenced_table_id: id })) {
-        const [source] = await reader.find(TABLES, { id: Number(record['table_id']) });
+      for (const relation of await reader.find(RELATIONS, { target_table_id: id })) {
+        const [field] = await reader.find(FIELDS, { id: Number(relation['field_id']) });
+        const [source] = await reader.find(TABLES, { id: Number(field?.['table_id']) });
         const sourceName = String(source?.['name']);
         const loaded = [...planned.values()].find((t) => t?.origin === sourceName);
         const current = loaded ?? (await find(sourceName));
-        if (current !== table && current?.constraints.has(String(record['name']))) {
+        if (
+          current !== table &&
+          current?.constraints.has(names.foreignKey(Number(relation['id'])))
+        ) {
           return sourceName;
         }
       }
@@ -185,7 +204,7 @@ export async function buildPlan(reader: SchemaReader, changes: readonly Change[]
     if (table.origin === null || column.origin === null) return;
     const [own] = await reader.find(TABLES, { name: table.origin });
     const tableId = Number(own?.['id']);
-    const [record] = await reader.find(COLUMNS, { table_id: tableId, name: column.origin });
+    const [record] = await reader.find(FIELDS, { table_id: tableId, name: column.origin });
     const permissions = await reader.find(PERMISSIONS, { table_id: tableId });
     if (permissions.some((p) => storedColumnIds(p['filter']).includes(record?.['id']))) {
       throw new SchemaError(`${where}: a permission filters on the column; change it first`);
@@ -269,7 +288,7 @@ export async function buildPlan(reader: SchemaReader, changes: readonly Change[]
       }
       case 'describe': {
         const table = await existing(change.table);
-        if (change.column !== undefined) columnIn(table, change.table, change.column);
+        if (change.column !== undefined) changeable(table, change.table, change.column);
         step(change);
         break;
       }
@@ -288,7 +307,7 @@ export async function buildPlan(reader: SchemaReader, changes: readonly Change[]
         const column = changeable(table, change.table, change.column);
         const users = [
           ...[...table.constraints.values()].map((c) => c.columns),
-          ...table.indexes.values(),
+          ...[...table.indexes.values()].map((i) => i.columns),
         ];
         if (users.some((columns) => columns.includes(column))) {
           throw new SchemaError(
@@ -345,6 +364,7 @@ export async function buildPlan(reader: SchemaReader, changes: readonly Change[]
           constraint.kind === 'unique' ? constraint.columns : filterColumns(constraint.condition);
         const columns = names.map((name) => columnIn(table, change.table, name));
         if (constraint.kind === 'unique') {
+          unrepeated(table, columns, change.table);
           await duplicates(table, columns);
         } else {
           checkValues(constraint.condition, (name) => columnIn(table, change.table, name).model);
@@ -376,9 +396,13 @@ export async function buildPlan(reader: SchemaReader, changes: readonly Change[]
       case 'add_index': {
         const table = await existing(change.table);
         const columns = change.columns.map((c) => columnIn(table, change.table, c.name));
-        if (change.unique) await duplicates(table, columns);
+        const [first] = columns;
+        const plain = columns.length === 1 && change.columns[0]?.descending === false;
+        if (plain && first !== undefined && (first.model.identity || indexed(table, first))) {
+          throw new SchemaError(`${change.table}: the column is indexed already`);
+        }
         added += 1;
-        table.indexes.set(`new:${String(added)}`, columns);
+        table.indexes.set(`new:${String(added)}`, { columns, plain });
         step(change, 'scan');
         break;
       }
@@ -422,7 +446,7 @@ export async function buildPlan(reader: SchemaReader, changes: readonly Change[]
         added += 1;
         const key = `new:${String(added)}`;
         table.constraints.set(key, { kind: 'foreign_key', columns: [column], target });
-        table.indexes.set(key, [column]);
+        if (!indexed(table, column)) table.indexes.set(key, { columns: [column], plain: true });
         step(change, 'scan');
         break;
       }
