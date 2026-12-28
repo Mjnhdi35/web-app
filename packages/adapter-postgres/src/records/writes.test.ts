@@ -1,10 +1,12 @@
 import {
   createDefinitionCache,
-  createSchemaChanges,
-  createWriter,
+  AccessCheck,
+  administrator,
+  ChangeService,
+  RecordService,
   ValidationError,
   type SchemaChange,
-  type Writer,
+  type Target,
   type WriteHooks,
 } from '@web-app/core';
 import knex, { type Knex } from 'knex';
@@ -66,9 +68,22 @@ describe.skipIf(url === undefined)('writes', () => {
   let db: Knex;
   let trx: Knex.Transaction;
 
-  const writerWith = (hooks?: WriteHooks): Writer => {
+  /** The record service as the administrator uses it. */
+  const writerWith = (hooks?: WriteHooks) => {
     const adapter = adapterFor(trx);
-    return createWriter(adapter, createDefinitionCache(adapter, { checkEveryMs: 0 }), hooks);
+    const records = new RecordService({
+      adapter,
+      definitions: createDefinitionCache(adapter, { checkEveryMs: 0 }),
+      access: new AccessCheck({ adapter }),
+      ...(hooks === undefined ? {} : { hooks }),
+    });
+    return {
+      create: (table: string, values: readonly unknown[]) =>
+        records.create(administrator, table, values),
+      update: (table: string, target: Target, values: unknown) =>
+        records.update(administrator, table, target, values),
+      delete: (table: string, target: Target) => records.delete(administrator, table, target),
+    };
   };
   const count = async (table: string) => (await trx(table).select('id')).length;
 
@@ -81,8 +96,9 @@ describe.skipIf(url === undefined)('writes', () => {
     await trx.raw('create schema writes_test');
     await trx.raw('set local search_path to writes_test');
     await migrate(trx);
-    const schema = createSchemaChanges(adapterFor(trx));
-    await schema.apply(await schema.plan(shop));
+    const adapter = adapterFor(trx);
+    const schema = new ChangeService({ adapter, definitions: createDefinitionCache(adapter) });
+    await schema.apply(administrator, await schema.plan(administrator, shop));
   });
 
   afterEach(async () => {

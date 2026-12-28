@@ -1,7 +1,7 @@
-import { everything, SchemaError, ValidationError, type Access, type Target } from '@web-app/core';
-import { Router, type Response } from 'express';
+import { SchemaError, ValidationError, type Caller, type Target } from '@web-app/core';
+import { Router } from 'express';
 import * as z from '@web-app/zod';
-import { principalOf } from './auth.ts';
+import { callerOf } from './auth.ts';
 import { bodyOf } from '../http/body.ts';
 import { idOf } from '../http/id.ts';
 import type { Services } from '../services.ts';
@@ -22,88 +22,75 @@ function targetOf(body: unknown): Target {
   return target as Target;
 }
 
-export function dataRoutes({ queries, writer, roles }: Services): Router {
+export function dataRoutes({ records }: Services): Router {
   const router = Router();
-
-  // Every call to the core below passes this on, or a user would act as the administrator.
-  const accessFor = (response: Response): Access => {
-    const principal = principalOf(response);
-    return principal === undefined ? everything : roles.accessOf(principal.userId);
-  };
 
   router.get('/:table', async (request, response) => {
     const query = page.safeParse(request.query);
     if (!query.success) throw new ValidationError([], 'the query takes limit and offset only');
     response.json({
-      data: await queries.find(request.params.table, query.data, accessFor(response)),
+      data: await records.list(callerOf(response), request.params.table, query.data),
     });
   });
 
   // A query has a body, so it is sent with POST.
   router.post('/:table/query', async (request, response) => {
     const query = bodyOf(object, request.body, 'a query object');
-    response.json({ data: await queries.find(request.params.table, query, accessFor(response)) });
+    response.json({ data: await records.list(callerOf(response), request.params.table, query) });
   });
 
   const missing = () => new SchemaError('no record with that id', 'not_found');
 
-  const recordOf = async (table: string, id: number, access: Access) => {
-    const query = { filter: { column: 'id', op: 'eq', value: id } };
-    const [record] = await queries.find(table, query, access);
-    if (record === undefined) throw missing();
-    return record;
-  };
-
   router.get('/:table/:id', async (request, response) => {
     const id = idOf(request.params.id);
-    response.json(await recordOf(request.params.table, id, accessFor(response)));
+    response.json(await records.get(callerOf(response), request.params.table, id));
   });
+
+  /** The write is committed, so a caller who cannot read the record is not refused now. */
+  const written = (caller: Caller, table: string, id: number) =>
+    records.get(caller, table, id).catch((error: unknown) => {
+      if (error instanceof SchemaError) return { ids: [id] };
+      throw error;
+    });
 
   // The body is the new values, as REST clients send them.
   router.patch('/:table/:id', async (request, response) => {
     const { table } = request.params;
     const id = idOf(request.params.id);
-    const access = accessFor(response);
-    const [changed] = await writer.update(table, { ids: [id] }, request.body, access);
+    const caller = callerOf(response);
+    const [changed] = await records.update(caller, table, { ids: [id] }, request.body);
     if (changed === undefined) throw missing();
-    // The write is committed, so a caller who cannot read the record is not refused now.
-    const record = await recordOf(table, id, access).catch((error: unknown) => {
-      if (error instanceof SchemaError) return { ids: [id] };
-      throw error;
-    });
-    response.json(record);
+    response.json(await written(caller, table, id));
   });
 
   router.delete('/:table/:id', async (request, response) => {
     const id = idOf(request.params.id);
-    const ids = await writer.delete(request.params.table, { ids: [id] }, accessFor(response));
+    const ids = await records.delete(callerOf(response), request.params.table, { ids: [id] });
     if (ids.length === 0) throw missing();
     response.json({ ids });
   });
 
   router.post('/:table', async (request, response) => {
-    const { records } = bodyOf(createBody, request.body, '{ "records": [...] }');
-    const ids = await writer.create(request.params.table, records, accessFor(response));
+    const body = bodyOf(createBody, request.body, '{ "records": [...] }');
+    const ids = await records.create(callerOf(response), request.params.table, body.records);
     response.status(201).json({ ids });
   });
 
   router.patch('/:table', async (request, response) => {
     const expected = '{ "ids" or "filter": ..., "values": {...} }';
     const { values, ...target } = bodyOf(updateBody, request.body, expected);
-    const ids = await writer.update(
+    const ids = await records.update(
+      callerOf(response),
       request.params.table,
       targetOf(target),
       values,
-      accessFor(response),
     );
     response.json({ ids });
   });
 
   router.delete('/:table', async (request, response) => {
     const target = targetOf(request.body);
-    response.json({
-      ids: await writer.delete(request.params.table, target, accessFor(response)),
-    });
+    response.json({ ids: await records.delete(callerOf(response), request.params.table, target) });
   });
 
   return router;

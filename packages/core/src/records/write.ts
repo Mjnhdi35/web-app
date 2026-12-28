@@ -1,6 +1,6 @@
 /** Checks records against their definitions and writes them completely or not at all. */
 import * as z from '@web-app/zod';
-import { everything, narrowed, type Access, type Grant } from '../security/access.ts';
+import { narrowed, type Access, type Grant } from '../security/access.ts';
 import type { Adapter, RecordWriter } from '../database/adapter.ts';
 import { condition } from '../changes/requests.ts';
 import { checkValues } from '../schema/column-types.ts';
@@ -41,9 +41,9 @@ export interface WriteHooks {
 }
 
 export interface Writer {
-  create(table: string, records: readonly unknown[], access?: Access): Promise<number[]>;
-  update(table: string, target: Target, values: unknown, access?: Access): Promise<number[]>;
-  delete(table: string, target: Target, access?: Access): Promise<number[]>;
+  create(table: string, records: readonly unknown[], access: Access): Promise<number[]>;
+  update(table: string, target: Target, values: unknown, access: Access): Promise<number[]>;
+  delete(table: string, target: Target, access: Access): Promise<number[]>;
 }
 
 const targetSchema = z.union([
@@ -314,7 +314,7 @@ export function createWriter(
   };
 
   return {
-    async create(table, records, access = everything) {
+    async create(table, records, access) {
       const definition = await definitionOf(table);
       if (records.length === 0 || records.length > MAX_RECORDS) {
         throw new ValidationError([], `give 1 to ${String(MAX_RECORDS)} records`);
@@ -342,7 +342,7 @@ export function createWriter(
       });
     },
 
-    async update(table, target, input, access = everything) {
+    async update(table, target, input, access) {
       const definition = await definitionOf(table);
       const grant = await access(definition, 'update');
       const filter = await targeted(definition, target, grant, access);
@@ -373,7 +373,7 @@ export function createWriter(
       });
     },
 
-    async delete(table, target, access = everything) {
+    async delete(table, target, access) {
       const definition = await definitionOf(table);
       const grant = await access(definition, 'delete');
       const filter = await targeted(definition, target, grant, access);

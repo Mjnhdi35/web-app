@@ -15,6 +15,7 @@
     "@web-app/adapter-postgres": "workspace:*",
     "@web-app/core": "workspace:*",
     "@web-app/zod": "workspace:*",
+    "awilix": "^14.0.2",
     "express": "^5.3.0"
   },
   "devDependencies": {

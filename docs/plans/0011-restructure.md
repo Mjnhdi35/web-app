@@ -1,6 +1,7 @@
 # Plan: restructure the backend and get it running end to end
 
 - Status: Approved by the owner on 2026-12-27.
+- Progress on 2026-12-28: S1, S2 and S3 are committed on local branches, not pushed, so CI has not run. S4a is next.
 - Date: 2026-12-27
 - Designs: [use cases and model](../design/0002-use-cases-and-model.md), [architecture](../design/0003-architecture.md), both approved.
 

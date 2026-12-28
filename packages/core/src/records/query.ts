@@ -1,6 +1,6 @@
 /** Turns a query on definitions into reads of one table at a time. */
 import * as z from '@web-app/zod';
-import { everything, narrowed, type Access } from '../security/access.ts';
+import { narrowed, type Access } from '../security/access.ts';
 import type { Adapter, RecordReader } from '../database/adapter.ts';
 import { checkValues } from '../schema/column-types.ts';
 import type { DefinitionCache } from '../schema/cache.ts';
@@ -14,7 +14,7 @@ const LIMITS = { page: 100, maxPage: 1000, depth: 3, related: 1000 };
 
 export interface Queries {
   /** `query` is checked here, so it may come straight from a request. */
-  find(table: string, query?: unknown, access?: Access): Promise<Row[]>;
+  find(table: string, query: unknown, access: Access): Promise<Row[]>;
 }
 
 interface Include {
@@ -277,7 +277,7 @@ export function createQueries(adapter: Adapter, definitions: DefinitionCache): Q
   };
 
   return {
-    async find(table, query = {}, access = everything) {
+    async find(table, query, access) {
       const parsed = querySchema.safeParse(query);
       if (!parsed.success) {
         throw refuse(

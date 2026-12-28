@@ -29,7 +29,7 @@ async function stop(signal: NodeJS.Signals): Promise<void> {
     console.error('Shutdown timed out; open connections were cut');
     process.exitCode = 1;
   }
-  await adapter.close();
+  await services.close();
 }
 
 function onSignal(signal: NodeJS.Signals): void {

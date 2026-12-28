@@ -1,9 +1,10 @@
 import {
   createDefinitionCache,
-  createQueries,
-  createSchemaChanges,
-  createWriter,
-  type Queries,
+  AccessCheck,
+  administrator,
+  ChangeService,
+  RecordService,
+  type Row,
   type SchemaChange,
 } from '@web-app/core';
 import knex, { type Knex } from 'knex';
@@ -77,7 +78,7 @@ const order = (status: string, total: number, day: number, products: number[]) =
 describe.skipIf(url === undefined)('queries', () => {
   let db: Knex;
   let trx: Knex.Transaction;
-  let queries: Queries;
+  let queries: { find(table: string, query?: unknown): Promise<Row[]> };
 
   beforeAll(async () => {
     db = knex({ client: 'pg', connection: url ?? '' });
@@ -86,11 +87,15 @@ describe.skipIf(url === undefined)('queries', () => {
     await trx.raw('set local search_path to queries_test');
     await migrate(trx);
     const adapter = adapterFor(trx);
-    const schema = createSchemaChanges(adapter);
-    await schema.apply(await schema.plan(shop));
+    const schema = new ChangeService({ adapter, definitions: createDefinitionCache(adapter) });
+    await schema.apply(administrator, await schema.plan(administrator, shop));
     const definitions = createDefinitionCache(adapter);
-    queries = createQueries(adapter, definitions);
-    const writer = createWriter(adapter, definitions);
+    const access = new AccessCheck({ adapter });
+    const records = new RecordService({ adapter, definitions, access });
+    queries = { find: (table, query) => records.list(administrator, table, query) };
+    const writer = {
+      create: (table: string, values: unknown[]) => records.create(administrator, table, values),
+    };
     await writer.create('product', [{ title: 'tea' }, { title: 'cup' }, { title: 'pot' }]);
     await writer.create('order', [
       order('paid', 50, 1, [1, 2]),

@@ -1,4 +1,5 @@
 /** What a caller may do with a table (ADR 0011). */
+import { SchemaError } from '../errors.ts';
 import type { Filter } from '../records/filter.ts';
 import type { TableDefinition } from '../schema/types.ts';
 
@@ -22,4 +23,21 @@ export const everything: Access = () => Promise.resolve({ filter: undefined, fie
 export function narrowed(table: TableDefinition, { fields }: Grant): TableDefinition {
   if (fields === undefined) return table;
   return { ...table, columns: table.columns.filter((c) => c.name === 'id' || fields.has(c.name)) };
+}
+
+/** The holder of the token from the environment, who is no user. */
+export const administrator = 'administrator';
+
+export interface Principal {
+  readonly userId: number;
+  /** Set for a session, which its owner can end; a machine token is revoked instead. */
+  readonly sessionId?: number;
+}
+
+export type Caller = typeof administrator | Principal;
+
+export function requireAdministrator(caller: Caller): void {
+  if (caller !== administrator) {
+    throw new SchemaError('only the administrator may do this', 'forbidden');
+  }
 }

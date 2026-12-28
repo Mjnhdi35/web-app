@@ -1,7 +1,6 @@
-import type { Auth } from '@web-app/core';
+import type { AuthService } from '@web-app/core';
 import express, { type Express } from 'express';
 import { onlyAdministrator, ownRoutes, signInRoute } from '../routes/auth.ts';
-import { userRoutes } from '../routes/users.ts';
 import { requireToken } from './auth.ts';
 import { handleError, notFound } from './errors.ts';
 import { logRequests } from './request-log.ts';
@@ -10,7 +9,7 @@ export interface AppOptions {
   readonly adminToken: string;
   readonly log?: (line: string) => void;
   /** Without it only the administrator token is accepted. */
-  readonly auth?: Auth;
+  readonly auth?: AuthService;
 }
 
 /**
@@ -33,7 +32,6 @@ export function createApp(
   app.use(express.json({ limit: '1mb' }));
   if (auth !== undefined) app.use(ownRoutes(auth));
   app.use(onlyAdministrator);
-  if (auth !== undefined) app.use(userRoutes(auth));
   addRoutes?.(app);
   app.use(notFound);
   app.use(handleError);

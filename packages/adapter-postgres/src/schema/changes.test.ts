@@ -1,9 +1,12 @@
 import {
-  createCatalog,
+  administrator,
+  ChangeService,
   createDefinitionCache,
-  createSchemaChanges,
+  DefinitionService,
+  type Adapter,
+  type ApplyOptions,
+  type PlanToApply,
   type SchemaChange,
-  type SchemaChanges,
 } from '@web-app/core';
 import knex, { type Knex } from 'knex';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
@@ -30,11 +33,24 @@ const shop: SchemaChange[] = [
   },
 ];
 
+const changeService = (adapter: Adapter) =>
+  new ChangeService({ adapter, definitions: createDefinitionCache(adapter) });
+
+/** The change service as the administrator uses it. */
+const changesAs = (adapter: Adapter) => {
+  const changes = changeService(adapter);
+  return {
+    plan: (wanted: readonly SchemaChange[]) => changes.plan(administrator, wanted),
+    apply: (plan: PlanToApply, options?: ApplyOptions) =>
+      changes.apply(administrator, plan, options),
+  };
+};
+
 // Needs a real PostgreSQL. Each test runs in a transaction that is rolled back.
 describe.skipIf(url === undefined)('schema changes', () => {
   let db: Knex;
   let trx: Knex.Transaction;
-  let schema: SchemaChanges;
+  let schema: ReturnType<typeof changesAs>;
 
   const apply = async (changes: SchemaChange[], confirmDataLoss = false) =>
     schema.apply(await schema.plan(changes), { confirmDataLoss });
@@ -56,7 +72,7 @@ describe.skipIf(url === undefined)('schema changes', () => {
     await trx.raw('create schema schema_changes_test');
     await trx.raw('set local search_path to schema_changes_test');
     await migrate(trx);
-    schema = createSchemaChanges(adapterFor(trx));
+    schema = changesAs(adapterFor(trx));
   });
 
   afterEach(async () => {
@@ -512,7 +528,7 @@ describe.skipIf(url === undefined)('schema changes', () => {
     await trx('product').insert({ title: 'tea' });
     const calls: string[] = [];
     const real = adapterFor(trx);
-    const watched = createSchemaChanges({
+    const watched = changesAs({
       ...real,
       changeSchema: (work) =>
         real.changeSchema((writer) =>
@@ -534,7 +550,8 @@ describe.skipIf(url === undefined)('schema changes', () => {
     expect(calls).toEqual(['lock product', 'count product']);
   });
 
-  const describeTable = (name: string) => createCatalog(adapterFor(trx)).table(name);
+  const describeTable = (name: string) =>
+    new DefinitionService({ adapter: adapterFor(trx) }).getTable(administrator, name);
 
   it('P1.1 and P1.2: descriptions are returned, changed and kept', async () => {
     await apply([
