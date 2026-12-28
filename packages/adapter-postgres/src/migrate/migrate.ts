@@ -45,16 +45,14 @@ export const migrations: readonly Migration[] = [
     name: '002-users',
     up: async (db) => {
       const existing = await recordsOf('001-system-tables');
-      const added = await recordsOf('002-users');
-      await addSystemTables(db, parseSchema(merge(existing, added)), existing, added);
+      await addSystemTables(db, existing, await recordsOf('002-users'));
     },
   },
   {
     name: '003-roles',
     up: async (db) => {
       const existing = merge(await recordsOf('001-system-tables'), await recordsOf('002-users'));
-      const added = await recordsOf('003-roles');
-      await addSystemTables(db, parseSchema(merge(existing, added)), existing, added);
+      await addSystemTables(db, existing, await recordsOf('003-roles'));
     },
   },
 ];

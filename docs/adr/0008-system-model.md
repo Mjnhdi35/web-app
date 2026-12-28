@@ -1,6 +1,6 @@
 # 0008. System model: definitions, changes and execution
 
-- Status: Accepted
+- Status: Superseded by [ADR 0013](0013-system-model-3nf.md) on 2026-12-28; option A, execution and the lock still hold.
 - Date: 2026-12-25
 
 Numbers 0004, 0006 and 0007 are reserved by plan 0001.

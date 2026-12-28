@@ -237,10 +237,10 @@ describe.skipIf(url === undefined)('schema changes', () => {
     await expect(
       trx.schema.withSchema('schema_changes_test').hasColumn('product', 'colour'),
     ).resolves.toBe(false);
-    await expect(trx('sys_schema_changes').orderBy('id', 'desc').first('status')).resolves.toEqual({
+    await expect(trx('sys_changes').orderBy('id', 'desc').first('status')).resolves.toEqual({
       status: 'failed',
     });
-    const steps: unknown[] = await trx('sys_schema_change_steps')
+    const steps: unknown[] = await trx('sys_change_steps')
       .select('status')
       .orderBy('id', 'desc')
       .limit(2);
@@ -383,6 +383,33 @@ describe.skipIf(url === undefined)('schema changes', () => {
     await expect(columnsOf('product')).resolves.toEqual(['id']);
   });
 
+  it('refuses what one flag or one rule cannot say twice', async () => {
+    await apply(shop);
+    const index = (descending: boolean, unique = false): SchemaChange => ({
+      kind: 'add_index',
+      table: 'product',
+      columns: [{ name: 'title', descending }],
+      unique,
+    });
+    await apply([index(false, true)]);
+    const again: SchemaChange = {
+      kind: 'add_constraint',
+      table: 'product',
+      constraint: { kind: 'unique', columns: ['title'] },
+    };
+    await expect(schema.plan([again])).rejects.toThrow('unique already');
+    await apply([index(false)]);
+    await expect(schema.plan([index(false)])).rejects.toThrow('indexed already');
+    await expect(schema.plan([index(true, true)])).rejects.toThrow('no direction');
+    const describeId: SchemaChange = {
+      kind: 'describe',
+      table: 'product',
+      column: 'id',
+      description: 'x',
+    };
+    await expect(schema.plan([describeId])).rejects.toThrow('cannot be changed');
+  });
+
   it('U11: a referenced record cannot be deleted, and a cascade deletes with it', async () => {
     await relate();
     await trx('product').insert({ title: 'tea' });
@@ -429,14 +456,14 @@ describe.skipIf(url === undefined)('schema changes', () => {
         reverseName: 'orders',
       },
     ]);
-    const relations: unknown[] = await trx('sys_relations as r')
-      .join('sys_tables as t', 't.id', 'r.table_id')
-      .select('t.name as table', 'r.name', 'r.direction')
-      .whereNotNull('r.through_constraint_id')
-      .orderBy('r.id');
-    expect(relations).toEqual([
-      { table: 'order', name: 'products', direction: 'reverse' },
-      { table: 'product', name: 'orders', direction: 'reverse' },
+    const links: unknown[] = await trx('sys_links as l')
+      .join('sys_relations as r', 'r.id', 'l.near_relation_id')
+      .join('sys_tables as t', 't.id', 'r.target_table_id')
+      .select('t.name as table', 'l.name')
+      .orderBy('l.id');
+    expect(links).toEqual([
+      { table: 'order', name: 'products' },
+      { table: 'product', name: 'orders' },
     ]);
   });
 
@@ -445,7 +472,7 @@ describe.skipIf(url === undefined)('schema changes', () => {
     await expect(
       apply([{ kind: 'add_column', table: 'product', column: column('xmin') }]),
     ).rejects.toThrow('name');
-    const step: unknown = await trx('sys_schema_change_steps')
+    const step: unknown = await trx('sys_change_steps')
       .orderBy('id', 'desc')
       .first('status', 'error');
     expect(step).toMatchObject({ status: 'failed' });
@@ -515,9 +542,9 @@ describe.skipIf(url === undefined)('schema changes', () => {
     const many = {
       kind: 'add_many_to_many',
       table: 'product',
-      through: 'sys_constraints',
-      column: 'table_id',
-      targetColumn: 'referenced_table_id',
+      through: 'sys_permission_fields',
+      column: 'permission_id',
+      targetColumn: 'field_id',
       name: 'links',
     } as const;
     await expect(schema.plan([many])).rejects.toThrow('system tables');

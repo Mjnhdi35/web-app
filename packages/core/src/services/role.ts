@@ -14,11 +14,10 @@ import {
   toStored,
   type Filter,
 } from '../records/filter.ts';
-import { PERMISSIONS, type TableDefinition } from '../schema/types.ts';
+import { ID_FIELD, PERMISSION_FIELDS, PERMISSIONS, type TableDefinition } from '../schema/types.ts';
 import { equals, parse } from '../security/identity.ts';
 
 const ROLES = 'sys_roles';
-const USER_ROLES = 'sys_user_roles';
 const USERS = 'sys_users';
 
 const newRole = z.strictObject({
@@ -112,15 +111,21 @@ export class RoleService {
       return id;
     });
     const permissions = await this.#tableOf(PERMISSIONS);
+    const permissionFields = await this.#tableOf(PERMISSION_FIELDS);
+    // The id is always readable, so it needs no record.
+    const listed = new Set(fields?.map(Number).filter((id) => id !== ID_FIELD));
     await this.#adapter.writeRecords(async (writer) => {
       await writer.delete(permissions, found.same);
-      await writer.insert(permissions, {
+      const permissionId = await writer.insert(permissions, {
         role_id: roleId,
         table_id: found.tableId,
         action: found.action,
         filter,
-        fields: fields ?? null,
+        all_fields: fields === undefined,
       });
+      for (const fieldId of listed) {
+        await writer.insert(permissionFields, { permission_id: permissionId, field_id: fieldId });
+      }
     });
   }
 
@@ -137,20 +142,22 @@ export class RoleService {
     const { roleId } = parse(roleChoice, input, 'a roleId');
     await this.#existing(USERS, userId, 'user');
     await this.#existing(ROLES, roleId, 'role');
-    const userRoles = await this.#tableOf(USER_ROLES);
-    await this.#adapter.writeRecords(async (writer) => {
-      await writer.delete(userRoles, equals('user_id', userId));
-      await writer.insert(userRoles, { user_id: userId, role_id: roleId });
-    });
+    const users = await this.#tableOf(USERS);
+    await this.#adapter.writeRecords((writer) =>
+      writer.update(users, equals('id', userId), { role_id: roleId }),
+    );
   }
 
   async removeUserRole(caller: Caller, userId: number): Promise<void> {
     requireAdministrator(caller);
-    const userRoles = await this.#tableOf(USER_ROLES);
-    const removed = await this.#adapter.writeRecords((writer) =>
-      writer.delete(userRoles, equals('user_id', userId)),
+    const users = await this.#tableOf(USERS);
+    const holder: Filter = {
+      and: [equals('id', userId), { column: 'role_id', op: 'is_null', value: false }],
+    };
+    const changed = await this.#adapter.writeRecords((writer) =>
+      writer.update(users, holder, { role_id: null }),
     );
-    if (removed.length === 0) throw new SchemaError('the user has no role', 'not_found');
+    if (changed.length === 0) throw new SchemaError('the user has no role', 'not_found');
   }
 
   async #tableOf(name: string): Promise<TableDefinition> {

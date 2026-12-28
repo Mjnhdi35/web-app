@@ -6,16 +6,33 @@ import { matches, storedFilter, type Filter } from '../records/filter.ts';
  * needed to build a definition, and the value types.
  */
 export const TABLES = 'sys_tables';
-export const COLUMNS = 'sys_columns';
-export const CONSTRAINTS = 'sys_constraints';
-export const CONSTRAINT_COLUMNS = 'sys_constraint_columns';
-export const INDEXES = 'sys_indexes';
-export const INDEX_COLUMNS = 'sys_index_columns';
+export const FIELDS = 'sys_fields';
+export const FIELD_OPTIONS = 'sys_field_options';
 export const RELATIONS = 'sys_relations';
-export const SCHEMA_STATE = 'sys_schema_state';
-export const SCHEMA_CHANGES = 'sys_schema_changes';
-export const SCHEMA_CHANGE_STEPS = 'sys_schema_change_steps';
+export const LINKS = 'sys_links';
+export const INDEXES = 'sys_indexes';
+export const INDEX_FIELDS = 'sys_index_fields';
+export const CHECKS = 'sys_checks';
+export const CHANGES = 'sys_changes';
+export const CHANGE_STEPS = 'sys_change_steps';
 export const PERMISSIONS = 'sys_permissions';
+export const PERMISSION_FIELDS = 'sys_permission_fields';
+
+/** The `id` column has no field record; a stored filter names it by this id. */
+export const ID_FIELD = 0;
+
+/**
+ * Names of constraints and indexes come from the ids of the records that describe them, so
+ * they are not stored, and no rename can make two collide.
+ */
+export const names = {
+  primaryKey: (tableId: number) => `sys_t${String(tableId)}_pkey`,
+  uniqueField: (fieldId: number) => `sys_f${String(fieldId)}_key`,
+  indexedField: (fieldId: number) => `sys_f${String(fieldId)}_idx`,
+  foreignKey: (relationId: number) => `sys_r${String(relationId)}_fkey`,
+  check: (checkId: number) => `sys_c${String(checkId)}_check`,
+  index: (indexId: number) => `sys_x${String(indexId)}`,
+};
 
 export const columnTypes = [
   'integer',
@@ -44,6 +61,8 @@ export interface ColumnModel {
   readonly default: unknown;
   /** The database numbers the rows. */
   readonly identity: boolean;
+  /** Never returned, filtered or sorted on. */
+  readonly hidden?: boolean;
   readonly description?: string;
 }
 
@@ -108,20 +127,24 @@ export interface TableModel extends TableDefinition {
   readonly rows: readonly Row[];
 }
 
-/** Everything stored about one table, plus the tables and columns its records point to. */
+/** Everything stored about one table, and what its records point to. */
 export interface TableRecords {
   readonly table: Row;
-  readonly columns: readonly Row[];
-  readonly constraints: readonly Row[];
-  readonly constraintColumns: readonly Row[];
-  readonly indexes: readonly Row[];
-  readonly indexColumns: readonly Row[];
-  /** Relation records of this table, with the constraints and links they rest on. */
+  readonly fields: readonly Row[];
+  readonly options: readonly Row[];
+  /** Relations that start at a field of this table. */
   readonly relations: readonly Row[];
-  readonly relationConstraints: readonly Row[];
-  readonly relationLinks: readonly Row[];
-  readonly referencedTables: readonly Row[];
-  readonly referencedColumns: readonly Row[];
+  /** Relations that point at this table. */
+  readonly incoming: readonly Row[];
+  /** Links whose near side points at this table, and the relations of their far side. */
+  readonly links: readonly Row[];
+  readonly farRelations: readonly Row[];
+  readonly indexes: readonly Row[];
+  readonly indexFields: readonly Row[];
+  readonly checks: readonly Row[];
+  /** The fields and tables that the relations of others name. */
+  readonly otherFields: readonly Row[];
+  readonly otherTables: readonly Row[];
 }
 
 const nameSchema = z.string().regex(/^[a-z][a-z0-9_]{0,62}$/);
@@ -130,48 +153,42 @@ const described = (value: string | null | undefined) =>
   typeof value === 'string' ? { description: value } : {};
 const records = z.array(z.record(z.string(), z.unknown()));
 
-const columnRecord = namedRecord.extend({
+const fieldRecord = namedRecord.extend({
+  table_id: z.int(),
   position: z.int(),
   type: z.enum(columnTypes, { error: 'unknown type' }),
-  length: z.int().min(1).nullish(),
-  precision: z.int().min(1).nullish(),
-  scale: z.int().min(0).nullish(),
-  default_value: z.unknown().optional(),
   nullable: z.boolean({ error: 'nullable must be a boolean' }),
-  generation: z.literal('identity').nullish(),
+  is_unique: z.boolean(),
+  is_indexed: z.boolean(),
+  hidden: z.boolean(),
   description: z.string().nullish(),
 });
-const constraintRecord = namedRecord.extend({
-  kind: z.enum(['primary_key', 'unique', 'foreign_key', 'check']),
-  referenced_table_id: z.int().nullish(),
-  on_delete: z.enum(['cascade', 'restrict', 'set_null', 'no_action']).nullish(),
-  condition: z.unknown().optional(),
+const size = z.int().min(0);
+const optionRecord = z.discriminatedUnion('key', [
+  z.object({ field_id: z.int(), key: z.enum(['length', 'precision', 'scale']), value: size }),
+  z.object({ field_id: z.int(), key: z.literal('default'), value: z.unknown() }),
+]);
+const relationRecord = z.object({
+  id: z.int(),
+  field_id: z.int(),
+  target_table_id: z.int(),
+  name: nameSchema.nullish(),
+  reverse_name: nameSchema.nullish(),
+  on_delete: z.enum(['cascade', 'restrict', 'set_null', 'no_action']),
 });
-const constraintColumnRecord = z.object({
-  constraint_id: z.int(),
-  column_id: z.int(),
-  referenced_column_id: z.int().nullish(),
-  position: z.int(),
+const linkRecord = z.object({
+  near_relation_id: z.int(),
+  far_relation_id: z.int(),
+  name: nameSchema,
 });
-const indexRecord = namedRecord.extend({ is_unique: z.boolean() });
-const indexColumnRecord = z.object({
+const indexRecord = z.object({ id: z.int(), is_unique: z.boolean() });
+const indexFieldRecord = z.object({
   index_id: z.int(),
-  column_id: z.int(),
+  field_id: z.int().nullish(),
   position: z.int(),
   descending: z.boolean(),
 });
-
-const relationRecord = z.object({
-  name: nameSchema,
-  constraint_id: z.int(),
-  direction: z.enum(['forward', 'reverse']),
-  through_constraint_id: z.int().nullish(),
-});
-const relatedConstraint = z.object({
-  id: z.int(),
-  table_id: z.int(),
-  referenced_table_id: z.int(),
-});
+const checkRecord = z.object({ id: z.int(), condition: z.unknown() });
 
 /** Parses, or throws an error that names what was wrong and where. */
 function parse<T>(schema: z.ZodType<T>, value: unknown, where: string): T {
@@ -187,136 +204,165 @@ function byPosition<T extends { position: number }>(items: T[]): T[] {
   return items.toSorted((a, b) => a.position - b.position);
 }
 
-function namesById(rows: readonly Row[], where: string): (id: number) => string {
-  const names = new Map(
-    rows.map((row) => {
-      const { id, name } = parse(namedRecord, row, where);
-      return [id, name];
-    }),
-  );
+/** The value of each record under its id; an unknown id is a fault in the records. */
+function byId<T extends { id: number }>(items: readonly T[], where: string): (id: number) => T {
+  const known = new Map(items.map((item) => [item.id, item]));
   return (id) => {
-    const name = names.get(id);
-    if (name === undefined) throw new Error(`${where}: missing record ${String(id)}`);
-    return name;
+    const found = known.get(id);
+    if (found === undefined) throw new Error(`${where}: missing record ${String(id)}`);
+    return found;
   };
 }
 
+const idColumn: ColumnModel = {
+  name: 'id',
+  type: 'integer',
+  length: null,
+  precision: null,
+  scale: null,
+  nullable: false,
+  default: null,
+  identity: true,
+};
+
 /** Turns the records of one table into its definition. */
 export function buildTable(source: TableRecords): TableDefinition {
-  const { name } = parse(namedRecord, source.table, TABLES);
-  const columns = byPosition(
-    source.columns.map((row) => parse(columnRecord, row, `${name} column`)),
-  );
-  const columnName = namesById(source.columns, `${name} column`);
-  const targetTable = namesById(source.referencedTables, `${name} referenced table`);
-  const targetColumn = namesById(source.referencedColumns, `${name} referenced column`);
-  const links = byPosition(
-    source.constraintColumns.map((row) => parse(constraintColumnRecord, row, `${name} link`)),
-  );
-  const indexLinks = byPosition(
-    source.indexColumns.map((row) => parse(indexColumnRecord, row, `${name} index column`)),
-  );
-
-  const constraints = source.constraints.map((row): ConstraintModel => {
-    const record = parse(constraintRecord, row, `${name} constraint`);
-    const own = links.filter((link) => link.constraint_id === record.id);
-    const names = own.map((link) => columnName(link.column_id));
-    if (record.kind === 'check') {
-      const condition = parse(storedFilter(columnName), record.condition, record.name);
-      return { kind: record.kind, name: record.name, condition };
-    }
-    if (names.length === 0) throw new Error(`${record.name}: no columns`);
-    if (record.kind !== 'foreign_key') {
-      return { kind: record.kind, name: record.name, columns: names };
-    }
-    const target = record.referenced_table_id ?? null;
-    if (target === null) throw new Error(`${record.name}: no target`);
-    const targets = own.map((link) => {
-      const id = link.referenced_column_id ?? null;
-      if (id === null) throw new Error(`${record.name}: no target column`);
-      return targetColumn(id);
-    });
+  const { id: tableId, name } = parse(namedRecord, source.table, TABLES);
+  const fields = byPosition(source.fields.map((row) => parse(fieldRecord, row, `${name} field`)));
+  const field = byId(fields, `${name} field`);
+  const columnName = (id: number) => (id === ID_FIELD ? idColumn.name : field(id).name);
+  const options = source.options.map((row) => parse(optionRecord, row, `${name} option`));
+  const columns = fields.map((own): ColumnModel => {
+    const settings = options.filter((option) => option.field_id === own.id);
+    const sizeOf = (key: 'length' | 'precision' | 'scale'): number | null => {
+      const found = settings.find((option) => option.key === key);
+      return found === undefined ? null : parse(size, found.value, `${name}.${own.name}.${key}`);
+    };
     return {
-      kind: record.kind,
-      name: record.name,
-      columns: names,
-      references: { table: targetTable(target), columns: targets },
-      onDelete: record.on_delete ?? 'no_action',
+      name: own.name,
+      type: own.type,
+      length: sizeOf('length'),
+      precision: sizeOf('precision'),
+      scale: sizeOf('scale'),
+      nullable: own.nullable,
+      default: settings.find((option) => option.key === 'default')?.value ?? null,
+      identity: false,
+      ...(own.hidden ? { hidden: true } : {}),
+      ...described(own.description),
     };
   });
 
-  const indexes = source.indexes.map((row): IndexModel => {
+  const otherTables = byId(
+    [source.table, ...source.otherTables].map((row) => parse(namedRecord, row, `${name} other`)),
+    `${name} referenced table`,
+  );
+  const otherFields = byId(
+    [...source.fields, ...source.otherFields].map((row) =>
+      parse(namedRecord.extend({ table_id: z.int() }), row, `${name} other field`),
+    ),
+    `${name} referenced field`,
+  );
+  const relationsOf = (rows: readonly Row[]) =>
+    rows
+      .map((row) => parse(relationRecord, row, `${name} relation`))
+      .toSorted((a, b) => a.id - b.id);
+  const outgoing = relationsOf(source.relations);
+  const incoming = relationsOf(source.incoming);
+
+  const indexFields = byPosition(
+    source.indexFields.map((row) => parse(indexFieldRecord, row, `${name} index field`)),
+  );
+  const wide = source.indexes.map((row) => {
     const record = parse(indexRecord, row, `${name} index`);
-    const own = indexLinks.filter((link) => link.index_id === record.id);
-    if (own.length === 0) throw new Error(`${record.name}: no columns`);
-    return {
-      name: record.name,
-      unique: record.is_unique,
-      columns: own.map((link) => ({
-        name: columnName(link.column_id),
-        descending: link.descending,
+    const own = indexFields
+      .filter((part) => part.index_id === record.id)
+      .map((part) => ({
+        name: columnName(part.field_id ?? ID_FIELD),
+        descending: part.descending,
+      }));
+    if (own.length === 0) throw new Error(`${names.index(record.id)}: no columns`);
+    return { name: names.index(record.id), unique: record.is_unique, columns: own };
+  });
+
+  const constraints: ConstraintModel[] = [
+    { kind: 'primary_key', name: names.primaryKey(tableId), columns: [idColumn.name] },
+    ...fields
+      .filter((own) => own.is_unique)
+      .map((own): ConstraintModel => ({
+        kind: 'unique',
+        name: names.uniqueField(own.id),
+        columns: [own.name],
       })),
-    };
-  });
-
-  const relationConstraints = new Map(
-    source.relationConstraints.map((row) => {
-      const constraint = parse(relatedConstraint, row, `${name} relation constraint`);
-      return [constraint.id, constraint];
-    }),
-  );
-  const relationLinks = source.relationLinks.map((row) =>
-    parse(constraintColumnRecord, row, `${name} relation link`),
-  );
-  /** A relation's foreign key, with the one column it starts at. */
-  const foreignKey = (id: number) => {
-    const constraint = relationConstraints.get(id);
-    const link = relationLinks.find((candidate) => candidate.constraint_id === id);
-    if (constraint === undefined || link === undefined) {
-      throw new Error(`${name}: a relation rests on a missing constraint`);
-    }
-    return { ...constraint, column: targetColumn(link.column_id) };
-  };
-  const relations = source.relations.map((row): RelationModel => {
-    const record = parse(relationRecord, row, `${name} relation`);
-    const key = foreignKey(record.constraint_id);
-    if (record.direction === 'forward') {
-      const target = targetTable(key.referenced_table_id);
-      return { kind: 'many_to_one', name: record.name, target, column: key.column };
-    }
-    const through = record.through_constraint_id ?? null;
-    if (through === null) {
-      const target = targetTable(key.table_id);
-      return { kind: 'one_to_many', name: record.name, target, targetColumn: key.column };
-    }
-    const second = foreignKey(through);
-    return {
-      kind: 'many_to_many',
-      name: record.name,
-      target: targetTable(second.referenced_table_id),
-      through: targetTable(key.table_id),
-      column: key.column,
-      targetColumn: second.column,
-    };
-  });
-
-  return {
-    name,
-    columns: columns.map((column) => ({
-      name: column.name,
-      type: column.type,
-      length: column.length ?? null,
-      precision: column.precision ?? null,
-      scale: column.scale ?? null,
-      nullable: column.nullable,
-      default: column.default_value ?? null,
-      identity: column.generation === 'identity',
-      ...described(column.description),
+    ...wide
+      .filter((index) => index.unique)
+      .map((index): ConstraintModel => ({
+        kind: 'unique',
+        name: index.name,
+        columns: index.columns.map((column) => column.name),
+      })),
+    ...outgoing.map((relation): ConstraintModel => ({
+      kind: 'foreign_key',
+      name: names.foreignKey(relation.id),
+      columns: [columnName(relation.field_id)],
+      references: { table: otherTables(relation.target_table_id).name, columns: [idColumn.name] },
+      onDelete: relation.on_delete,
     })),
-    constraints,
-    indexes,
-    relations,
-  };
+    ...source.checks.map((row): ConstraintModel => {
+      const record = parse(checkRecord, row, `${name} check`);
+      const checkName = names.check(record.id);
+      const condition = parse(storedFilter(columnName), record.condition, checkName);
+      return { kind: 'check', name: checkName, condition };
+    }),
+  ];
+
+  const indexes: IndexModel[] = [
+    ...fields
+      .filter((own) => own.is_indexed)
+      .map((own) => ({
+        name: names.indexedField(own.id),
+        unique: false,
+        columns: [{ name: own.name, descending: false }],
+      })),
+    ...wide.filter((index) => !index.unique),
+  ];
+
+  const relations: RelationModel[] = [];
+  for (const relation of outgoing) {
+    if (typeof relation.name !== 'string') continue;
+    relations.push({
+      kind: 'many_to_one',
+      name: relation.name,
+      target: otherTables(relation.target_table_id).name,
+      column: columnName(relation.field_id),
+    });
+  }
+  for (const relation of incoming) {
+    if (typeof relation.reverse_name !== 'string') continue;
+    const from = otherFields(relation.field_id);
+    relations.push({
+      kind: 'one_to_many',
+      name: relation.reverse_name,
+      target: otherTables(from.table_id).name,
+      targetColumn: from.name,
+    });
+  }
+  const near = byId(incoming, `${name} link`);
+  const far = byId(relationsOf(source.farRelations), `${name} link`);
+  for (const row of source.links) {
+    const link = parse(linkRecord, row, `${name} link`);
+    const first = otherFields(near(link.near_relation_id).field_id);
+    const second = far(link.far_relation_id);
+    relations.push({
+      kind: 'many_to_many',
+      name: link.name,
+      target: otherTables(second.target_table_id).name,
+      through: otherTables(first.table_id).name,
+      column: first.name,
+      targetColumn: otherFields(second.field_id).name,
+    });
+  }
+
+  return { name, columns: [idColumn, ...columns], constraints, indexes, relations };
 }
 
 /** What a value of this column may be, apart from being missing. */
@@ -403,33 +449,43 @@ export function parseSchema(input: unknown): TableModel[] {
   const source = parse(z.record(z.string(), z.unknown()), input, 'definitions');
   const rowsOf = (table: string) => parse(records, source[table], table);
   const tableRows = rowsOf(TABLES);
-  const columns = rowsOf(COLUMNS);
-  const constraints = rowsOf(CONSTRAINTS);
-  const links = rowsOf(CONSTRAINT_COLUMNS);
+  const fields = rowsOf(FIELDS);
+  const options = rowsOf(FIELD_OPTIONS);
+  const relations = rowsOf(RELATIONS);
+  const links = rowsOf(LINKS);
   const indexes = rowsOf(INDEXES);
-  const indexLinks = rowsOf(INDEX_COLUMNS);
+  const indexFields = rowsOf(INDEX_FIELDS);
+  const checks = rowsOf(CHECKS);
 
   const tables = tableRows.map((table): TableModel => {
     const own = (rows: Row[]) => rows.filter((row) => row['table_id'] === table['id']);
-    const ownedBy = (rows: Row[], key: string, owners: Row[]) => {
-      const ids = new Set(owners.map((owner) => owner['id']));
+    const among = (rows: Row[], key: string, owners: Row[], of = 'id') => {
+      const ids = new Set(owners.map((owner) => owner[of]));
       return rows.filter((row) => ids.has(row[key]));
     };
-    const ownConstraints = own(constraints);
+    const ownFields = own(fields);
     const ownIndexes = own(indexes);
+    const outgoing = among(relations, 'field_id', ownFields);
+    const incoming = relations.filter((row) => row['target_table_id'] === table['id']);
+    const ownLinks = among(links, 'near_relation_id', incoming);
+    const farRelations = among(relations, 'id', ownLinks, 'far_relation_id');
+    const otherFields = among(fields, 'id', [...incoming, ...farRelations], 'field_id');
     const definition = buildTable({
       table,
-      columns: own(columns),
-      constraints: ownConstraints,
-      constraintColumns: ownedBy(links, 'constraint_id', ownConstraints),
+      fields: ownFields,
+      options: among(options, 'field_id', ownFields),
+      relations: outgoing,
+      incoming,
+      links: ownLinks,
+      farRelations,
       indexes: ownIndexes,
-      indexColumns: ownedBy(indexLinks, 'index_id', ownIndexes),
-      // System tables have foreign keys but no named relations.
-      relations: [],
-      relationConstraints: [],
-      relationLinks: [],
-      referencedTables: tableRows,
-      referencedColumns: columns,
+      indexFields: among(indexFields, 'index_id', ownIndexes),
+      checks: own(checks),
+      otherFields,
+      otherTables: [
+        ...among(tableRows, 'id', [...outgoing, ...farRelations], 'target_table_id'),
+        ...among(tableRows, 'id', otherFields, 'table_id'),
+      ].filter((row, index, all) => all.indexOf(row) === index && row !== table),
     });
     return { ...definition, rows: rowsOf(definition.name) };
   });

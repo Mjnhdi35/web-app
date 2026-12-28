@@ -49,13 +49,10 @@ describe.skipIf(url === undefined)('system tables', () => {
     for (const sql of statements) expect(sql).toMatch(/ where "(id|name|\w+_id)" in /);
   });
 
-  it('changes the version of a table when its state row does', async () => {
+  it('changes the version of a table when its record does', async () => {
     const before = await tableVersion(trx, 'sys_indexes');
     await expect(tableVersion(trx, 'sys_indexes')).resolves.toBe(before);
-    await trx.raw(
-      `insert into sys_schema_state (table_id, version)
-       select id, 1 from sys_tables where name = 'sys_indexes'`,
-    );
+    await trx('sys_tables').where({ name: 'sys_indexes' }).increment('version', 1);
     await expect(tableVersion(trx, 'sys_indexes')).resolves.not.toBe(before);
     await expect(tableVersion(trx, 'sys_missing')).resolves.toBeUndefined();
   });
@@ -67,40 +64,73 @@ describe.skipIf(url === undefined)('system tables', () => {
   it('numbers new records after the described ones', async () => {
     await expect(
       attempt(async (savepoint) => {
-        await savepoint('sys_tables').insert({ name: 'product' });
+        await savepoint('sys_tables').insert({ name: 'product', version: 0, is_system: false });
       }),
     ).resolves.toBeUndefined();
   });
 
+  /** The name the database gives in its refusal, taken from the model. */
+  const constraintOn = (
+    table: string,
+    kind: 'unique' | 'check' | 'foreign_key',
+    column: string,
+  ) => {
+    const found = model
+      .find((own) => own.name === table)
+      ?.constraints.find((constraint) =>
+        constraint.kind === 'check'
+          ? 'column' in constraint.condition && constraint.condition.column === column
+          : constraint.kind === kind && constraint.columns.join() === column,
+      );
+    if (found === undefined) throw new Error(`${table}: no ${kind} on ${column}`);
+    return found.name;
+  };
+  const field = {
+    table_id: 1,
+    name: 'x',
+    position: 99,
+    type: 'text',
+    nullable: true,
+    is_unique: false,
+    is_indexed: false,
+    is_system: false,
+    hidden: false,
+  };
+
   it.each([
-    ['a duplicate name', 'sys_tables', { name: 'sys_columns' }, 'sys_tables_name_key'],
+    [
+      'a duplicate name',
+      'sys_tables',
+      { name: 'sys_fields', version: 0, is_system: false },
+      (): string => constraintOn('sys_tables', 'unique', 'name'),
+    ],
     [
       'an unknown column type',
-      'sys_columns',
-      { table_id: 1, name: 'x', position: 9, type: 'money', nullable: true },
-      'sys_columns_type_check',
+      'sys_fields',
+      { ...field, type: 'money' },
+      (): string => constraintOn('sys_fields', 'check', 'type'),
     ],
     [
-      'a column of a missing table',
-      'sys_columns',
-      { table_id: 999, name: 'x', position: 1, type: 'text', nullable: true },
-      'sys_columns_table_id_fkey',
+      'a field of a missing table',
+      'sys_fields',
+      { ...field, table_id: 999 },
+      (): string => constraintOn('sys_fields', 'foreign_key', 'table_id'),
     ],
     [
-      'a foreign key without a target',
-      'sys_constraints',
-      { table_id: 1, name: 'x', kind: 'foreign_key' },
-      'sys_constraints_target_check',
+      'a relation without a target',
+      'sys_relations',
+      { field_id: 1, on_delete: 'cascade' },
+      (): string => 'target_table_id',
     ],
     [
-      'a second version of the whole schema',
-      'sys_schema_state',
-      { version: 1 },
-      'sys_schema_state_global_check',
+      'an unknown option',
+      'sys_field_options',
+      { field_id: 1, key: 'min', value: '1' },
+      (): string => constraintOn('sys_field_options', 'check', 'key'),
     ],
   ])('refuses %s', async (_case, table, record, constraint) => {
     await expect(attempt((savepoint) => savepoint(table).insert(record))).rejects.toThrow(
-      constraint,
+      constraint(),
     );
   });
 });

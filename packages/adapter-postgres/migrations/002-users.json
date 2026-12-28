@@ -2,290 +2,278 @@
   "sys_tables": [
     {
       "id": 11,
-      "name": "sys_users",
-      "description": "Operators and end users"
+      "name": "sys_roles",
+      "description": "Roles",
+      "version": 0,
+      "is_system": true
     },
     {
       "id": 12,
-      "name": "sys_sessions",
-      "description": "Signed-in people"
+      "name": "sys_users",
+      "description": "Operators and end users",
+      "version": 0,
+      "is_system": true
     },
     {
       "id": 13,
+      "name": "sys_sessions",
+      "description": "Signed-in people",
+      "version": 0,
+      "is_system": true
+    },
+    {
+      "id": 14,
       "name": "sys_tokens",
-      "description": "Tokens of programs"
+      "description": "Tokens of programs",
+      "version": 0,
+      "is_system": true
     }
   ],
-  "sys_columns": [
+  "sys_fields": [
     {
-      "id": 60,
+      "id": 48,
       "table_id": 11,
-      "name": "id",
+      "name": "name",
       "position": 1,
-      "type": "integer",
+      "type": "string",
       "nullable": false,
-      "generation": "identity"
+      "is_unique": true,
+      "is_indexed": false,
+      "is_system": true,
+      "hidden": false
     },
     {
-      "id": 61,
+      "id": 49,
       "table_id": 11,
+      "name": "description",
+      "position": 2,
+      "type": "text",
+      "nullable": true,
+      "is_unique": false,
+      "is_indexed": false,
+      "is_system": true,
+      "hidden": false
+    },
+    {
+      "id": 50,
+      "table_id": 12,
       "name": "email",
+      "position": 1,
+      "type": "string",
+      "nullable": false,
+      "is_unique": true,
+      "is_indexed": false,
+      "is_system": true,
+      "hidden": false
+    },
+    {
+      "id": 51,
+      "table_id": 12,
+      "name": "password_hash",
       "position": 2,
       "type": "string",
-      "length": 254,
-      "nullable": false
+      "nullable": false,
+      "is_unique": false,
+      "is_indexed": false,
+      "is_system": true,
+      "hidden": true
     },
     {
-      "id": 62,
-      "table_id": 11,
-      "name": "password_hash",
-      "position": 3,
-      "type": "string",
-      "length": 255,
-      "nullable": false
-    },
-    {
-      "id": 63,
-      "table_id": 11,
+      "id": 52,
+      "table_id": 12,
       "name": "disabled",
-      "position": 4,
+      "position": 3,
       "type": "boolean",
-      "nullable": false
+      "nullable": false,
+      "is_unique": false,
+      "is_indexed": false,
+      "is_system": true,
+      "hidden": false
     },
     {
-      "id": 64,
-      "table_id": 11,
+      "id": 53,
+      "table_id": 12,
+      "name": "role_id",
+      "position": 4,
+      "type": "integer",
+      "nullable": true,
+      "is_unique": false,
+      "is_indexed": true,
+      "is_system": true,
+      "hidden": false
+    },
+    {
+      "id": 54,
+      "table_id": 12,
       "name": "failed_sign_ins",
       "position": 5,
       "type": "integer",
-      "nullable": false
+      "nullable": false,
+      "is_unique": false,
+      "is_indexed": false,
+      "is_system": true,
+      "hidden": false
     },
     {
-      "id": 65,
-      "table_id": 11,
+      "id": 55,
+      "table_id": 12,
       "name": "locked_until",
       "position": 6,
       "type": "datetime",
-      "nullable": true
+      "nullable": true,
+      "is_unique": false,
+      "is_indexed": false,
+      "is_system": true,
+      "hidden": false
     },
-    {
-      "id": 66,
-      "table_id": 12,
-      "name": "id",
-      "position": 1,
-      "type": "integer",
-      "nullable": false,
-      "generation": "identity"
-    },
-    {
-      "id": 67,
-      "table_id": 12,
-      "name": "user_id",
-      "position": 2,
-      "type": "integer",
-      "nullable": false
-    },
-    {
-      "id": 68,
-      "table_id": 12,
-      "name": "token_digest",
-      "position": 3,
-      "type": "string",
-      "length": 64,
-      "nullable": false
-    },
-    {
-      "id": 69,
-      "table_id": 12,
-      "name": "expires_at",
-      "position": 4,
-      "type": "datetime",
-      "nullable": false
-    },
-    {
-      "id": 70,
-      "table_id": 13,
-      "name": "id",
-      "position": 1,
-      "type": "integer",
-      "nullable": false,
-      "generation": "identity"
-    },
-    {
-      "id": 71,
-      "table_id": 13,
-      "name": "user_id",
-      "position": 2,
-      "type": "integer",
-      "nullable": false
-    },
-    {
-      "id": 72,
-      "table_id": 13,
-      "name": "name",
-      "position": 3,
-      "type": "string",
-      "length": 100,
-      "nullable": false
-    },
-    {
-      "id": 73,
-      "table_id": 13,
-      "name": "token_digest",
-      "position": 4,
-      "type": "string",
-      "length": 64,
-      "nullable": false
-    },
-    {
-      "id": 74,
-      "table_id": 13,
-      "name": "expires_at",
-      "position": 5,
-      "type": "datetime",
-      "nullable": true
-    }
-  ],
-  "sys_constraints": [
     {
       "id": 56,
-      "table_id": 11,
-      "name": "sys_users_pkey",
-      "kind": "primary_key"
+      "table_id": 13,
+      "name": "user_id",
+      "position": 1,
+      "type": "integer",
+      "nullable": false,
+      "is_unique": false,
+      "is_indexed": true,
+      "is_system": true,
+      "hidden": false
     },
     {
       "id": 57,
-      "table_id": 12,
-      "name": "sys_sessions_pkey",
-      "kind": "primary_key"
+      "table_id": 13,
+      "name": "token_digest",
+      "position": 2,
+      "type": "string",
+      "nullable": false,
+      "is_unique": true,
+      "is_indexed": false,
+      "is_system": true,
+      "hidden": true
     },
     {
       "id": 58,
       "table_id": 13,
-      "name": "sys_tokens_pkey",
-      "kind": "primary_key"
+      "name": "expires_at",
+      "position": 3,
+      "type": "datetime",
+      "nullable": false,
+      "is_unique": false,
+      "is_indexed": false,
+      "is_system": true,
+      "hidden": false
     },
     {
       "id": 59,
-      "table_id": 11,
-      "name": "sys_users_email_key",
-      "kind": "unique"
+      "table_id": 14,
+      "name": "user_id",
+      "position": 1,
+      "type": "integer",
+      "nullable": false,
+      "is_unique": false,
+      "is_indexed": true,
+      "is_system": true,
+      "hidden": false
     },
     {
       "id": 60,
-      "table_id": 12,
-      "name": "sys_sessions_token_digest_key",
-      "kind": "unique"
+      "table_id": 14,
+      "name": "name",
+      "position": 2,
+      "type": "string",
+      "nullable": false,
+      "is_unique": false,
+      "is_indexed": false,
+      "is_system": true,
+      "hidden": false
     },
     {
       "id": 61,
-      "table_id": 12,
-      "name": "sys_sessions_user_id_fkey",
-      "kind": "foreign_key",
-      "referenced_table_id": 11,
-      "on_delete": "cascade"
+      "table_id": 14,
+      "name": "token_digest",
+      "position": 3,
+      "type": "string",
+      "nullable": false,
+      "is_unique": true,
+      "is_indexed": false,
+      "is_system": true,
+      "hidden": true
     },
     {
       "id": 62,
-      "table_id": 13,
-      "name": "sys_tokens_token_digest_key",
-      "kind": "unique"
+      "table_id": 14,
+      "name": "expires_at",
+      "position": 4,
+      "type": "datetime",
+      "nullable": true,
+      "is_unique": false,
+      "is_indexed": false,
+      "is_system": true,
+      "hidden": false
+    }
+  ],
+  "sys_field_options": [
+    {
+      "id": 12,
+      "field_id": 48,
+      "key": "length",
+      "value": 63
     },
     {
-      "id": 63,
-      "table_id": 13,
-      "name": "sys_tokens_user_id_fkey",
-      "kind": "foreign_key",
-      "referenced_table_id": 11,
+      "id": 13,
+      "field_id": 50,
+      "key": "length",
+      "value": 254
+    },
+    {
+      "id": 14,
+      "field_id": 51,
+      "key": "length",
+      "value": 255
+    },
+    {
+      "id": 15,
+      "field_id": 57,
+      "key": "length",
+      "value": 64
+    },
+    {
+      "id": 16,
+      "field_id": 60,
+      "key": "length",
+      "value": 100
+    },
+    {
+      "id": 17,
+      "field_id": 61,
+      "key": "length",
+      "value": 64
+    }
+  ],
+  "sys_relations": [
+    {
+      "id": 12,
+      "field_id": 53,
+      "target_table_id": 11,
+      "on_delete": "set_null"
+    },
+    {
+      "id": 13,
+      "field_id": 56,
+      "target_table_id": 12,
+      "on_delete": "cascade"
+    },
+    {
+      "id": 14,
+      "field_id": 59,
+      "target_table_id": 12,
       "on_delete": "cascade"
     }
   ],
-  "sys_constraint_columns": [
-    {
-      "id": 47,
-      "constraint_id": 56,
-      "column_id": 60,
-      "position": 1
-    },
-    {
-      "id": 48,
-      "constraint_id": 57,
-      "column_id": 66,
-      "position": 1
-    },
-    {
-      "id": 49,
-      "constraint_id": 58,
-      "column_id": 70,
-      "position": 1
-    },
-    {
-      "id": 50,
-      "constraint_id": 59,
-      "column_id": 61,
-      "position": 1
-    },
-    {
-      "id": 51,
-      "constraint_id": 60,
-      "column_id": 68,
-      "position": 1
-    },
-    {
-      "id": 52,
-      "constraint_id": 61,
-      "column_id": 67,
-      "referenced_column_id": 60,
-      "position": 1
-    },
-    {
-      "id": 53,
-      "constraint_id": 62,
-      "column_id": 73,
-      "position": 1
-    },
-    {
-      "id": 54,
-      "constraint_id": 63,
-      "column_id": 71,
-      "referenced_column_id": 60,
-      "position": 1
-    }
-  ],
-  "sys_relations": [],
-  "sys_indexes": [
-    {
-      "id": 7,
-      "table_id": 12,
-      "name": "sys_sessions_user_id_idx",
-      "is_unique": false
-    },
-    {
-      "id": 8,
-      "table_id": 13,
-      "name": "sys_tokens_user_id_idx",
-      "is_unique": false
-    }
-  ],
-  "sys_index_columns": [
-    {
-      "id": 7,
-      "index_id": 7,
-      "column_id": 67,
-      "position": 1,
-      "descending": false
-    },
-    {
-      "id": 8,
-      "index_id": 8,
-      "column_id": 71,
-      "position": 1,
-      "descending": false
-    }
-  ],
-  "sys_schema_state": [],
-  "sys_schema_changes": [],
-  "sys_schema_change_steps": [],
+  "sys_links": [],
+  "sys_indexes": [],
+  "sys_index_fields": [],
+  "sys_checks": [],
+  "sys_roles": [],
   "sys_users": [],
   "sys_sessions": [],
   "sys_tokens": []

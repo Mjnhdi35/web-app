@@ -1,12 +1,12 @@
 import {
   buildTable,
-  COLUMNS,
-  CONSTRAINT_COLUMNS,
-  CONSTRAINTS,
-  INDEX_COLUMNS,
+  CHECKS,
+  FIELD_OPTIONS,
+  FIELDS,
+  INDEX_FIELDS,
   INDEXES,
+  LINKS,
   RELATIONS,
-  SCHEMA_STATE,
   TABLES,
   type Row,
   type TableDefinition,
@@ -44,48 +44,43 @@ export async function loadTable(db: Knex, name: string): Promise<TableDefinition
 
   const [table] = await where(TABLES, 'name', [name]);
   if (table === undefined) return undefined;
-  const columns = await where(COLUMNS, 'table_id', [table['id']]);
-  const constraints = await where(CONSTRAINTS, 'table_id', [table['id']]);
-  const links = await where(CONSTRAINT_COLUMNS, 'constraint_id', valuesOf(constraints, 'id'));
+  const fields = await where(FIELDS, 'table_id', [table['id']]);
+  const fieldIds = valuesOf(fields, 'id');
   const indexes = await where(INDEXES, 'table_id', [table['id']]);
-  const indexColumns = await where(INDEX_COLUMNS, 'index_id', valuesOf(indexes, 'id'));
-  const relations = await where(RELATIONS, 'table_id', [table['id']]);
-  const relationKeys = valuesOf(
-    relations.flatMap((r) => [{ id: r['constraint_id'] }, { id: r['through_constraint_id'] }]),
+  const relations = await where(RELATIONS, 'field_id', fieldIds);
+  const incoming = await where(RELATIONS, 'target_table_id', [table['id']]);
+  const links = await where(LINKS, 'near_relation_id', valuesOf(incoming, 'id'));
+  const farRelations = await where(RELATIONS, 'id', valuesOf(links, 'far_relation_id'));
+  const otherFields = await where(
+    FIELDS,
     'id',
+    valuesOf([...incoming, ...farRelations], 'field_id'),
   );
-  const relationConstraints = await where(CONSTRAINTS, 'id', relationKeys);
-  const relationLinks = await where(CONSTRAINT_COLUMNS, 'constraint_id', relationKeys);
-  const tableIds = [
-    ...valuesOf(constraints, 'referenced_table_id'),
-    ...valuesOf(relationConstraints, 'referenced_table_id'),
-    ...valuesOf(relationConstraints, 'table_id'),
-  ];
-  const columnIds = [
-    ...valuesOf(links, 'referenced_column_id'),
-    ...valuesOf(relationLinks, 'column_id'),
-  ];
+  const otherTables = await where(TABLES, 'id', [
+    ...new Set([
+      ...valuesOf([...relations, ...farRelations], 'target_table_id'),
+      ...valuesOf(otherFields, 'table_id'),
+    ]),
+  ]);
   return buildTable({
     table,
-    columns,
-    constraints,
-    constraintColumns: links,
-    indexes,
-    indexColumns,
+    fields,
+    options: await where(FIELD_OPTIONS, 'field_id', fieldIds),
     relations,
-    relationConstraints,
-    relationLinks,
-    referencedTables: await where(TABLES, 'id', tableIds),
-    referencedColumns: await where(COLUMNS, 'id', columnIds),
+    incoming,
+    links,
+    farRelations,
+    indexes,
+    indexFields: await where(INDEX_FIELDS, 'index_id', valuesOf(indexes, 'id')),
+    checks: await where(CHECKS, 'table_id', [table['id']]),
+    otherFields,
+    otherTables: otherTables.filter((row) => row['id'] !== table['id']),
   });
 }
 
-/** Two indexed lookups in one statement. A table without a state row is at version 0. */
+/** One indexed lookup. */
 export async function tableVersion(db: Knex, name: string): Promise<string | undefined> {
-  const row: unknown = await db({ t: TABLES })
-    .leftJoin({ s: SCHEMA_STATE }, 's.table_id', 't.id')
-    .where('t.name', name)
-    .first('t.id', 's.version');
+  const row: unknown = await db(TABLES).where('name', name).first('id', 'version');
   if (!isRow(row)) return undefined;
-  return `${String(toKey(row['id']))}:${String(toKey(row['version'] ?? 0))}`;
+  return `${String(toKey(row['id']))}:${String(toKey(row['version']))}`;
 }

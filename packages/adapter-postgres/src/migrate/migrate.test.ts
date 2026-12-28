@@ -83,18 +83,22 @@ describe.skipIf(url === undefined)('migrate', () => {
     await emptySchema();
     await migrate(trx, migrations.slice(0, 1));
     // Takes the ids a fresh database would give to sys_users.
-    await trx('sys_tables').insert([{ name: 'product' }, { name: 'order' }]);
+    await trx('sys_tables').insert(
+      ['product', 'order'].map((name) => ({ name, version: 0, is_system: false })),
+    );
     // And an id of a column, so no new record gets the one it was described with.
-    await trx.raw(`select nextval(pg_get_serial_sequence('sys_columns', 'id'))
+    await trx.raw(`select nextval(pg_get_serial_sequence('sys_fields', 'id'))
       from generate_series(1, 20)`);
     await expect(migrate(trx)).resolves.toEqual(['002-users', '003-roles']);
-    const added = ['sys_users', 'sys_sessions', 'sys_tokens', 'sys_roles', 'sys_user_roles'];
-    for (const name of [...added, 'sys_permissions']) {
+    const added = ['sys_roles', 'sys_users', 'sys_sessions', 'sys_tokens'];
+    for (const name of [...added, 'sys_permissions', 'sys_permission_fields']) {
       const expected = model.find((table) => table.name === name);
-      await expect(loadTable(trx, name)).resolves.toMatchObject({
-        columns: expected?.columns,
-        constraints: expected?.constraints,
-      });
+      const loaded = await loadTable(trx, name);
+      expect(loaded?.columns).toEqual(expected?.columns);
+      // The names follow the ids, which are others in this database.
+      const unnamed = (constraints: typeof loaded) =>
+        constraints?.constraints.map((constraint) => ({ ...constraint, name: '' }));
+      expect(unnamed(loaded)).toEqual(unnamed(expected));
     }
   });
 

@@ -2,10 +2,18 @@
 import type { Adapter } from '../database/adapter.ts';
 import { SchemaError } from '../errors.ts';
 import { storedFilter } from '../records/filter.ts';
-import { COLUMNS, PERMISSIONS, TABLES, type Row, type TableDefinition } from '../schema/types.ts';
+import {
+  FIELDS,
+  ID_FIELD,
+  PERMISSION_FIELDS,
+  PERMISSIONS,
+  TABLES,
+  type Row,
+  type TableDefinition,
+} from '../schema/types.ts';
 import { administrator, everything, type Access, type Caller, type Grant } from './access.ts';
 
-const USER_ROLES = 'sys_user_roles';
+const USERS = 'sys_users';
 
 /** Puts the id of the caller where a filter asks for it. */
 export function forUser(value: unknown, userId: number): unknown {
@@ -23,8 +31,8 @@ export async function columnsOf(
 ): Promise<{ tableId: number; columns: Row[] }> {
   const [record] = await adapter.readSchema((reader) => reader.find(TABLES, { name: table }));
   const tableId = Number(record?.['id']);
-  const columns = await adapter.readSchema((reader) => reader.find(COLUMNS, { table_id: tableId }));
-  return { tableId, columns };
+  const fields = await adapter.readSchema((reader) => reader.find(FIELDS, { table_id: tableId }));
+  return { tableId, columns: [{ id: ID_FIELD, name: 'id' }, ...fields] };
 }
 
 export class AccessCheck {
@@ -41,13 +49,14 @@ export class AccessCheck {
     let role: Promise<Row | undefined> | undefined;
     const grants = new Map<string, Promise<Grant>>();
     return async (table, wanted) => {
-      role ??= this.#find(USER_ROLES, { user_id: userId }).then(([record]) => record);
+      role ??= this.#find(USERS, { id: userId }).then(([record]) => record);
       const record = await role;
-      if (record === undefined) {
+      const roleId = record?.['role_id'];
+      if (typeof roleId !== 'number') {
         throw new SchemaError(`${table.name}: ${wanted} is not granted`, 'forbidden');
       }
       const key = `${table.name} ${wanted}`;
-      const grant = grants.get(key) ?? this.#load(Number(record['role_id']), table, wanted, userId);
+      const grant = grants.get(key) ?? this.#load(roleId, table, wanted, userId);
       grants.set(key, grant);
       return grant;
     };
@@ -76,12 +85,19 @@ export class AccessCheck {
       return name;
     };
     const stored: unknown = permission['filter'] ?? null;
-    const fields: unknown = permission['fields'] ?? null;
+    let fields: Set<unknown> | undefined;
+    if (permission['all_fields'] !== true) {
+      const listed = await this.#find(PERMISSION_FIELDS, {
+        permission_id: Number(permission['id']),
+      });
+      fields = new Set(listed.map((row) => row['field_id']));
+    }
     return {
       filter: stored === null ? undefined : storedFilter(nameOf).parse(forUser(stored, userId)),
-      fields: Array.isArray(fields)
-        ? new Set(columns.filter((c) => fields.includes(c['id'])).map((c) => String(c['name'])))
-        : undefined,
+      fields:
+        fields === undefined
+          ? undefined
+          : new Set(columns.filter((c) => fields.has(c['id'])).map((c) => String(c['name']))),
     };
   }
 }

@@ -204,17 +204,17 @@ describe.skipIf(url === undefined)('data API', () => {
     const listed = JSON.stringify(tables.answer);
     expect(listed).toContain('"name":"sys_tables"');
     expect(listed).toContain('"name":"product"');
-    await expect(list('sys_columns', { limit: 1 })).resolves.toMatchObject({ status: 200 });
+    await expect(list('sys_fields', { limit: 1 })).resolves.toMatchObject({ status: 200 });
     for (const name of [
-      'sys_columns',
-      'sys_constraints',
-      'sys_constraint_columns',
+      'sys_fields',
+      'sys_field_options',
       'sys_relations',
+      'sys_links',
       'sys_indexes',
-      'sys_index_columns',
-      'sys_schema_state',
-      'sys_schema_changes',
-      'sys_schema_change_steps',
+      'sys_index_fields',
+      'sys_checks',
+      'sys_changes',
+      'sys_change_steps',
     ]) {
       await expect(call('GET', `/data/${name}`)).resolves.toMatchObject({ status: 200 });
     }
@@ -244,7 +244,7 @@ describe.skipIf(url === undefined)('data API', () => {
 
   it('filters the system tables like any table', async () => {
     await expect(
-      list('sys_columns', {
+      list('sys_fields', {
         fields: ['name'],
         filter: { column: 'name', op: 'eq', value: 'title' },
       }),

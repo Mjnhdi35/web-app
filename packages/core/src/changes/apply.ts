@@ -5,18 +5,20 @@ import { SchemaError } from '../errors.ts';
 import { renameColumns, toStored } from '../records/filter.ts';
 import type { Plan } from './planner.ts';
 import {
-  COLUMNS,
-  CONSTRAINT_COLUMNS,
-  CONSTRAINTS,
-  INDEX_COLUMNS,
+  CHANGE_STEPS,
+  CHANGES,
+  CHECKS,
+  FIELD_OPTIONS,
+  FIELDS,
+  ID_FIELD,
+  INDEX_FIELDS,
   INDEXES,
-  PERMISSIONS,
+  LINKS,
+  names,
   RELATIONS,
-  SCHEMA_CHANGE_STEPS,
-  SCHEMA_CHANGES,
-  SCHEMA_STATE,
   TABLES,
   type ColumnModel,
+  type Row,
   type TableDefinition,
 } from '../schema/types.ts';
 
@@ -27,16 +29,15 @@ export async function systemTables(reader: SchemaReader): Promise<SystemTables> 
   const loaded = new Map<string, TableDefinition>();
   for (const name of [
     TABLES,
-    COLUMNS,
-    CONSTRAINTS,
-    CONSTRAINT_COLUMNS,
-    INDEXES,
-    INDEX_COLUMNS,
+    FIELDS,
+    FIELD_OPTIONS,
     RELATIONS,
-    SCHEMA_STATE,
-    SCHEMA_CHANGES,
-    SCHEMA_CHANGE_STEPS,
-    PERMISSIONS,
+    LINKS,
+    INDEXES,
+    INDEX_FIELDS,
+    CHECKS,
+    CHANGES,
+    CHANGE_STEPS,
   ]) {
     const definition = await reader.loadTable(name);
     if (definition !== undefined) loaded.set(name, definition);
@@ -48,18 +49,46 @@ export async function systemTables(reader: SchemaReader): Promise<SystemTables> 
   };
 }
 
-function columnRecord(column: ColumnModel) {
+function fieldRecord(column: ColumnModel) {
   return {
     name: column.name,
     type: column.type,
-    length: column.length,
-    precision: column.precision,
-    scale: column.scale,
     nullable: column.nullable,
-    default_value: column.default,
-    generation: column.identity ? 'identity' : null,
     description: column.description ?? null,
   };
+}
+
+async function insertOptions(
+  writer: SchemaWriter,
+  system: SystemTables,
+  fieldId: number,
+  column: ColumnModel,
+): Promise<void> {
+  const { length, precision, scale } = column;
+  const settings = { length, precision, scale, default: column.default };
+  for (const [key, value] of Object.entries(settings)) {
+    if (value === null) continue;
+    await writer.insert(system(FIELD_OPTIONS), { field_id: fieldId, key, value });
+  }
+}
+
+async function insertField(
+  writer: SchemaWriter,
+  system: SystemTables,
+  tableId: number,
+  column: ColumnModel,
+  position: number,
+): Promise<void> {
+  const fieldId = await writer.insert(system(FIELDS), {
+    ...fieldRecord(column),
+    table_id: tableId,
+    position,
+    is_unique: false,
+    is_indexed: false,
+    is_system: false,
+    hidden: false,
+  });
+  await insertOptions(writer, system, fieldId, column);
 }
 
 async function idOf(writer: SchemaWriter, table: string): Promise<number> {
@@ -69,28 +98,17 @@ async function idOf(writer: SchemaWriter, table: string): Promise<number> {
   return id;
 }
 
-async function columnIds(writer: SchemaWriter, tableId: number): Promise<(name: string) => number> {
-  const columns = await writer.find(COLUMNS, { table_id: tableId });
+async function fieldIds(writer: SchemaWriter, tableId: number): Promise<(name: string) => number> {
+  const fields = await writer.find(FIELDS, { table_id: tableId });
   return (name) => {
-    const id = columns.find((c) => c['name'] === name)?.['id'];
+    if (name === 'id') return ID_FIELD;
+    const id = fields.find((f) => f['name'] === name)?.['id'];
     if (typeof id !== 'number') throw new SchemaError(`${name}: no such column`);
     return id;
   };
 }
 
-/** Constraint and index names come from their ids, so no rename can make two collide. */
-async function insertNamed(
-  writer: SchemaWriter,
-  table: TableDefinition,
-  prefix: string,
-  record: Record<string, unknown>,
-): Promise<{ id: number; name: string }> {
-  const id = await writer.insert(table, { ...record, name: 'sys_new' });
-  const name = `sys_${prefix}${String(id)}`;
-  await writer.update(table, { id }, { name });
-  return { id, name };
-}
-
+/** A flag on the field when it can say it all, records of an index when it cannot. */
 async function addIndex(
   writer: SchemaWriter,
   system: SystemTables,
@@ -98,58 +116,80 @@ async function addIndex(
   columns: readonly { name: string; descending: boolean }[],
   unique: boolean,
 ): Promise<void> {
-  const index = await insertNamed(writer, system(INDEXES), 'i', {
-    table_id: table.id,
-    is_unique: unique,
-  });
-  const idFor = await columnIds(writer, table.id);
+  const idFor = await fieldIds(writer, table.id);
+  const [first] = columns;
+  if (first !== undefined && columns.length === 1 && !first.descending) {
+    const id = idFor(first.name);
+    await writer.update(system(FIELDS), { id }, { [unique ? 'is_unique' : 'is_indexed']: true });
+    if (unique) {
+      const name = names.uniqueField(id);
+      await writer.addConstraint(table.name, { kind: 'unique', name, columns: [first.name] });
+    } else {
+      const name = names.indexedField(id);
+      await writer.createIndex(table.name, { name, unique, columns });
+    }
+    return;
+  }
+  const indexId = await writer.insert(system(INDEXES), { table_id: table.id, is_unique: unique });
   for (const [position, column] of columns.entries()) {
-    await writer.insert(system(INDEX_COLUMNS), {
-      index_id: index.id,
-      column_id: idFor(column.name),
+    const fieldId = idFor(column.name);
+    await writer.insert(system(INDEX_FIELDS), {
+      index_id: indexId,
+      field_id: fieldId === ID_FIELD ? null : fieldId,
       position: position + 1,
       descending: column.descending,
     });
   }
-  await writer.createIndex(table.name, { name: index.name, unique, columns });
+  const name = names.index(indexId);
+  if (unique) {
+    const own = columns.map((c) => c.name);
+    await writer.addConstraint(table.name, { kind: 'unique', name, columns: own });
+  } else await writer.createIndex(table.name, { name, unique, columns });
 }
 
-/** The tables whose relations rest on these constraints. */
-async function relatedTo(writer: SchemaWriter, constraintIds: number[]): Promise<number[]> {
+/** The id inside a name such as `sys_f12_key`. */
+const idIn = (name: string) => Number(/\d+/.exec(name)?.[0]);
+
+/** The tables whose definitions read these relations. */
+async function relatedTo(writer: SchemaWriter, relations: readonly Row[]): Promise<number[]> {
   const tables: number[] = [];
-  for (const id of constraintIds) {
-    for (const column of ['constraint_id', 'through_constraint_id']) {
-      const relations = await writer.find(RELATIONS, { [column]: id });
-      tables.push(...relations.map((r) => Number(r['table_id'])));
+  const sourceOf = async (relation: Row) => {
+    const [field] = await writer.find(FIELDS, { id: Number(relation['field_id']) });
+    return Number(field?.['table_id']);
+  };
+  for (const relation of relations) {
+    tables.push(await sourceOf(relation), Number(relation['target_table_id']));
+    const id = Number(relation['id']);
+    for (const link of await writer.find(LINKS, { far_relation_id: id })) {
+      const near = await writer.find(RELATIONS, { id: Number(link['near_relation_id']) });
+      tables.push(...near.map((r) => Number(r['target_table_id'])));
     }
   }
   return tables;
 }
 
-/** The tables whose definitions name this one or its columns. */
-async function dependents(writer: SchemaWriter, tableId: number): Promise<number[]> {
-  const constraints = [
-    ...(await writer.find(CONSTRAINTS, { table_id: tableId })),
-    ...(await writer.find(CONSTRAINTS, { referenced_table_id: tableId })),
-  ];
-  const related = await relatedTo(
-    writer,
-    constraints.map((c) => Number(c['id'])),
-  );
-  return [...constraints.map((c) => Number(c['table_id'])), ...related];
+async function relationsOf(writer: SchemaWriter, tableId: number): Promise<Row[]> {
+  const own: Row[] = [];
+  for (const field of await writer.find(FIELDS, { table_id: tableId })) {
+    own.push(...(await writer.find(RELATIONS, { field_id: Number(field['id']) })));
+  }
+  return own;
 }
 
-/** The foreign key of a junction table that starts at this column. */
-async function foreignKeyOn(writer: SchemaWriter, tableId: number, column: string) {
-  const columnId = (await columnIds(writer, tableId))(column);
-  const links = await writer.find(CONSTRAINT_COLUMNS, { column_id: columnId });
-  for (const link of links) {
-    const [constraint] = await writer.find(CONSTRAINTS, { id: Number(link['constraint_id']) });
-    if (constraint?.['kind'] === 'foreign_key') {
-      return { id: Number(constraint['id']), target: Number(constraint['referenced_table_id']) };
-    }
-  }
-  throw new SchemaError(`${column}: the column has no relation`);
+/** The tables whose definitions name this one or its columns. */
+async function dependents(writer: SchemaWriter, tableId: number): Promise<number[]> {
+  return relatedTo(writer, [
+    ...(await relationsOf(writer, tableId)),
+    ...(await writer.find(RELATIONS, { target_table_id: tableId })),
+  ]);
+}
+
+/** The relation of a junction table that starts at this column. */
+async function relationOn(writer: SchemaWriter, tableId: number, column: string) {
+  const fieldId = (await fieldIds(writer, tableId))(column);
+  const [relation] = await writer.find(RELATIONS, { field_id: fieldId });
+  if (relation === undefined) throw new SchemaError(`${column}: the column has no relation`);
+  return { id: Number(relation['id']), target: Number(relation['target_table_id']) };
 }
 
 async function createTable(
@@ -157,34 +197,41 @@ async function createTable(
   system: SystemTables,
   change: Extract<Change, { kind: 'create_table' }>,
 ): Promise<number> {
-  const id = {
+  const id: ColumnModel = {
     ...modelOf({ name: 'id', type: 'integer', nullable: false }),
     identity: true,
   };
-  const columns = [id, ...change.columns.map(modelOf)];
+  const columns = change.columns.map(modelOf);
   const tableId = await writer.insert(system(TABLES), {
     name: change.table,
     description: change.description ?? null,
+    version: 0,
+    is_system: false,
   });
-  // Named by id, so a rename keeps it and a new table of the old name does not collide.
-  const primaryKey = `sys_t${String(tableId)}_pkey`;
-  await writer.createTable(change.table, columns, primaryKey);
-  const ids: number[] = [];
+  await writer.createTable(change.table, [id, ...columns], names.primaryKey(tableId));
   for (const [index, column] of columns.entries()) {
-    const record = { ...columnRecord(column), table_id: tableId, position: index + 1 };
-    ids.push(await writer.insert(system(COLUMNS), record));
+    await insertField(writer, system, tableId, column, index + 1);
   }
-  const constraintId = await writer.insert(system(CONSTRAINTS), {
-    table_id: tableId,
-    name: primaryKey,
-    kind: 'primary_key',
-  });
-  await writer.insert(system(CONSTRAINT_COLUMNS), {
-    constraint_id: constraintId,
-    column_id: ids[0],
-    position: 1,
-  });
   return tableId;
+}
+
+async function dropConstraint(
+  writer: SchemaWriter,
+  system: SystemTables,
+  table: { id: number; name: string },
+  name: string,
+): Promise<number[]> {
+  const id = idIn(name);
+  let related: number[] = [];
+  if (name === names.foreignKey(id)) {
+    related = await relatedTo(writer, await writer.find(RELATIONS, { id }));
+    await writer.remove(RELATIONS, { id });
+  } else if (name === names.check(id)) await writer.remove(CHECKS, { id });
+  else if (name === names.uniqueField(id)) {
+    await writer.update(system(FIELDS), { id }, { is_unique: false });
+  } else await writer.remove(INDEXES, { id });
+  await writer.dropConstraint(table.name, name);
+  return [table.id, ...related];
 }
 
 /** Returns the ids of the tables whose definition changed. */
@@ -204,28 +251,19 @@ export async function runStep(
       return [tableId, ...(await dependents(writer, tableId))];
     }
     case 'delete_table': {
-      const constraints = await writer.find(CONSTRAINTS, { table_id: tableId });
-      const related = await relatedTo(
-        writer,
-        constraints.map((c) => Number(c['id'])),
-      );
+      const related = await relatedTo(writer, await relationsOf(writer, tableId));
       await writer.dropTable(change.table);
-      // Constraints and indexes go first: they hold on to column records.
-      await writer.remove(CONSTRAINTS, { table_id: tableId });
+      // Indexes go first: they hold on to field records.
       await writer.remove(INDEXES, { table_id: tableId });
       await writer.remove(TABLES, { id: tableId });
       return related;
     }
     case 'add_column': {
       const column = modelOf(change.column);
-      const columns = await writer.find(COLUMNS, { table_id: tableId });
-      const last = Math.max(0, ...columns.map((record) => Number(record['position'])));
+      const fields = await writer.find(FIELDS, { table_id: tableId });
+      const last = Math.max(0, ...fields.map((record) => Number(record['position'])));
       await writer.addColumn(change.table, column);
-      await writer.insert(system(COLUMNS), {
-        ...columnRecord(column),
-        table_id: tableId,
-        position: last + 1,
-      });
+      await insertField(writer, system, tableId, column, last + 1);
       break;
     }
     case 'describe': {
@@ -234,150 +272,103 @@ export async function runStep(
         await writer.update(system(TABLES), { id: tableId }, values);
       } else {
         const where = { table_id: tableId, name: change.column };
-        await writer.update(system(COLUMNS), where, values);
+        await writer.update(system(FIELDS), where, values);
       }
       break;
     }
     case 'rename_column':
       await writer.renameColumn(change.table, change.column, change.to);
       await writer.update(
-        system(COLUMNS),
+        system(FIELDS),
         { table_id: tableId, name: change.column },
         { name: change.to },
       );
       return [tableId, ...(await dependents(writer, tableId))];
-    case 'delete_column': {
-      const columnId = (await columnIds(writer, tableId))(change.column);
-      for (const permission of await writer.find(PERMISSIONS, { table_id: tableId })) {
-        const fields: unknown = permission['fields'];
-        if (!Array.isArray(fields) || !fields.includes(columnId)) continue;
-        // A list that ends up empty allows no field; only a missing list allows all.
-        const left = fields.filter((id) => id !== columnId);
-        const where = { id: Number(permission['id']) };
-        await writer.update(system(PERMISSIONS), where, { fields: left });
-      }
+    case 'delete_column':
       await writer.dropColumn(change.table, change.column);
-      await writer.remove(COLUMNS, { table_id: tableId, name: change.column });
+      // Its options and its place in permissions go with the record.
+      await writer.remove(FIELDS, { table_id: tableId, name: change.column });
       break;
-    }
     case 'alter_column': {
       const definition = await writer.loadTable(change.table);
       const from = definition?.columns.find((c) => c.name === change.column);
       if (from === undefined) throw new SchemaError(`${change.column}: no such column`);
       const to = altered(from, change);
       await writer.alterColumn(change.table, from, to);
-      await writer.update(
-        system(COLUMNS),
-        { table_id: tableId, name: change.column },
-        columnRecord(to),
-      );
+      const id = (await fieldIds(writer, tableId))(change.column);
+      await writer.update(system(FIELDS), { id }, fieldRecord(to));
+      await writer.remove(FIELD_OPTIONS, { field_id: id });
+      await insertOptions(writer, system, id, to);
       break;
     }
     case 'add_constraint': {
-      const idFor = await columnIds(writer, tableId);
       const { constraint } = change;
-      const stored =
-        constraint.kind === 'check' ? toStored(constraint.condition, idFor) : undefined;
-      const { id, name } = await insertNamed(writer, system(CONSTRAINTS), 'c', {
-        table_id: tableId,
-        kind: constraint.kind,
-        condition: stored ?? null,
-      });
-      if (constraint.kind === 'check') {
-        const condition = renameColumns(constraint.condition, (n) => n);
-        await writer.addConstraint(change.table, { kind: 'check', name, condition });
+      if (constraint.kind === 'unique') {
+        const columns = constraint.columns.map((name) => ({ name, descending: false }));
+        await addIndex(writer, system, table, columns, true);
         break;
       }
-      for (const [position, column] of constraint.columns.entries()) {
-        await writer.insert(system(CONSTRAINT_COLUMNS), {
-          constraint_id: id,
-          column_id: idFor(column),
-          position: position + 1,
-        });
-      }
+      const condition = toStored(constraint.condition, await fieldIds(writer, tableId));
+      const id = await writer.insert(system(CHECKS), { table_id: tableId, condition });
       await writer.addConstraint(change.table, {
-        kind: 'unique',
-        name,
-        columns: constraint.columns,
+        kind: 'check',
+        name: names.check(id),
+        condition: renameColumns(constraint.condition, (n) => n),
       });
       break;
     }
-    case 'drop_constraint': {
-      const [constraint] = await writer.find(CONSTRAINTS, {
-        table_id: tableId,
-        name: change.constraint,
-      });
-      const id = Number(constraint?.['id']);
-      const related = await relatedTo(writer, [id]);
-      await writer.dropConstraint(change.table, change.constraint);
-      await writer.remove(CONSTRAINTS, { id });
-      return [tableId, ...related];
-    }
+    case 'drop_constraint':
+      return dropConstraint(writer, system, table, change.constraint);
     case 'add_index':
       await addIndex(writer, system, table, change.columns, change.unique);
       break;
-    case 'drop_index':
+    case 'drop_index': {
+      const id = idIn(change.index);
       await writer.dropIndex(change.index);
-      await writer.remove(INDEXES, { table_id: tableId, name: change.index });
+      if (change.index === names.indexedField(id)) {
+        await writer.update(system(FIELDS), { id }, { is_indexed: false });
+      } else await writer.remove(INDEXES, { id });
       break;
+    }
     case 'add_relation': {
       const targetId = await idOf(writer, change.target);
-      const columnId = (await columnIds(writer, tableId))(change.column);
-      const targetColumnId = (await columnIds(writer, targetId))('id');
-      const { id, name } = await insertNamed(writer, system(CONSTRAINTS), 'c', {
-        table_id: tableId,
-        kind: 'foreign_key',
-        referenced_table_id: targetId,
+      const fieldId = (await fieldIds(writer, tableId))(change.column);
+      const relationId = await writer.insert(system(RELATIONS), {
+        field_id: fieldId,
+        target_table_id: targetId,
+        name: change.name,
+        reverse_name: change.reverseName ?? null,
         on_delete: change.onDelete,
-      });
-      await writer.insert(system(CONSTRAINT_COLUMNS), {
-        constraint_id: id,
-        column_id: columnId,
-        referenced_column_id: targetColumnId,
-        position: 1,
       });
       await writer.addConstraint(change.table, {
         kind: 'foreign_key',
-        name,
+        name: names.foreignKey(relationId),
         columns: [change.column],
         references: { table: change.target, columns: ['id'] },
         onDelete: change.onDelete,
       });
       // Reading the relation from the other side, and deleting there, searches this column.
-      await addIndex(writer, system, table, [{ name: change.column, descending: false }], false);
-      await writer.insert(system(RELATIONS), {
-        table_id: tableId,
-        name: change.name,
-        constraint_id: id,
-        direction: 'forward',
-      });
-      if (change.reverseName === undefined) break;
-      await writer.insert(system(RELATIONS), {
-        table_id: targetId,
-        name: change.reverseName,
-        constraint_id: id,
-        direction: 'reverse',
-      });
-      return [tableId, targetId];
+      const [field] = await writer.find(FIELDS, { id: fieldId });
+      if (field?.['is_indexed'] !== true) {
+        const columns = [{ name: change.column, descending: false }];
+        await addIndex(writer, system, table, columns, false);
+      }
+      return change.reverseName === undefined ? [tableId] : [tableId, targetId];
     }
     case 'add_many_to_many': {
       const throughId = await idOf(writer, change.through);
-      const first = await foreignKeyOn(writer, throughId, change.column);
-      const second = await foreignKeyOn(writer, throughId, change.targetColumn);
-      await writer.insert(system(RELATIONS), {
-        table_id: tableId,
+      const first = await relationOn(writer, throughId, change.column);
+      const second = await relationOn(writer, throughId, change.targetColumn);
+      await writer.insert(system(LINKS), {
+        near_relation_id: first.id,
+        far_relation_id: second.id,
         name: change.name,
-        constraint_id: first.id,
-        direction: 'reverse',
-        through_constraint_id: second.id,
       });
       if (change.reverseName === undefined) break;
-      await writer.insert(system(RELATIONS), {
-        table_id: second.target,
+      await writer.insert(system(LINKS), {
+        near_relation_id: second.id,
+        far_relation_id: first.id,
         name: change.reverseName,
-        constraint_id: second.id,
-        direction: 'reverse',
-        through_constraint_id: first.id,
       });
       return [tableId, second.target];
     }
@@ -389,20 +380,13 @@ export async function raiseVersions(
   writer: SchemaWriter,
   system: SystemTables,
   tableIds: ReadonlySet<number>,
-  schemaVersion: number,
 ): Promise<void> {
-  const state = system(SCHEMA_STATE);
-  for (const tableId of tableIds) {
+  for (const id of tableIds) {
     // A table deleted later in the same change has no row and needs none.
-    if ((await writer.find(TABLES, { id: tableId })).length === 0) continue;
-    const [record] = await writer.find(SCHEMA_STATE, { table_id: tableId });
-    if (record === undefined) await writer.insert(state, { table_id: tableId, version: 1 });
-    else {
-      const version = Number(record['version']) + 1;
-      await writer.update(state, { table_id: tableId }, { version });
-    }
+    const [record] = await writer.find(TABLES, { id });
+    if (record === undefined) continue;
+    await writer.update(system(TABLES), { id }, { version: Number(record['version']) + 1 });
   }
-  await writer.update(state, { id: 1 }, { version: schemaVersion });
 }
 
 export interface Outcome {
@@ -413,30 +397,34 @@ export interface Outcome {
   readonly failure?: { readonly step: number; readonly message: string };
 }
 
+/** Records the change and its steps, and returns its id: the version of the schema. */
 export async function record(
   writer: SchemaWriter,
   system: SystemTables,
   { plan, actorId, startedAt, failure }: Outcome,
-): Promise<void> {
-  const changeId = await writer.insert(system(SCHEMA_CHANGES), {
-    base_version: plan.baseVersion,
+): Promise<number> {
+  const changeId = await writer.insert(system(CHANGES), {
+    base_change_id: plan.baseVersion === 0 ? null : plan.baseVersion,
+    request: plan.steps.map((step) => step.change),
     status: failure === undefined ? 'applied' : 'failed',
-    plan: plan.steps,
-    destructive: plan.destructive,
+    error: failure?.message ?? null,
     actor_id: actorId,
     created_at: startedAt,
     finished_at: new Date().toISOString(),
   });
-  for (const [index, { change }] of plan.steps.entries()) {
+  for (const [index, { change, cost, destructive }] of plan.steps.entries()) {
     // After a failure the whole transaction is undone, so no step stays applied.
     const failed = failure?.step === index;
     const unapplied = failed ? 'failed' : 'planned';
-    await writer.insert(system(SCHEMA_CHANGE_STEPS), {
+    await writer.insert(system(CHANGE_STEPS), {
       change_id: changeId,
       position: index + 1,
       operation: change,
+      cost,
+      loses_data: destructive,
       status: failure === undefined ? 'applied' : unapplied,
       error: failed ? failure.message : null,
     });
   }
+  return changeId;
 }
