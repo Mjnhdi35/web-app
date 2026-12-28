@@ -3,11 +3,11 @@
 - Status: Accepted
 - Date: 2026-12-25
 
-Numbers 0004, 0006 and 0007 are reserved by [plan 0001](../plans/0001-foundation.md).
+Numbers 0004, 0006 and 0007 are reserved by plan 0001.
 
 ## Context
 
-The requirements are in [v1.md](../requirements/v1.md). ADR 0003 makes the database the authority for definitions and requires stable IDs and a plan before every change. The decisions of [plan 0004](../plans/0004-backend-execution.md) are the starting point here.
+The requirements are in [v1.md](../requirements/v1.md). ADR 0003 makes the database the authority for definitions and requires stable IDs and a plan before every change. The decisions of plan 0004 are the starting point here.
 
 ## Where records are stored
 

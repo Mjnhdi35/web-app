@@ -1,20 +1,16 @@
 # How we work
 
-Numbers in brackets label the items.
-
 ## What only a person can do
 
 Configuration cannot block these.
 
-| Item    | The owner                                                                                         |
-| ------- | ------------------------------------------------------------------------------------------------- |
-| [1]     | Notes, monthly, the time from branch to merge and the number of bugs found after merge            |
-| [3] [4] | Merges only what they can explain. The agent names the parts to read carefully                    |
-| [27]    | Sets a token budget and picks the model by difficulty: a small model for small, well-defined work |
-| [29]    | Keeps the specification, the decisions (ADRs) and notes what they changed by hand                 |
-| [11]    | Gives the goal, scope and criteria with the request                                               |
-| [13]    | Starts a new session for a new task                                                               |
-| [20]    | Reads a permission prompt before allowing it                                                      |
+- Notes, monthly, the time from branch to merge and the number of bugs found after merge.
+- Merges only what they can explain. The agent names the parts to read carefully.
+- Sets a token budget and picks the model by difficulty: a small model for small, well-defined work.
+- Keeps the specification and the decisions (ADRs), and notes what they changed by hand.
+- Gives the goal, scope and criteria with the request.
+- Starts a new session for a new task.
+- Reads a permission prompt before allowing it.
 
 ## Open tasks for the owner
 
@@ -37,7 +33,7 @@ Configuration cannot block these.
 
 The repository configures none: there is no `.mcp.json`. A key never goes into such a file; reference an environment variable.
 
-Sessions in the desktop app have had these from the user's own settings (seen 2026-12-25): a docs connector, artifacts, two browsers (built in and Chrome), computer use, Claude platform docs, scheduled tasks, remote sessions, session management, a connector registry, terminal and widgets. Proposal [18]: turn off computer use, the Chrome browser, scheduled tasks and the connector registry for work on this repository, which needs none of them.
+Sessions in the desktop app have had these from the user's own settings (seen 2026-12-25): a docs connector, artifacts, two browsers (built in and Chrome), computer use, Claude platform docs, scheduled tasks, remote sessions, session management, a connector registry, terminal and widgets. Proposal: turn off computer use, the Chrome browser, scheduled tasks and the connector registry for work on this repository, which needs none of them.
 
 ## GitHub
 
