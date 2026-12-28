@@ -1,5 +1,5 @@
 /** Roles, their permissions and the access they give (ADR 0011). */
-import * as z from 'zod';
+import * as z from '@web-app/zod';
 import { actions, type Access, type Grant } from './access.ts';
 import type { Adapter } from './adapter.ts';
 import { condition } from './changes.ts';

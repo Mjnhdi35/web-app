@@ -1,6 +1,6 @@
 /** Users, sessions and machine tokens (ADR 0006). */
 import { createHash, randomBytes } from 'node:crypto';
-import * as z from 'zod';
+import * as z from '@web-app/zod';
 import type { Adapter } from './adapter.ts';
 import type { DefinitionCache } from './definition-cache.ts';
 import { SchemaError, ValidationError } from './errors.ts';

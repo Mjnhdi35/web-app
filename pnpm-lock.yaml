@@ -230,12 +230,12 @@ importers:
       '@web-app/core':
         specifier: workspace:*
         version: link:../../packages/core
+      '@web-app/zod':
+        specifier: workspace:*
+        version: link:../../packages/zod
       express:
         specifier: ^5.3.0
         version: 5.3.0
-      zod:
-        specifier: 'catalog:'
-        version: 4.6.7
     devDependencies:
       '@types/express':
         specifier: ^5.0.6
@@ -279,6 +279,25 @@ importers:
         version: 6.0.3
 
   packages/core:
+    dependencies:
+      '@web-app/zod':
+        specifier: workspace:*
+        version: link:../zod
+    devDependencies:
+      '@web-app/eslint-config':
+        specifier: workspace:*
+        version: link:../../tooling/eslint
+      '@web-app/tsconfig':
+        specifier: workspace:*
+        version: link:../../tooling/typescript
+      eslint:
+        specifier: 'catalog:'
+        version: 10.17.0
+      typescript:
+        specifier: 'catalog:'
+        version: 6.0.3
+
+  packages/zod:
     dependencies:
       zod:
         specifier: 'catalog:'

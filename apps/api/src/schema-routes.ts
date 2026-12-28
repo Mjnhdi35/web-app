@@ -1,6 +1,6 @@
 import { ValidationError } from '@web-app/core';
 import { Router } from 'express';
-import * as z from 'zod';
+import * as z from '@web-app/zod';
 import { bodyOf } from './body.ts';
 import type { Services } from './services.ts';
 

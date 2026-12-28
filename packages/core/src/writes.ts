@@ -1,5 +1,5 @@
 /** Checks records against their definitions and writes them completely or not at all. */
-import * as z from 'zod';
+import * as z from '@web-app/zod';
 import { everything, narrowed, type Access, type Grant } from './access.ts';
 import type { Adapter, RecordWriter } from './adapter.ts';
 import { condition } from './changes.ts';
