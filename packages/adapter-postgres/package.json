@@ -9,8 +9,8 @@
       "default": "./dist/index.js"
     },
     "./testing": {
-      "source": "./src/testing.ts",
-      "default": "./dist/testing.js"
+      "source": "./src/testing/testing.ts",
+      "default": "./dist/testing/testing.js"
     }
   },
   "scripts": {

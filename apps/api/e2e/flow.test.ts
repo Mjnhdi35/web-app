@@ -108,7 +108,7 @@ describe('the first run', () => {
   let machine = '';
 
   it('UC1 installs: migrates an empty database and starts', async () => {
-    const migrated = await run('migrate-command.js', env);
+    const migrated = await run('commands/migrate.js', env);
     expect(migrated.output).toContain('001-system-tables');
     expect(migrated.code).toBe(0);
 
