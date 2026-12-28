@@ -1,0 +1,43 @@
+/** What a caller may do with a table (ADR 0011). */
+import { SchemaError } from '../errors.ts';
+import type { Filter } from '../records/filter.ts';
+import type { TableDefinition } from '../schema/types.ts';
+
+export const actions = ['read', 'create', 'update', 'delete'] as const;
+export type Action = (typeof actions)[number];
+
+export interface Grant {
+  /** The records reached; all when undefined. */
+  readonly filter: Filter | undefined;
+  /** The names of the columns reached besides `id`; all when undefined. */
+  readonly fields: ReadonlySet<string> | undefined;
+}
+
+/** Rejects with a `forbidden` error when the action is not granted. */
+export type Access = (table: TableDefinition, action: Action) => Promise<Grant>;
+
+/** The administrator's access. */
+export const everything: Access = () => Promise.resolve({ filter: undefined, fields: undefined });
+
+/** The table without the columns the grant leaves out. */
+export function narrowed(table: TableDefinition, { fields }: Grant): TableDefinition {
+  if (fields === undefined) return table;
+  return { ...table, columns: table.columns.filter((c) => c.name === 'id' || fields.has(c.name)) };
+}
+
+/** The holder of the token from the environment, who is no user. */
+export const administrator = 'administrator';
+
+export interface Principal {
+  readonly userId: number;
+  /** Set for a session, which its owner can end; a machine token is revoked instead. */
+  readonly sessionId?: number;
+}
+
+export type Caller = typeof administrator | Principal;
+
+export function requireAdministrator(caller: Caller): void {
+  if (caller !== administrator) {
+    throw new SchemaError('only the administrator may do this', 'forbidden');
+  }
+}

@@ -6,6 +6,6 @@ export default defineConfig({
   test: {
     include: ['apps/*/src/**/*.test.ts', 'packages/*/src/**/*.test.ts', 'scripts/**/*.test.ts'],
     globalSetup: './scripts/require-database.ts',
-    setupFiles: './packages/adapter-postgres/src/test-database.ts',
+    setupFiles: './packages/adapter-postgres/src/testing/test-database.ts',
   },
 });

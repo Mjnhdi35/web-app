@@ -1,0 +1,87 @@
+/** The access that the role of a user gives (ADR 0011). */
+import type { Adapter } from '../database/adapter.ts';
+import { SchemaError } from '../errors.ts';
+import { storedFilter } from '../records/filter.ts';
+import { COLUMNS, PERMISSIONS, TABLES, type Row, type TableDefinition } from '../schema/types.ts';
+import { administrator, everything, type Access, type Caller, type Grant } from './access.ts';
+
+const USER_ROLES = 'sys_user_roles';
+
+/** Puts the id of the caller where a filter asks for it. */
+export function forUser(value: unknown, userId: number): unknown {
+  if (Array.isArray(value)) return value.map((item) => forUser(item, userId));
+  if (typeof value !== 'object' || value === null) return value;
+  const entries = Object.entries(value);
+  if (entries.length === 1 && entries[0]?.[0] === '$user' && entries[0][1] === 'id') return userId;
+  return Object.fromEntries(entries.map(([key, item]) => [key, forUser(item, userId)]));
+}
+
+/** The columns as they are now, so that no name is matched with a stale id. */
+export async function columnsOf(
+  adapter: Adapter,
+  table: string,
+): Promise<{ tableId: number; columns: Row[] }> {
+  const [record] = await adapter.readSchema((reader) => reader.find(TABLES, { name: table }));
+  const tableId = Number(record?.['id']);
+  const columns = await adapter.readSchema((reader) => reader.find(COLUMNS, { table_id: tableId }));
+  return { tableId, columns };
+}
+
+export class AccessCheck {
+  readonly #adapter: Adapter;
+
+  constructor({ adapter }: { readonly adapter: Adapter }) {
+    this.#adapter = adapter;
+  }
+
+  /** Reads the grants when they are asked for, so make one for each request. */
+  for(caller: Caller): Access {
+    if (caller === administrator) return everything;
+    const { userId } = caller;
+    let role: Promise<Row | undefined> | undefined;
+    const grants = new Map<string, Promise<Grant>>();
+    return async (table, wanted) => {
+      role ??= this.#find(USER_ROLES, { user_id: userId }).then(([record]) => record);
+      const record = await role;
+      if (record === undefined) {
+        throw new SchemaError(`${table.name}: ${wanted} is not granted`, 'forbidden');
+      }
+      const key = `${table.name} ${wanted}`;
+      const grant = grants.get(key) ?? this.#load(Number(record['role_id']), table, wanted, userId);
+      grants.set(key, grant);
+      return grant;
+    };
+  }
+
+  #find(table: string, where: Readonly<Record<string, string | number>>): Promise<Row[]> {
+    return this.#adapter.readSchema((reader) => reader.find(table, where));
+  }
+
+  async #load(
+    roleId: number,
+    table: TableDefinition,
+    wanted: string,
+    userId: number,
+  ): Promise<Grant> {
+    const { tableId, columns } = await columnsOf(this.#adapter, table.name);
+    const where = { role_id: roleId, table_id: tableId, action: wanted };
+    const [permission] = await this.#find(PERMISSIONS, where);
+    if (permission === undefined) {
+      throw new SchemaError(`${table.name}: ${wanted} is not granted`, 'forbidden');
+    }
+    const names = new Map(columns.map((c) => [c['id'], String(c['name'])]));
+    const nameOf = (id: number): string => {
+      const name = names.get(id);
+      if (name === undefined) throw new Error(`${table.name}: a filter names a missing column`);
+      return name;
+    };
+    const stored: unknown = permission['filter'] ?? null;
+    const fields: unknown = permission['fields'] ?? null;
+    return {
+      filter: stored === null ? undefined : storedFilter(nameOf).parse(forUser(stored, userId)),
+      fields: Array.isArray(fields)
+        ? new Set(columns.filter((c) => fields.includes(c['id'])).map((c) => String(c['name'])))
+        : undefined,
+    };
+  }
+}

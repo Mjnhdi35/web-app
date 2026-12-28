@@ -9,12 +9,13 @@
     "build": "tsc -p tsconfig.build.json",
     "start": "node dist/main.js",
     "lint": "eslint . --max-warnings 0",
-    "db:migrate": "node --conditions=source --env-file=../../.env.example --env-file-if-exists=../../.env src/migrate-command.ts"
+    "db:migrate": "node --conditions=source --env-file=../../.env.example --env-file-if-exists=../../.env src/commands/migrate.ts"
   },
   "dependencies": {
     "@web-app/adapter-postgres": "workspace:*",
     "@web-app/core": "workspace:*",
     "@web-app/zod": "workspace:*",
+    "awilix": "^14.0.2",
     "express": "^5.3.0"
   },
   "devDependencies": {

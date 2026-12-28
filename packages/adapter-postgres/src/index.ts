@@ -8,10 +8,10 @@ import {
 } from '@web-app/core';
 import knex, { type Knex } from 'knex';
 import { toAdapterError } from './errors.ts';
-import { loadTable, tableVersion } from './load-table.ts';
-import { migrate } from './migrate.ts';
-import { recordReader, recordWriter } from './records.ts';
-import { schemaReader, schemaWriter } from './schema-operations.ts';
+import { loadTable, tableVersion } from './schema/load-table.ts';
+import { migrate } from './migrate/migrate.ts';
+import { recordReader, recordWriter } from './records/records.ts';
+import { schemaReader, schemaWriter } from './schema/operations.ts';
 
 /** One key for the whole database, so that only one schema change runs at a time. */
 const LOCK = `select pg_try_advisory_xact_lock(hashtext('web-app schema change')) as taken`;

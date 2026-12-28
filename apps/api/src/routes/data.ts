@@ -1,0 +1,97 @@
+import { SchemaError, ValidationError, type Caller, type Target } from '@web-app/core';
+import { Router } from 'express';
+import * as z from '@web-app/zod';
+import { callerOf } from './auth.ts';
+import { bodyOf } from '../http/body.ts';
+import { idOf } from '../http/id.ts';
+import type { Services } from '../services.ts';
+
+const createBody = z.strictObject({ records: z.array(z.unknown()) });
+// The core checks which records are meant; here only the values are set apart.
+const updateBody = z.looseObject({ values: z.unknown() });
+const object = z.record(z.string(), z.unknown());
+const page = z.strictObject({
+  limit: z.coerce.number().optional(),
+  offset: z.coerce.number().optional(),
+});
+
+/** The core refuses anything that is not `{ ids }` or `{ filter }`. */
+function targetOf(body: unknown): Target {
+  const target = bodyOf(object, body, '{ "ids": [...] } or { "filter": ... }');
+  // eslint-disable-next-line @typescript-eslint/consistent-type-assertions -- checked by the writer
+  return target as Target;
+}
+
+export function dataRoutes({ records }: Services): Router {
+  const router = Router();
+
+  router.get('/:table', async (request, response) => {
+    const query = page.safeParse(request.query);
+    if (!query.success) throw new ValidationError([], 'the query takes limit and offset only');
+    response.json({
+      data: await records.list(callerOf(response), request.params.table, query.data),
+    });
+  });
+
+  // A query has a body, so it is sent with POST.
+  router.post('/:table/query', async (request, response) => {
+    const query = bodyOf(object, request.body, 'a query object');
+    response.json({ data: await records.list(callerOf(response), request.params.table, query) });
+  });
+
+  const missing = () => new SchemaError('no record with that id', 'not_found');
+
+  router.get('/:table/:id', async (request, response) => {
+    const id = idOf(request.params.id);
+    response.json(await records.get(callerOf(response), request.params.table, id));
+  });
+
+  /** The write is committed, so a caller who cannot read the record is not refused now. */
+  const written = (caller: Caller, table: string, id: number) =>
+    records.get(caller, table, id).catch((error: unknown) => {
+      if (error instanceof SchemaError) return { ids: [id] };
+      throw error;
+    });
+
+  // The body is the new values, as REST clients send them.
+  router.patch('/:table/:id', async (request, response) => {
+    const { table } = request.params;
+    const id = idOf(request.params.id);
+    const caller = callerOf(response);
+    const [changed] = await records.update(caller, table, { ids: [id] }, request.body);
+    if (changed === undefined) throw missing();
+    response.json(await written(caller, table, id));
+  });
+
+  router.delete('/:table/:id', async (request, response) => {
+    const id = idOf(request.params.id);
+    const ids = await records.delete(callerOf(response), request.params.table, { ids: [id] });
+    if (ids.length === 0) throw missing();
+    response.json({ ids });
+  });
+
+  router.post('/:table', async (request, response) => {
+    const body = bodyOf(createBody, request.body, '{ "records": [...] }');
+    const ids = await records.create(callerOf(response), request.params.table, body.records);
+    response.status(201).json({ ids });
+  });
+
+  router.patch('/:table', async (request, response) => {
+    const expected = '{ "ids" or "filter": ..., "values": {...} }';
+    const { values, ...target } = bodyOf(updateBody, request.body, expected);
+    const ids = await records.update(
+      callerOf(response),
+      request.params.table,
+      targetOf(target),
+      values,
+    );
+    response.json({ ids });
+  });
+
+  router.delete('/:table', async (request, response) => {
+    const target = targetOf(request.body);
+    response.json({ ids: await records.delete(callerOf(response), request.params.table, target) });
+  });
+
+  return router;
+}

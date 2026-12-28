@@ -1,9 +1,9 @@
 import { createPostgresAdapter } from '@web-app/adapter-postgres';
-import { createApp } from './app.ts';
+import { createApp } from './http/app.ts';
 import { readConfig, readDatabaseUrl, readSessionDays } from './config.ts';
-import { addApiRoutes } from './routes.ts';
+import { addApiRoutes } from './routes/api.ts';
 import { createServices } from './services.ts';
-import { shutdown } from './shutdown.ts';
+import { shutdown } from './http/shutdown.ts';
 
 // Docker waits 10 seconds after SIGTERM before it kills the process.
 const SHUTDOWN_TIMEOUT_MS = 8000;
@@ -29,7 +29,7 @@ async function stop(signal: NodeJS.Signals): Promise<void> {
     console.error('Shutdown timed out; open connections were cut');
     process.exitCode = 1;
   }
-  await adapter.close();
+  await services.close();
 }
 
 function onSignal(signal: NodeJS.Signals): void {

@@ -1,0 +1,180 @@
+/** Roles and their permissions (ADR 0011). */
+import * as z from '@web-app/zod';
+import { actions, requireAdministrator, type Caller } from '../security/access.ts';
+import { columnsOf, forUser } from '../security/access-check.ts';
+import type { Adapter } from '../database/adapter.ts';
+import { condition } from '../changes/requests.ts';
+import { checkValues } from '../schema/column-types.ts';
+import type { DefinitionCache } from '../schema/cache.ts';
+import { SchemaError, ValidationError } from '../errors.ts';
+import {
+  countConditions,
+  MAX_CONDITIONS,
+  tooManyConditions,
+  toStored,
+  type Filter,
+} from '../records/filter.ts';
+import { PERMISSIONS, type TableDefinition } from '../schema/types.ts';
+import { equals, parse } from '../security/identity.ts';
+
+const ROLES = 'sys_roles';
+const USER_ROLES = 'sys_user_roles';
+const USERS = 'sys_users';
+
+const newRole = z.strictObject({
+  name: z.string().min(1).max(63),
+  description: z.string().max(1000).optional(),
+});
+const roleChoice = z.strictObject({ roleId: z.int() });
+const newGrant = z.strictObject({
+  filter: z.unknown().optional(),
+  // An empty list would read as "all" to some and "none" to others.
+  fields: z.array(z.string()).min(1).optional(),
+});
+const action = z.enum(actions);
+
+/** The filter as it is stored: columns by id, and `$user` left in place. */
+function byColumnId(value: unknown, idOf: (name: unknown) => unknown): unknown {
+  if (Array.isArray(value)) return value.map((item) => byColumnId(item, idOf));
+  if (typeof value !== 'object' || value === null) return value;
+  return Object.fromEntries(
+    Object.entries(value).map(([key, item]) =>
+      key === 'column' ? ['column_id', idOf(item)] : [key, byColumnId(item, idOf)],
+    ),
+  );
+}
+
+/** A filter on the columns of the table, with values they can hold. */
+function checkedFilter(table: TableDefinition, input: unknown): Filter {
+  const result = condition.safeParse(forUser(input, 1));
+  if (!result.success) throw new ValidationError([], 'the filter is not valid');
+  if (countConditions(result.data) > MAX_CONDITIONS) {
+    throw new ValidationError([], tooManyConditions);
+  }
+  checkValues(result.data, (name) => {
+    const column = table.columns.find((c) => c.name === name);
+    if (column === undefined) throw new ValidationError([], `${table.name}: no field ${name}`);
+    return column;
+  });
+  return result.data;
+}
+
+export class RoleService {
+  readonly #adapter: Adapter;
+  readonly #definitions: DefinitionCache;
+
+  constructor({ adapter, definitions }: { adapter: Adapter; definitions: DefinitionCache }) {
+    this.#adapter = adapter;
+    this.#definitions = definitions;
+  }
+
+  /** The inputs are checked here, so they may come straight from a request. */
+  async createRole(caller: Caller, input: unknown): Promise<number> {
+    requireAdministrator(caller);
+    const given = parse(newRole, input, 'a name and, if wanted, a description');
+    const roles = await this.#tableOf(ROLES);
+    return this.#adapter.writeRecords((writer) =>
+      writer.insert(roles, { name: given.name, description: given.description ?? null }),
+    );
+  }
+
+  async deleteRole(caller: Caller, id: number): Promise<void> {
+    requireAdministrator(caller);
+    const roles = await this.#tableOf(ROLES);
+    const removed = await this.#adapter.writeRecords((writer) =>
+      writer.delete(roles, equals('id', id)),
+    );
+    if (removed.length === 0) throw new SchemaError('no role with that id', 'not_found');
+  }
+
+  /** Replaces what the role had for this table and action. */
+  async grant(
+    caller: Caller,
+    roleId: number,
+    table: string,
+    wanted: string,
+    input: unknown,
+  ): Promise<void> {
+    requireAdministrator(caller);
+    const given = parse(newGrant, input, 'a filter and a list of fields, both if wanted');
+    const found = await this.#addressed(roleId, table, wanted);
+    const idOf = (name: unknown) => found.columns.find((c) => c['name'] === name)?.['id'];
+    let filter: unknown = null;
+    if (given.filter !== undefined) {
+      const columnId = (name: string) => Number(idOf(name));
+      // Checked through the same path that reads it back.
+      toStored(checkedFilter(found.definition, given.filter), columnId);
+      filter = byColumnId(given.filter, idOf);
+    }
+    const fields = given.fields?.map((name) => {
+      const id = idOf(name);
+      if (id === undefined) throw new ValidationError([], `${table}: no field ${name}`);
+      return id;
+    });
+    const permissions = await this.#tableOf(PERMISSIONS);
+    await this.#adapter.writeRecords(async (writer) => {
+      await writer.delete(permissions, found.same);
+      await writer.insert(permissions, {
+        role_id: roleId,
+        table_id: found.tableId,
+        action: found.action,
+        filter,
+        fields: fields ?? null,
+      });
+    });
+  }
+
+  async revokeGrant(caller: Caller, roleId: number, table: string, wanted: string): Promise<void> {
+    requireAdministrator(caller);
+    const { same } = await this.#addressed(roleId, table, wanted);
+    const permissions = await this.#tableOf(PERMISSIONS);
+    const removed = await this.#adapter.writeRecords((writer) => writer.delete(permissions, same));
+    if (removed.length === 0) throw new SchemaError('no such permission', 'not_found');
+  }
+
+  async assignRole(caller: Caller, userId: number, input: unknown): Promise<void> {
+    requireAdministrator(caller);
+    const { roleId } = parse(roleChoice, input, 'a roleId');
+    await this.#existing(USERS, userId, 'user');
+    await this.#existing(ROLES, roleId, 'role');
+    const userRoles = await this.#tableOf(USER_ROLES);
+    await this.#adapter.writeRecords(async (writer) => {
+      await writer.delete(userRoles, equals('user_id', userId));
+      await writer.insert(userRoles, { user_id: userId, role_id: roleId });
+    });
+  }
+
+  async removeUserRole(caller: Caller, userId: number): Promise<void> {
+    requireAdministrator(caller);
+    const userRoles = await this.#tableOf(USER_ROLES);
+    const removed = await this.#adapter.writeRecords((writer) =>
+      writer.delete(userRoles, equals('user_id', userId)),
+    );
+    if (removed.length === 0) throw new SchemaError('the user has no role', 'not_found');
+  }
+
+  async #tableOf(name: string): Promise<TableDefinition> {
+    const definition = await this.#definitions.get(name);
+    if (definition === undefined)
+      throw new SchemaError(`${name}: no table with that name`, 'not_found');
+    return definition;
+  }
+
+  async #existing(table: string, id: number, what: string): Promise<void> {
+    const found = await this.#adapter.readSchema((reader) => reader.find(table, { id }));
+    if (found.length === 0) throw new SchemaError(`no ${what} with that id`, 'not_found');
+  }
+
+  /** The permission of a role, as ids, for a user table named in a request. */
+  async #addressed(roleId: number, table: string, wanted: string) {
+    const given = parse(action, wanted, `one of the actions ${actions.join(', ')}`);
+    if (table.startsWith('sys_')) throw new SchemaError(`${table}: system tables are not granted`);
+    const definition = await this.#tableOf(table);
+    await this.#existing(ROLES, roleId, 'role');
+    const { tableId, columns } = await columnsOf(this.#adapter, table);
+    const same: Filter = {
+      and: [equals('role_id', roleId), equals('table_id', tableId), equals('action', given)],
+    };
+    return { definition, tableId, columns, same, action: given };
+  }
+}
