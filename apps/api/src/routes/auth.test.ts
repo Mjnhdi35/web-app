@@ -75,6 +75,12 @@ describe.skipIf(url === undefined)('users and authentication', () => {
     await expect(me(token)).resolves.toMatchObject({ status: 401 });
   });
 
+  it('refuses a sign-in with text the database cannot hold', async () => {
+    await expect(signIn({ email: 'a\u0000@example.test', password })).resolves.toMatchObject({
+      status: 400,
+    });
+  });
+
   it('accepts the email in any case', async () => {
     await expect(signIn({ email: 'ANN@example.test', password })).resolves.toMatchObject({
       status: 200,

@@ -17,7 +17,8 @@ export function toAdapterError(error: unknown): unknown {
   if (typeof error !== 'object' || error === null || !('code' in error)) return error;
   const { code } = error;
   if (typeof code !== 'string') return error;
-  if (code === 'ECONNREFUSED' || code.startsWith('08')) {
+  // 08P01 is a statement the protocol cannot carry, sent over a working connection.
+  if (code === 'ECONNREFUSED' || (code.startsWith('08') && code !== '08P01')) {
     return new AdapterError('unavailable', 'the database cannot be reached');
   }
   if (!/^[0-9A-Z]{5}$/.test(code)) return error;

@@ -266,4 +266,173 @@ describe.skipIf(url === undefined)('data API', () => {
     expect(refused.status).toBe(status);
     expect(refused.answer).toHaveProperty('error.message');
   });
+
+  const plan = (changes: unknown[]) => call('POST', '/schema/plan', { changes });
+  const refusal = (status: number, message: string) => {
+    const text: unknown = expect.stringContaining(message);
+    return { status, answer: { error: { message: text } } };
+  };
+
+  it('refuses at the plan a new type that a check of the column cannot follow', async () => {
+    await change([
+      {
+        kind: 'add_constraint',
+        table: 'order',
+        constraint: { kind: 'check', condition: { column: 'total', op: 'gt', value: 0 } },
+      },
+    ]);
+    const retype = (type: string) => ({
+      kind: 'alter_column',
+      table: 'order',
+      column: 'total',
+      type,
+    });
+
+    await expect(plan([retype('string')])).resolves.toMatchObject(
+      refusal(400, 'order.total: a check uses the column'),
+    );
+    await expect(change([retype('bigint')])).resolves.toMatchObject({ status: 200 });
+  });
+
+  it('refuses names that PostgreSQL keeps for itself', async () => {
+    const table = { kind: 'create_table', table: 'pg_class', columns: [] };
+    await expect(plan([table])).resolves.toMatchObject(refusal(400, 'pg_ are reserved'));
+    const renamed = { kind: 'rename_table', table: 'product', to: 'pg_type' };
+    await expect(plan([renamed])).resolves.toMatchObject(refusal(400, 'pg_ are reserved'));
+    for (const name of ['tableoid', 'xmin', 'cmin', 'xmax', 'cmax', 'ctid']) {
+      const added = { kind: 'add_column', table: 'product', column: column(name, 'integer') };
+      await expect(plan([added])).resolves.toMatchObject(refusal(400, 'reserved'));
+    }
+    const moved = { kind: 'rename_column', table: 'product', column: 'title', to: 'ctid' };
+    await expect(plan([moved])).resolves.toMatchObject(refusal(400, 'reserved'));
+  });
+
+  it('takes at most 1000 values in one "in"', async () => {
+    const values = (count: number) => ({
+      filter: { column: 'total', op: 'in', value: Array.from({ length: count }, (_, i) => i) },
+    });
+
+    await expect(list('order', values(1000))).resolves.toMatchObject({ status: 200 });
+    await expect(list('order', values(1001))).resolves.toMatchObject({ status: 400 });
+    await expect(call('DELETE', '/data/order', values(1001))).resolves.toMatchObject({
+      status: 400,
+    });
+  });
+
+  it('refuses a body nested too deep, before anything walks it', async () => {
+    let filter: unknown = { column: 'total', op: 'eq', value: 1 };
+    for (let level = 0; level < 20_000; level += 1) filter = { not: filter };
+
+    await expect(call('DELETE', '/data/order', { filter })).resolves.toMatchObject(
+      refusal(400, 'nested too deep'),
+    );
+  });
+
+  it('filters bigint and decimal by the text it answers with', async () => {
+    await change([
+      {
+        kind: 'create_table',
+        table: 'ledger',
+        columns: [column('big', 'bigint'), column('amount', 'decimal'), column('data', 'json')],
+      },
+    ]);
+    const big = '9007199254740993';
+    await create('ledger', [{ big, amount: '1.10', data: 'x' }]);
+    const found = async (name: string, value: unknown) =>
+      list('ledger', { fields: ['id'], filter: { column: name, op: 'eq', value } });
+    const one = { status: 200, answer: { data: [{ id: 1 }] } };
+
+    await expect(found('big', big)).resolves.toEqual(one);
+    await expect(found('amount', '1.10')).resolves.toEqual(one);
+    await expect(found('data', '"x"')).resolves.toEqual(one);
+    for (const [name, value] of [
+      ['big', '1.5'],
+      ['big', '9223372036854775808'],
+      ['amount', 'much'],
+      ['data', 'x'],
+    ] as const) {
+      await expect(found(name, value)).resolves.toMatchObject(
+        refusal(400, `${name}: compared with a value of the wrong type`),
+      );
+    }
+  });
+
+  it('answers 404 for an id beyond the integers', async () => {
+    await expect(call('GET', '/data/product/3000000000')).resolves.toMatchObject({ status: 404 });
+    await expect(call('GET', '/schema/changes/3000000000')).resolves.toMatchObject({
+      status: 404,
+    });
+  });
+
+  it('refuses text the database cannot hold, before anything stores it', async () => {
+    const zero = 'a\u0000';
+    const bad = refusal(400, 'the text holds a character that cannot be stored');
+    const check = { kind: 'check', condition: { column: 'status', op: 'ne', value: zero } };
+    for (const wanted of [
+      { kind: 'describe', table: 'order', description: zero },
+      { kind: 'add_column', table: 'order', column: column('note', 'text', { default: zero }) },
+      { kind: 'add_constraint', table: 'order', constraint: check },
+    ]) {
+      await expect(plan([wanted])).resolves.toMatchObject(bad);
+    }
+    const filter = { column: 'status', op: 'eq', value: zero };
+    await expect(list('order', { filter })).resolves.toMatchObject(bad);
+    await expect(create('order', [{ status: '\ud800' }])).resolves.toMatchObject(bad);
+    await expect(create('order', [{ [zero]: 1 }])).resolves.toMatchObject(bad);
+    await expect(call('GET', '/data/%00')).resolves.toMatchObject(bad);
+    await expect(call('GET', '/schema/tables/a%00')).resolves.toMatchObject(bad);
+    await expect(create('order', [{ status: '\u{1F600}' }])).resolves.toMatchObject({
+      status: 201,
+    });
+  });
+
+  it('refuses the year 0000, which the database does not have', async () => {
+    await change([
+      {
+        kind: 'create_table',
+        table: 'diary',
+        columns: [column('day', 'date'), column('at', 'datetime')],
+      },
+    ]);
+    for (const [name, value] of [
+      ['day', '0000-01-01'],
+      ['at', '0000-01-01T00:00:00Z'],
+    ] as const) {
+      await expect(create('diary', [{ [name]: value }])).resolves.toMatchObject({
+        status: 400,
+        answer: { error: { fields: [{ path: `0.${name}` }] } },
+      });
+      await expect(
+        list('diary', { filter: { column: name, op: 'eq', value } }),
+      ).resolves.toMatchObject(refusal(400, 'wrong type'));
+    }
+    const added = column('since', 'date', { default: '0000-01-01' });
+    await expect(
+      plan([{ kind: 'add_column', table: 'diary', column: added }]),
+    ).resolves.toMatchObject(refusal(400, 'the default has the wrong type'));
+  });
+
+  it('takes a bigint or decimal default as text, and names a bigint out of range', async () => {
+    const big = '9007199254740993';
+    await expect(
+      change([
+        {
+          kind: 'create_table',
+          table: 'counter',
+          columns: [
+            column('big', 'bigint', { default: big }),
+            column('amount', 'decimal', { default: '1.10' }),
+          ],
+        },
+      ]),
+    ).resolves.toMatchObject({ status: 200 });
+    await create('counter', [{}]);
+    await expect(call('GET', '/data/counter/1')).resolves.toMatchObject({
+      answer: { big, amount: '1.10' },
+    });
+    await expect(create('counter', [{ big: '9223372036854775808' }])).resolves.toMatchObject({
+      status: 400,
+      answer: { error: { fields: [{ path: '0.big' }] } },
+    });
+  });
 });

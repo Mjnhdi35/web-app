@@ -226,11 +226,11 @@ describe.skipIf(url === undefined)('schema changes', () => {
 
   it('leaves nothing half done when a step fails, and records the failure', async () => {
     await apply(shop);
-    // PostgreSQL itself owns the column name "xmin".
+    // The id sequence of "product" holds this name, which only the database knows.
     await expect(
       apply([
         { kind: 'add_column', table: 'product', column: column('colour') },
-        { kind: 'add_column', table: 'product', column: column('xmin') },
+        { kind: 'create_table', table: 'product_id_seq', columns: [] },
       ]),
     ).rejects.toThrow('name');
     await expect(columnsOf('product')).resolves.toEqual(['id', 'title']);
@@ -470,7 +470,7 @@ describe.skipIf(url === undefined)('schema changes', () => {
   it('U6: keeps the state of a failed change readable', async () => {
     await apply(shop);
     await expect(
-      apply([{ kind: 'add_column', table: 'product', column: column('xmin') }]),
+      apply([{ kind: 'create_table', table: 'product_id_seq', columns: [] }]),
     ).rejects.toThrow('name');
     const step: unknown = await trx('sys_change_steps')
       .orderBy('id', 'desc')

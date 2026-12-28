@@ -369,6 +369,9 @@ export function buildTable(source: TableRecords): TableDefinition {
   return { name, columns: [idColumn, ...columns], constraints, indexes, relations };
 }
 
+// PostgreSQL has no year 0000, which ISO 8601 allows.
+const hasYear = (text: string) => !text.startsWith('0000');
+
 /** What a value of this column may be, apart from being missing. */
 export function valueSchema(column: Pick<ColumnModel, 'type' | 'length'>): z.ZodType {
   switch (column.type) {
@@ -379,7 +382,7 @@ export function valueSchema(column: Pick<ColumnModel, 'type' | 'length'>): z.Zod
     case 'decimal':
       return z.number();
     case 'date':
-      return z.iso.date();
+      return z.iso.date().refine(hasYear);
     case 'uuid':
       return z.uuid();
     case 'string':
@@ -391,7 +394,7 @@ export function valueSchema(column: Pick<ColumnModel, 'type' | 'length'>): z.Zod
     case 'json':
       return z.json();
     case 'datetime':
-      return z.iso.datetime({ offset: true });
+      return z.iso.datetime({ offset: true }).refine(hasYear);
   }
 }
 

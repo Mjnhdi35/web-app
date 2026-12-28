@@ -3,7 +3,7 @@ import * as z from '@web-app/zod';
 import { narrowed, type Access, type Grant } from '../security/access.ts';
 import type { Adapter, RecordWriter } from '../database/adapter.ts';
 import { condition } from '../changes/requests.ts';
-import { checkValues } from '../schema/column-types.ts';
+import { checkValues, fits } from '../schema/column-types.ts';
 import type { DefinitionCache } from '../schema/cache.ts';
 import {
   AdapterError,
@@ -19,7 +19,7 @@ import {
   tooManyConditions,
   type Filter,
 } from './filter.ts';
-import { valueSchema, type ColumnModel, type Row, type TableDefinition } from '../schema/types.ts';
+import type { Row, TableDefinition } from '../schema/types.ts';
 
 const MAX_RECORDS = 1000;
 const MAX_DEPTH = 3;
@@ -74,14 +74,6 @@ interface Draft {
   /** The column that receives the id of the record this one was nested in. */
   readonly parentColumn?: string;
   readonly children: Draft[];
-}
-
-function fits(column: ColumnModel, value: unknown): boolean {
-  // A large number may arrive as text, which loses no digit.
-  const digits =
-    column.type === 'bigint' ? /^-?\d+$/ : column.type === 'decimal' ? /^-?\d+(\.\d+)?$/ : null;
-  if (digits !== null && typeof value === 'string') return digits.test(value);
-  return valueSchema(column).safeParse(value).success;
 }
 
 /** Problems with the values of one record; `partial` for an update. */

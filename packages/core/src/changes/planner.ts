@@ -64,6 +64,20 @@ export async function readVersion(reader: SchemaReader): Promise<number> {
 
 const records = (count: number) => `${String(count)} record(s)`;
 
+const textTypes = new Set(['string', 'text']);
+
+/** Whether a condition on the column means the same once every value is converted. */
+function comparesAlike(from: ColumnModel, to: ColumnModel): boolean {
+  if (keepsStorage(from, to) || (textTypes.has(from.type) && textTypes.has(to.type))) return true;
+  if (to.type === 'bigint') return from.type === 'integer';
+  // A decimal without a fixed scale rounds nothing.
+  return (
+    to.type === 'decimal' &&
+    to.scale === null &&
+    (from.type === 'integer' || from.type === 'bigint')
+  );
+}
+
 export async function buildPlan(reader: SchemaReader, changes: readonly Change[]): Promise<Plan> {
   const planned = new Map<string, Table | null>();
   let added = 0;
@@ -112,7 +126,12 @@ export async function buildPlan(reader: SchemaReader, changes: readonly Change[]
     return table;
   };
   const free = async (name: string): Promise<void> => {
-    if (name.startsWith('sys_')) throw new SchemaError(`${name}: names with sys_ are reserved`);
+    for (const prefix of ['sys_', 'pg_']) {
+      // PostgreSQL finds its own `pg_` tables before one of ours with the same name.
+      if (name.startsWith(prefix)) {
+        throw new SchemaError(`${name}: names with ${prefix} are reserved`);
+      }
+    }
     if ((await find(name)) !== null) throw new SchemaError(`${name}: the table already exists`);
   };
   const columnIn = (table: Table, tableName: string, column: string): Column => {
@@ -360,6 +379,12 @@ export async function buildPlan(reader: SchemaReader, changes: readonly Change[]
           throw new SchemaError(`${where}: a relation uses the column`);
         }
         if (retyped) await unfiltered(table, column, where);
+        const inCheck = [...table.constraints.values()].some(
+          (c) => c.kind === 'check' && c.columns.includes(column),
+        );
+        if (retyped && inCheck && !comparesAlike(from, to)) {
+          throw new SchemaError(`${where}: a check uses the column; drop it first`);
+        }
         let lost = 0;
         const data =
           table.origin !== null && column.origin !== null

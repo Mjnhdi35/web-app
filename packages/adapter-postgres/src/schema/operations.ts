@@ -97,7 +97,9 @@ export function schemaWriter(db: Knex): SchemaWriter {
     lockTables: async (names) => {
       for (const name of names) {
         const answer: { rows: { found: boolean }[] } = await db.raw(
-          'select to_regclass(quote_ident(?)) is not null as found',
+          // A sequence or index may hold the name a new table asks for, and cannot be locked.
+          `select exists (select 1 from pg_class
+             where oid = to_regclass(quote_ident(?)) and relkind in ('r', 'p')) as found`,
           [name],
         );
         if (answer.rows[0]?.found === true) {

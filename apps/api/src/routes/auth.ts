@@ -1,5 +1,6 @@
 import { administrator, type AuthService, type Caller, type Principal } from '@web-app/core';
 import express, { Router, type RequestHandler, type Response } from 'express';
+import { refuseBadInput } from '../http/body.ts';
 import { sendError } from '../http/errors.ts';
 
 /** Set by `requireToken` for a session or machine token; the administrator has none. */
@@ -15,7 +16,8 @@ export const callerOf = (response: Response): Caller => principalOf(response) ??
 /** The one route open to a caller without a token, so it reads only a small body. */
 export function signInRoute(auth: AuthService): Router {
   const router = Router();
-  router.post('/auth/sign-in', express.json({ limit: '10kb' }), async (request, response) => {
+  const body = express.json({ limit: '10kb' });
+  router.post('/auth/sign-in', body, refuseBadInput, async (request, response) => {
     const issued = await auth.signIn(request.body);
     if (issued === undefined) sendError(response, 401, 'the email or password is not right');
     else response.json(issued);

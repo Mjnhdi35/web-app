@@ -24,6 +24,31 @@ export function keepsStorage(from: ColumnModel, to: ColumnModel): boolean {
   return false;
 }
 
+const MAX_BIGINT = 2n ** 63n;
+
+/** Whether the column could hold the value. A large number may arrive as text, which loses no digit. */
+export function fits(column: ColumnModel, value: unknown): boolean {
+  if (typeof value === 'string') {
+    if (column.type === 'decimal') return /^-?\d+(\.\d+)?$/.test(value);
+    if (column.type === 'bigint') {
+      return /^-?\d+$/.test(value) && BigInt(value) >= -MAX_BIGINT && BigInt(value) < MAX_BIGINT;
+    }
+  }
+  return valueSchema(column).safeParse(value).success;
+}
+
+/** The database reads the text compared with a `json` column as JSON. */
+function comparable(column: ColumnModel, value: unknown): boolean {
+  if (!fits(column, value)) return false;
+  if (column.type !== 'json' || typeof value !== 'string') return true;
+  try {
+    JSON.parse(value);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
 /** A condition may only compare a column with a value that column could hold. */
 export function checkValues(filter: Filter, column: (name: string) => ColumnModel): void {
   if ('not' in filter) checkValues(filter.not, column);
@@ -33,7 +58,7 @@ export function checkValues(filter: Filter, column: (name: string) => ColumnMode
     const model = column(filter.column);
     if (filter.op === 'is_null') return;
     const values = filter.op === 'in' ? filter.value : [filter.value];
-    if (values.some((value) => !valueSchema(model).safeParse(value).success)) {
+    if (values.some((value) => !comparable(model, value))) {
       throw new SchemaError(`${filter.column}: compared with a value of the wrong type`);
     }
   }

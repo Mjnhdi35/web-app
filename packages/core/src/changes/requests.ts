@@ -1,12 +1,22 @@
 /** The changes a developer can ask for, checked once where they enter the core. */
 import * as z from '@web-app/zod';
 import type { Filter } from '../records/filter.ts';
-import { columnTypes, valueSchema, type ColumnModel } from '../schema/types.ts';
+import { fits } from '../schema/column-types.ts';
+import { columnTypes, type ColumnModel } from '../schema/types.ts';
 import { SchemaError } from '../errors.ts';
 
 const name = z
   .string()
   .regex(/^[a-z][a-z0-9_]{0,62}$/, { error: 'invalid name: use a-z, 0-9 and _' });
+
+// Every PostgreSQL table has these columns already.
+const systemColumns = new Set(['tableoid', 'xmin', 'cmin', 'xmax', 'cmax', 'ctid']);
+const columnName = name.refine((value) => !systemColumns.has(value), {
+  error: 'the name is reserved by the database',
+});
+
+/** One query takes a limited number of parameters. */
+const MAX_IN_VALUES = 1000;
 
 const size = {
   length: z.int().min(1).max(10_485_760).optional(),
@@ -17,7 +27,7 @@ const size = {
 const description = z.string().max(1000);
 
 const columnSpec = z.strictObject({
-  name,
+  name: columnName,
   description: description.optional(),
   unique: z.boolean().optional(),
   type: z.enum(columnTypes),
@@ -34,7 +44,11 @@ export const condition: z.ZodType<Filter> = z.lazy(() =>
     z.strictObject({ or: z.array(condition).min(1) }),
     z.strictObject({ not: condition }),
     z.strictObject({ column: name, op: z.literal('is_null'), value: z.boolean() }),
-    z.strictObject({ column: name, op: z.literal('in'), value: z.array(scalar).min(1) }),
+    z.strictObject({
+      column: name,
+      op: z.literal('in'),
+      value: z.array(scalar).min(1).max(MAX_IN_VALUES),
+    }),
     z.strictObject({
       column: name,
       op: z.enum(['eq', 'ne', 'gt', 'gte', 'lt', 'lte']),
@@ -55,7 +69,7 @@ const requestedChange = z.discriminatedUnion('kind', [
   z.strictObject({ kind: z.literal('rename_table'), table: name, to: name }),
   z.strictObject({ kind: z.literal('delete_table'), table: name }),
   z.strictObject({ kind: z.literal('add_column'), table: name, column: columnSpec }),
-  z.strictObject({ kind: z.literal('rename_column'), table: name, column: name, to: name }),
+  z.strictObject({ kind: z.literal('rename_column'), table: name, column: name, to: columnName }),
   z.strictObject({ kind: z.literal('delete_column'), table: name, column: name }),
   // What is left out stays as it is; `default: null` removes the default.
   z.strictObject({
@@ -197,7 +211,7 @@ export function parseChanges(changes: readonly unknown[]): Change[] {
 }
 
 function checked(column: ColumnModel): ColumnModel {
-  if (column.default !== null && !valueSchema(column).safeParse(column.default).success) {
+  if (column.default !== null && !fits(column, column.default)) {
     throw new SchemaError(`${column.name}: the default has the wrong type`);
   }
   return column;

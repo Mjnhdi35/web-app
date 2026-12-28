@@ -2,6 +2,7 @@ import type { AuthService } from '@web-app/core';
 import express, { type Express } from 'express';
 import { onlyAdministrator, ownRoutes, signInRoute } from '../routes/auth.ts';
 import { requireToken } from './auth.ts';
+import { refuseBadInput } from './body.ts';
 import { handleError, notFound } from './errors.ts';
 import { logRequests } from './request-log.ts';
 
@@ -30,6 +31,7 @@ export function createApp(
   app.use(requireToken(adminToken, auth));
   // After the token, so that a stranger's body is never read.
   app.use(express.json({ limit: '1mb' }));
+  app.use(refuseBadInput);
   if (auth !== undefined) app.use(ownRoutes(auth));
   app.use(onlyAdministrator);
   addRoutes?.(app);
