@@ -34,6 +34,10 @@ export const equals = (column: string, value: number | string): Filter => ({
   value,
 });
 
+/** The columns a developer added to a system table. */
+export const ownColumns = (table: TableDefinition) =>
+  table.columns.filter((c) => !c.identity && c.system !== true);
+
 export async function tableOf(
   definitions: DefinitionCache,
   name: string,

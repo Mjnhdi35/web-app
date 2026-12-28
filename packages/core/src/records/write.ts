@@ -85,7 +85,7 @@ function fits(column: ColumnModel, value: unknown): boolean {
 }
 
 /** Problems with the values of one record; `partial` for an update. */
-function problems(
+export function problems(
   definition: TableDefinition,
   values: Row,
   path: (field: string) => string,

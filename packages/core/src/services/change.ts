@@ -7,6 +7,7 @@ import { buildPlan, readVersion, type Plan } from '../changes/planner.ts';
 import type { DefinitionCache } from '../schema/cache.ts';
 import { listRows, readRows, systemTable } from '../schema/system-records.ts';
 import { CHANGE_STEPS, CHANGES, type Row } from '../schema/types.ts';
+import { USERS } from '../security/identity.ts';
 import { requireAdministrator, type Caller } from '../security/access.ts';
 
 /** Only the changes and the version are used; everything else is worked out again. */
@@ -28,7 +29,7 @@ function tablesOf(changes: readonly Change[]): string[] {
     ...(change.kind === 'add_many_to_many' ? [change.through] : []),
   ]);
   // One order for everyone, so two lockers cannot wait for each other.
-  return [...new Set(names)].filter((name) => !name.startsWith('sys_')).sort();
+  return [...new Set(names)].filter((name) => name === USERS || !name.startsWith('sys_')).sort();
 }
 
 export class ChangeService {

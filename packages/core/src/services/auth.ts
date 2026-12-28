@@ -11,6 +11,7 @@ import {
   equals,
   findOne,
   newToken,
+  ownColumns,
   parse,
   password,
   SESSIONS,
@@ -32,6 +33,8 @@ export interface User {
   readonly id: number;
   readonly email: string;
   readonly disabled: boolean;
+  /** The fields a developer added; absent while there are none. */
+  readonly fields?: Row;
 }
 
 export interface AuthOptions {
@@ -114,10 +117,14 @@ export class AuthService {
         ? undefined
         : await this.#findOne(USERS, equals('id', caller.userId));
     if (row === undefined) throw new SchemaError('the administrator is no user', 'not_found');
+    const own = ownColumns(await this.#tableOf(USERS));
     return {
       id: Number(row['id']),
       email: String(row['email']),
       disabled: row['disabled'] === true,
+      ...(own.length === 0
+        ? {}
+        : { fields: Object.fromEntries(own.map((c) => [c.name, row[c.name]])) }),
     };
   }
 
