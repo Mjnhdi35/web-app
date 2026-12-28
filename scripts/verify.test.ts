@@ -116,6 +116,14 @@ describe('require-verify hook', () => {
     expect(stop().stdout).toBe('');
   });
 
+  it('keeps a pass when only documents change after it', () => {
+    write('apps/a.ts', 'export const a = 2;\n');
+    markVerified(root);
+    write('docs/note.md', 'x');
+    write('apps/README.md', 'x');
+    expect(stop().stdout).toBe('');
+  });
+
   it('does not block twice in a row', () => {
     write('apps/a.ts', 'export const a = 2;\n');
     const result = stop({ stop_hook_active: true });

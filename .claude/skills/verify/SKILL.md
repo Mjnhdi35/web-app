@@ -47,11 +47,13 @@ While fixing, run the narrow command, then `verify` again:
 
 Fix the cause. A skipped test, a looser rule, an `eslint-disable` added to silence an error, or a hand-written `.logs/verified` makes the check pass without the work being right. If a check itself looks wrong, say so and ask.
 
-## A pass goes stale
+## When to run it
 
-`verify` records a hash of every tracked and new file. Any later edit, including formatting or a document, means the pass no longer describes the tree: run it again before reporting. The Stop hook only blocks when code changed, so its silence after a document edit is not proof.
+Run it once, when the code of the task is finished. Do not run any check when no code changed since the last pass: answering a question, editing documents, committing what already passed or repeating a report needs none. While working, run only the narrow command for what you changed.
 
-A temporary file made for an experiment counts too. Keep scripts out of the repository: `lint` also reads `.logs/`, so a `.mjs` left there fails it. If one is in the tree, ask before deleting it, then verify.
+`verify` records a hash of the code files. A later edit to code, including formatting, means the pass no longer describes the tree: run it again before reporting. A document edit does not; after one, `pnpm exec prettier --check <files>` is enough, and CI checks the rest.
+
+A temporary file made for an experiment counts too when it is in a code folder. Keep scripts out of the repository: `lint` also reads `.logs/`, so a `.mjs` left there fails it. If one is in the tree, ask before deleting it, then verify.
 
 ## Runtime behaviour
 
