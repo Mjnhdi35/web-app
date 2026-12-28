@@ -18,7 +18,7 @@
 
 ## Report
 
-Run `pnpm run verify` once on the final tree; the `verify` skill covers failures, stale results and the runtime check. A required check that was not run means the work is not done: say that first.
+Run `pnpm run verify` once on the finished code, and no check at all when no code changed since the last pass; the `verify` skill covers failures, stale results and the runtime check. A required check that was not run means the work is not done: say that first.
 
 A change to code is reported with:
 

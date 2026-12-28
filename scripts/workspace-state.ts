@@ -20,19 +20,24 @@ function gitPaths(root: string, ...args: string[]): string[] {
   return execFileSync('git', args, { cwd: root, encoding: 'utf8' }).split('\0').filter(Boolean);
 }
 
+function isCode(path: string): boolean {
+  return codeFiles.has(path) || (codeDirs.test(path) && !path.endsWith('.md'));
+}
+
 /** Code files that differ from HEAD, including new ones. */
 export function changedCode(root: string): string[] {
   const paths = [
     ...gitPaths(root, 'diff', '--name-only', '-z', 'HEAD'),
     ...gitPaths(root, 'ls-files', '-z', '--others', '--exclude-standard'),
   ];
-  return paths.filter((p) => codeFiles.has(p) || (codeDirs.test(p) && !p.endsWith('.md')));
+  return paths.filter(isCode);
 }
 
 function hashWorkspace(root: string): string {
   const hash = createHash('sha256');
   const paths = gitPaths(root, 'ls-files', '-z', '--cached', '--others', '--exclude-standard');
-  for (const path of paths.sort()) {
+  // Only code, so that editing a document does not ask for the tests again.
+  for (const path of paths.filter(isCode).sort()) {
     const file = join(root, path);
     if (existsSync(file)) hash.update(`${path}\0`).update(readFileSync(file)).update('\0');
   }
