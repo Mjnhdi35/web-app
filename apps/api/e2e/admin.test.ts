@@ -80,6 +80,21 @@ describe.skipIf(url === undefined)('signing in to the admin', () => {
     await operator.users.create({ email: 'bob@example.test', password });
     const role = await operator.roles.create({ name: 'owner', administrator: true });
     await operator.users.setRole(owner, role);
+    const column = (name: string, type: string, nullable = true) => ({ name, type, nullable });
+    const plan = await operator.schema.plan([
+      {
+        kind: 'create_table',
+        table: 'product',
+        columns: [
+          column('title', 'string', false),
+          column('price', 'decimal'),
+          column('stock', 'integer'),
+          column('active', 'boolean'),
+          column('released', 'datetime'),
+        ],
+      },
+    ]);
+    await operator.schema.apply(plan);
 
     const port = await freePort();
     // `localhost`: the browser accepts a `Secure` cookie from it over http.
@@ -103,6 +118,8 @@ describe.skipIf(url === undefined)('signing in to the admin', () => {
   beforeEach(async () => {
     if (browser === undefined) throw new Error('no browser');
     context = await browser.newContext({ baseURL: base });
+    // Below the timeout of the test, so a failure names the step it waited on.
+    context.setDefaultTimeout(8000);
     page = await context.newPage();
   });
 
@@ -173,6 +190,84 @@ describe.skipIf(url === undefined)('signing in to the admin', () => {
     await expect(call('/session', foreign)).resolves.toMatchObject({ status: 403 });
     const signedIn = await call('/session', { method: 'POST' });
     expect(signedIn).toEqual({ status: 204, text: '' });
+  });
+
+  const openProducts = async () => {
+    await signIn('ann@example.test', password);
+    await page.getByRole('link', { name: 'product' }).click();
+    await page.getByRole('heading', { name: 'product' }).waitFor();
+  };
+  // A page that was left stays in the document, hidden.
+  const input = (label: string) => page.getByLabel(label).filter({ visible: true });
+  const cell = (text: string) => page.getByRole('cell', { name: text, exact: true });
+
+  it('adds a record and shows it in the list, then changes and deletes it', async () => {
+    await openProducts();
+    await page.getByRole('button', { name: 'New record' }).click();
+    await input('title').fill('Green tea');
+    await input('price').fill('4.50');
+    await input('active').selectOption('true');
+    await input('released').fill('2026-03-04T09:30');
+    await page.getByRole('button', { name: 'Save' }).click();
+
+    await cell('Green tea').waitFor();
+    await cell('4.50').waitFor();
+    await cell('2026-03-04T09:30:00.000').waitFor();
+
+    await page.getByRole('button', { name: 'Edit' }).click();
+    await input('title').fill('Black tea');
+    await page.getByRole('button', { name: 'Save' }).click();
+    await cell('Black tea').waitFor();
+    // A second new record starts empty.
+    await page.getByRole('button', { name: 'New record' }).click();
+    await page.getByRole('heading', { name: 'New product' }).waitFor();
+    await expect(input('title').inputValue()).resolves.toBe('');
+    await page.getByRole('button', { name: 'Cancel' }).click();
+    await cell('Black tea').waitFor();
+    // What was not touched keeps its value.
+    await cell('4.50').waitFor();
+
+    page.on('dialog', (dialog) => void dialog.accept());
+    await page.getByRole('button', { name: 'Delete' }).click();
+    await page.getByText('0 records, page 1 of 1').waitFor();
+  });
+
+  it('shows the error on the field and keeps the form', async () => {
+    await openProducts();
+    await page.getByRole('button', { name: 'New record' }).click();
+    await input('stock').fill('many');
+    await page.getByRole('button', { name: 'Save' }).click();
+
+    await page.getByText('is required').waitFor();
+    await page.getByText('must be of type integer').waitFor();
+    await expect(input('title').getAttribute('aria-invalid')).resolves.toBe('true');
+    expect(new URL(page.url()).pathname).toBe('/content/product/new');
+  });
+
+  it('sorts, filters and pages on the server', async () => {
+    const operator = createClient({ baseUrl: apiUrl, token: adminToken });
+    const titles = Array.from({ length: 25 }, (_, index) => `item ${String(index + 10)}`);
+    await operator.records.create(
+      'product',
+      titles.map((title) => ({ title })),
+    );
+    await openProducts();
+    await page.getByText('25 records, page 1 of 2').waitFor();
+
+    await page.getByRole('button', { name: 'Next' }).click();
+    await page.getByText('25 records, page 2 of 2').waitFor();
+    await page.getByRole('button', { name: 'title', exact: true }).click();
+    await cell('item 10').waitFor();
+    await page.getByRole('button', { name: 'title', exact: true }).click();
+    await cell('item 34').waitFor();
+
+    await page.getByLabel('Filter field').selectOption('title');
+    await page.getByLabel('Filter operator').selectOption('contains');
+    await page.getByLabel('Filter value').fill('item 2');
+    await page.getByRole('button', { name: 'Filter', exact: true }).click();
+    await page.getByText('10 records, page 1 of 1').waitFor();
+    // A filter value stays out of the address.
+    expect(page.url()).not.toContain('item');
   });
 
   it('asks to sign in again when the session was ended elsewhere', async () => {

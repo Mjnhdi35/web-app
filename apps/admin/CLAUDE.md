@@ -18,3 +18,4 @@ This Next.js version may differ from what you remember. Before writing code, rea
 The `next-dev-loop` skill checks a change in a running app. It needs the `agent-browser` command, which is not installed; ask the owner first.
 
 - `e2e/` opens the built app in the installed Chrome, or Edge on Windows (`BROWSER_CHANNEL` picks another).
+- Records are `components/records.tsx` (TanStack Table) and `record-form.tsx` (TanStack Form); they call the API through `lib/client.ts`. Page and sort live in the address, filter values never do.

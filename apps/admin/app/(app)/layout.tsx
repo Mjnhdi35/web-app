@@ -1,5 +1,7 @@
 import { Container } from '@web-app/ui/components/container';
 import { Suspense, type ReactNode } from 'react';
+import Link from 'next/link';
+import { Providers } from '../../components/providers';
 import { currentAdministrator } from '../../lib/current-user';
 import { SignOutButton } from './sign-out-button';
 
@@ -9,7 +11,9 @@ async function Frame({ children }: { readonly children: ReactNode }) {
     <>
       <header className="border-b">
         <Container className="flex flex-wrap items-center justify-between gap-2 py-3">
-          <strong>Admin</strong>
+          <Link href="/" className="font-semibold">
+            Admin
+          </Link>
           <div className="flex items-center gap-3 text-sm">
             <span>{user.email}</span>
             <SignOutButton />
@@ -17,7 +21,7 @@ async function Frame({ children }: { readonly children: ReactNode }) {
         </Container>
       </header>
       <Container render={<main />} className="py-6">
-        {children}
+        <Providers>{children}</Providers>
       </Container>
     </>
   );
