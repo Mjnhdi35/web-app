@@ -270,6 +270,97 @@ describe.skipIf(url === undefined)('signing in to the admin', () => {
     expect(page.url()).not.toContain('item');
   });
 
+  const open = async (link: string, heading: string) => {
+    await signIn('ann@example.test', password);
+    await page.getByRole('link', { name: link, exact: true }).click();
+    await page.getByRole('heading', { name: heading, exact: true }).waitFor();
+  };
+  // By role, so a form of a page that was left is not found.
+  const form = (name: string) => page.getByRole('form', { name });
+  const plan = () => page.getByRole('region', { name: 'Plan' });
+  const apply = async () => {
+    await plan().getByRole('button', { name: 'Apply' }).click();
+    await plan().waitFor({ state: 'detached' });
+  };
+
+  it('makes a table and a field, and deletes data only after it is accepted', async () => {
+    await open('Data model', 'Data model');
+    await form('New table').getByLabel('Table name').fill('tag');
+    await form('New table').getByRole('button', { name: 'Plan' }).click();
+    await plan().getByText('create table: tag').waitFor();
+    await apply();
+    await page.getByRole('link', { name: 'tag', exact: true }).click();
+
+    await form('New field').getByLabel('Field name').fill('label');
+    await form('New field').getByLabel('Type').selectOption('string');
+    await form('New field').getByLabel('May be empty').check();
+    await form('New field').getByRole('button', { name: 'Plan' }).click();
+    await plan().getByText('add column: tag.label').waitFor();
+    await apply();
+    await cell('label').waitFor();
+
+    const operator = createClient({ baseUrl: apiUrl, token: adminToken });
+    await operator.records.create('tag', [{ label: 'green' }]);
+    await page.getByRole('button', { name: 'Delete field label' }).click();
+    await plan().getByText('loses data: 1 values').waitFor();
+    const confirm = plan().getByRole('button', { name: 'Apply' });
+    await expect(confirm.isDisabled()).resolves.toBe(true);
+    await plan().getByLabel('I accept losing this data').check();
+    await apply();
+    await cell('label').waitFor({ state: 'detached' });
+    const table = await operator.schema.table('tag');
+    expect(table.columns.map((column) => column.name)).not.toContain('label');
+  });
+
+  it('plans again when the schema changed after the plan was made', async () => {
+    await open('Data model', 'Data model');
+    await form('New table').getByLabel('Table name').fill('note');
+    await form('New table').getByRole('button', { name: 'Plan' }).click();
+    await plan().getByText('create table: note').waitFor();
+    const operator = createClient({ baseUrl: apiUrl, token: adminToken });
+    await operator.schema.apply(
+      await operator.schema.plan([{ kind: 'create_table', table: 'other', columns: [] }]),
+    );
+
+    await plan().getByRole('button', { name: 'Apply' }).click();
+    await plan().getByRole('button', { name: 'Plan again' }).click();
+    await apply();
+    await page.getByRole('link', { name: 'note', exact: true }).waitFor();
+  });
+
+  it('gives a new user a role and a token that may do what the role grants', async () => {
+    await open('Roles', 'Roles');
+    await form('New role').getByLabel('Role name').fill('reader');
+    await form('New role').getByRole('button', { name: 'Create role' }).click();
+    await page.getByRole('link', { name: 'reader', exact: true }).click();
+    await form('Grant').getByLabel('Table').selectOption('product');
+    await form('Grant').getByLabel('Action').selectOption('read');
+    await form('Grant').getByRole('button', { name: 'Grant' }).click();
+    await cell('read').waitFor();
+
+    await page.getByRole('link', { name: 'Users', exact: true }).click();
+    await form('New user').getByLabel('Email').fill('carol@example.test');
+    await form('New user').getByLabel('Password').fill(password);
+    await form('New user').getByRole('button', { name: 'Create user' }).click();
+    const row = page.getByRole('row').filter({ hasText: 'carol@example.test' });
+    await row.getByRole('combobox').selectOption({ label: 'reader' });
+    await row.getByRole('button', { name: 'Manage' }).click();
+    await form('New token').getByLabel('Token name').fill('site');
+    await form('New token').getByRole('button', { name: 'Issue token' }).click();
+    const token = (await page.getByRole('status').locator('code').textContent()) ?? '';
+
+    const carol = createClient({ baseUrl: apiUrl, token });
+    await expect(carol.records.query('product', { limit: 1 })).resolves.toBeDefined();
+    await expect(carol.records.create('product', [{ title: 'no' }])).rejects.toMatchObject({
+      status: 403,
+    });
+    await page.getByRole('button', { name: 'Revoke' }).click();
+    await page.getByRole('button', { name: 'Revoke' }).waitFor({ state: 'detached' });
+    await expect(carol.records.query('product', { limit: 1 })).rejects.toMatchObject({
+      status: 401,
+    });
+  });
+
   it('asks to sign in again when the session was ended elsewhere', async () => {
     await signIn('ann@example.test', password);
     await page.getByText('ann@example.test').waitFor();

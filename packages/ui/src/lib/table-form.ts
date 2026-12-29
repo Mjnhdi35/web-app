@@ -1,0 +1,51 @@
+/** A form made from the description of a table that the API gives. */
+import { displayText, editableFields, inputKind, readInput, type InputKind } from '@web-app/fields';
+import type { Field, Table } from '@web-app/sdk';
+import type { Control, FormField, Texts } from './form-model.ts';
+
+const controls: Readonly<Record<InputKind, Control>> = {
+  text: 'text',
+  textarea: 'textarea',
+  number: 'number',
+  switch: 'boolean',
+  date: 'date',
+  datetime: 'datetime',
+  json: 'textarea',
+  reference: 'number',
+};
+
+/** `datetime-local` speaks in the time of the browser, without an offset. */
+function toLocal(value: string): string {
+  const date = new Date(value);
+  const shifted = new Date(date.getTime() - date.getTimezoneOffset() * 60_000);
+  return shifted.toISOString().slice(0, 23);
+}
+
+export function textOf(field: Field, table: Table, value: unknown): string {
+  const text = displayText(field, value);
+  return inputKind(field, table) === 'datetime' && text !== '' ? toLocal(text) : text;
+}
+
+function read(field: Field, table: Table, text: string) {
+  if (text === '') return readInput(field, field.nullable ? null : '');
+  if (field.type === 'boolean') return readInput(field, text === 'true');
+  if (inputKind(field, table) !== 'datetime') return readInput(field, text);
+  const date = new Date(text);
+  return readInput(field, Number.isNaN(date.getTime()) ? text : date.toISOString());
+}
+
+/** `creating` marks what a new record cannot do without. */
+export function tableFields(table: Table, { creating = false } = {}): FormField[] {
+  return editableFields(table).map((field) => ({
+    name: field.name,
+    control: controls[inputKind(field, table)],
+    required: creating && !field.nullable && field.default === null,
+    ...(field.description === undefined ? {} : { help: field.description }),
+    read: (text) => read(field, table, text),
+  }));
+}
+
+export const tableTexts = (table: Table, record: Readonly<Record<string, unknown>>): Texts =>
+  Object.fromEntries(
+    editableFields(table).map((field) => [field.name, textOf(field, table, record[field.name])]),
+  );

@@ -10,7 +10,7 @@ export default async function Home() {
     <div className="grid gap-4">
       <h1 className="text-lg font-semibold">Content</h1>
       {names.length === 0 ? (
-        <p>There is no table yet. Make one with the schema API.</p>
+        <p>There is no table yet. Make one under Data model.</p>
       ) : (
         <ul className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
           {names.map((name) => (

@@ -17,6 +17,7 @@
     "app",
     "e2e",
     "components",
+    "hooks",
     "lib",
     "proxy.ts",
     "instrumentation.ts",

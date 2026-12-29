@@ -11,9 +11,14 @@ async function Frame({ children }: { readonly children: ReactNode }) {
     <>
       <header className="border-b">
         <Container className="flex flex-wrap items-center justify-between gap-2 py-3">
-          <Link href="/" className="font-semibold">
-            Admin
-          </Link>
+          <nav className="flex flex-wrap items-center gap-4 text-sm">
+            <Link href="/" className="font-semibold">
+              Admin
+            </Link>
+            <Link href="/model">Data model</Link>
+            <Link href="/users">Users</Link>
+            <Link href="/roles">Roles</Link>
+          </nav>
           <div className="flex items-center gap-3 text-sm">
             <span>{user.email}</span>
             <SignOutButton />

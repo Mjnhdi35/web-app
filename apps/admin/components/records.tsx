@@ -1,32 +1,19 @@
 'use client';
 
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { createColumnHelper, tableFeatures, useTable } from '@tanstack/react-table';
 import { editableFields, readInput } from '@web-app/fields';
 import type { Field, Table as Definition } from '@web-app/sdk';
 import { Button } from '@web-app/ui/components/button';
+import { DataTable } from '@web-app/ui/components/data-table';
 import { Input } from '@web-app/ui/components/input';
-import {
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from '@web-app/ui/components/table';
+import { Select } from '@web-app/ui/components/select';
+import { textOf } from '@web-app/ui/lib/table-form';
 import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { useMemo, useState, type SyntheticEvent } from 'react';
 import { api } from '../lib/client';
-import { textOf } from '../lib/record-inputs';
-import { Select } from './select';
 
 const PAGE = 20;
-const features = tableFeatures({});
-type Row = Record<string, unknown>;
-const helper = createColumnHelper<typeof features, Row>();
-const none: Row[] = [];
-
 const operators = {
   eq: 'is',
   ne: 'is not',
@@ -87,17 +74,13 @@ export function Records({ definition }: { readonly definition: Definition }) {
 
   const columns = useMemo(
     () =>
-      helper.columns(
-        fields.map((field) =>
-          helper.accessor((row) => textOf(field, definition, row[field.name]), {
-            id: field.name,
-            header: field.name,
-          }),
-        ),
-      ),
+      fields.map((field) => ({
+        id: field.name,
+        cell: (row: Readonly<Record<string, unknown>>) =>
+          textOf(field, definition, row[field.name]),
+      })),
     [definition, fields],
   );
-  const table = useTable({ features, columns, data: found.data?.data ?? none });
 
   function applyFilter(event: SyntheticEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -158,72 +141,40 @@ export function Records({ definition }: { readonly definition: Definition }) {
           {failure}
         </p>
       )}
-      <Table>
-        <TableHeader>
-          {table.getHeaderGroups().map((group) => (
-            <TableRow key={group.id}>
-              {group.headers.map((header) => (
-                <TableHead
-                  key={header.id}
-                  aria-sort={
-                    header.column.id === sort
-                      ? descending
-                        ? 'descending'
-                        : 'ascending'
-                      : undefined
-                  }
-                >
-                  <button
-                    type="button"
-                    className="font-medium"
-                    onClick={() => {
-                      const same = header.column.id === sort;
-                      show({ page: 1, sort: header.column.id, descending: same && !descending });
-                    }}
-                  >
-                    <table.FlexRender header={header} />
-                  </button>
-                </TableHead>
-              ))}
-              <TableHead>
-                <span className="sr-only">Actions</span>
-              </TableHead>
-            </TableRow>
-          ))}
-        </TableHeader>
-        <TableBody>
-          {table.getRowModel().rows.map((row) => {
-            const id = Number(row.original['id']);
-            return (
-              <TableRow key={row.id}>
-                {row.getAllCells().map((cell) => (
-                  <TableCell key={cell.id} className="max-w-64 truncate">
-                    <table.FlexRender cell={cell} />
-                  </TableCell>
-                ))}
-                <TableCell className="text-right">
-                  <Button
-                    variant="ghost"
-                    render={<Link href={`${path}/${String(id)}`} />}
-                    nativeButton={false}
-                  >
-                    Edit
-                  </Button>
-                  <Button
-                    variant="ghost"
-                    disabled={remove.isPending}
-                    onClick={() => {
-                      if (window.confirm(`Delete record ${String(id)}?`)) remove.mutate(id);
-                    }}
-                  >
-                    Delete
-                  </Button>
-                </TableCell>
-              </TableRow>
-            );
-          })}
-        </TableBody>
-      </Table>
+      <DataTable
+        columns={columns}
+        rows={found.data?.data}
+        sort={{
+          column: sort,
+          descending,
+          onSort: (column, down) => {
+            show({ page: 1, sort: column, descending: down });
+          },
+        }}
+        actions={(row) => {
+          const id = Number(row['id']);
+          return (
+            <>
+              <Button
+                variant="ghost"
+                render={<Link href={`${path}/${String(id)}`} />}
+                nativeButton={false}
+              >
+                Edit
+              </Button>
+              <Button
+                variant="ghost"
+                disabled={remove.isPending}
+                onClick={() => {
+                  if (window.confirm(`Delete record ${String(id)}?`)) remove.mutate(id);
+                }}
+              >
+                Delete
+              </Button>
+            </>
+          );
+        }}
+      />
       <div className="flex flex-wrap items-center gap-3 text-sm">
         <span>
           {found.isPending
