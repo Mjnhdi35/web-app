@@ -1,6 +1,7 @@
-/** The users and machine tokens the administrator manages (ADR 0006). */
+/** The model of the users: what the administrator does with them and their tokens (ADR 0006). */
 import { z } from '@web-app/validation';
 import type { Adapter } from '../database/adapter.ts';
+import { ModelService, type ModelDependencies } from '../records/model.ts';
 import type { DefinitionCache } from '../schema/cache.ts';
 import { SchemaError, ValidationError } from '../errors.ts';
 import { problems } from '../records/write.ts';
@@ -45,13 +46,15 @@ const tokenRequest = z.strictObject({
   expiresAt: z.iso.datetime({ offset: true }).optional(),
 });
 
-export class UserService {
+export class UsersModel extends ModelService {
   readonly #adapter: Adapter;
   readonly #definitions: DefinitionCache;
 
-  constructor({ adapter, definitions }: { adapter: Adapter; definitions: DefinitionCache }) {
-    this.#adapter = adapter;
-    this.#definitions = definitions;
+  constructor(dependencies: ModelDependencies) {
+    const { adapter, definitions, access } = dependencies;
+    super({ table: USERS, adapter, definitions, access });
+    this.#adapter = dependencies.adapter;
+    this.#definitions = dependencies.definitions;
   }
 
   /** The inputs are checked here, so they may come straight from a request. */

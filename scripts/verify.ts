@@ -56,7 +56,7 @@ export function runSteps(steps: Step[], root: string): { passed: boolean; report
 if (import.meta.main) {
   const root = process.cwd();
   const before = hashWorkspace(root);
-  const names = ['format:check', 'lint', 'typecheck', 'test', 'build', 'smoke', 'e2e'];
+  const names = ['format:check', 'lint', 'typecheck', 'build', 'test:built', 'smoke', 'e2e'];
   const { passed, report } = runSteps(
     // ":" is not allowed in a Windows file name.
     names.map((n) => ({ name: n.replace(':', '-'), command: `pnpm run ${n}` })),

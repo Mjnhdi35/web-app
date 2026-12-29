@@ -23,7 +23,7 @@ export async function smoke(nodeArgs: string[], timeoutMs = 10_000): Promise<str
       ...process.env,
       PORT: String(port),
       ADMIN_TOKEN: randomBytes(32).toString('hex'),
-      // Nothing is read for /health, so the address need not answer.
+      // The built API reads its system tables before it listens: a migrated database is needed.
       DATABASE_URL: process.env['DATABASE_URL'] ?? 'postgres://smoke:smoke@127.0.0.1:1/smoke',
     },
     stdio: ['ignore', 'ignore', 'pipe'],

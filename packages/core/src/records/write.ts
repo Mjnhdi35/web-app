@@ -19,6 +19,7 @@ import {
   tooManyConditions,
   type Filter,
 } from './filter.ts';
+import { outsideBounds } from '../schema/bounds.ts';
 import type { Row, TableDefinition } from '../schema/types.ts';
 
 const MAX_RECORDS = 1000;
@@ -95,6 +96,9 @@ export function problems(
     } else if (!fits(column, value)) {
       const limit = column.length === null ? '' : ` of at most ${String(column.length)} characters`;
       report(field, `must be of type ${column.type}${limit}`);
+    } else {
+      const outside = outsideBounds(column, value);
+      if (outside !== undefined) report(field, outside);
     }
   }
   if (!partial) {

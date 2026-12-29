@@ -1,6 +1,8 @@
 import { readFile } from 'node:fs/promises';
-import { parseSchema, TABLES } from '@web-app/core';
+import { FIELDS, parseSchema, TABLES } from '@web-app/core';
 import type { Knex } from 'knex';
+import { addBounds } from './add-bounds.ts';
+import { addFloat } from './add-float.ts';
 import { addSystemTables, type Records } from './add-system-tables.ts';
 import { createSystemTables } from '../schema/create-tables.ts';
 
@@ -55,12 +57,43 @@ export const migrations: readonly Migration[] = [
       await addSystemTables(db, existing, await recordsOf('003-roles'));
     },
   },
+  { name: '004-field-bounds', up: addBounds },
+  { name: '005-float', up: addFloat },
 ];
+
+const HISTORY = 'sys_migrations';
+
+/**
+ * Unreleased versions wrote other tables under the same migration names, so the history
+ * alone would call such a database current. Nothing converts it.
+ */
+async function refuseOlderModel(db: Knex): Promise<void> {
+  if (!(await db.schema.hasTable(HISTORY)) || !(await db.schema.hasTable(TABLES))) return;
+  if (await db.schema.hasTable(FIELDS)) return;
+  const first: unknown = await db(HISTORY).where({ name: migrations[0]?.name }).first('name');
+  if (first === undefined) return;
+  throw new Error(
+    'the database was made by an older, unreleased version and cannot be upgraded; use a new database',
+  );
+}
+
+/** Asks without Knex's migrator, which creates its tables even to list them. */
+export async function pendingMigrations(
+  db: Knex,
+  all: readonly Migration[] = migrations,
+): Promise<string[]> {
+  await refuseOlderModel(db);
+  const applied: unknown[] = (await db.schema.hasTable(HISTORY))
+    ? await db(HISTORY).pluck('name')
+    : [];
+  return all.map((migration) => migration.name).filter((name) => !applied.includes(name));
+}
 
 /** Runs what has not run yet and returns the names. Knex locks out a second run. */
 export async function migrate(db: Knex, all: readonly Migration[] = migrations): Promise<string[]> {
+  await refuseOlderModel(db);
   const result: unknown = await db.migrate.latest({
-    tableName: 'sys_migrations',
+    tableName: HISTORY,
     migrationSource: {
       getMigrations: () => Promise.resolve([...all]),
       getMigrationName: (migration: Migration) => migration.name,

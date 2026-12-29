@@ -2,7 +2,7 @@ import knex from 'knex';
 import { describe, expect, it, vi } from 'vitest';
 import { createSandbox } from './testing.ts';
 
-vi.mock('../migrate/migrate.ts', () => ({
+vi.mock(import('../migrate/migrate.ts'), () => ({
   migrate: () => Promise.reject(new Error('broken migration')),
 }));
 

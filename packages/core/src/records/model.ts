@@ -1,0 +1,59 @@
+/** One table served from its model (ADR 0015). A subclass adds what only its table has. */
+import type { Adapter } from '../database/adapter.ts';
+import { SchemaError } from '../errors.ts';
+import type { DefinitionCache } from '../schema/cache.ts';
+import type { Row } from '../schema/types.ts';
+import type { AccessCheck } from '../security/access-check.ts';
+import type { Caller } from '../security/access.ts';
+import { createQueries, type Queries } from './query.ts';
+import { createWriter, type Target, type WriteHooks, type Writer } from './write.ts';
+
+export interface ModelDependencies {
+  readonly adapter: Adapter;
+  readonly definitions: DefinitionCache;
+  readonly access: AccessCheck;
+  readonly hooks?: WriteHooks;
+}
+
+export interface ModelParts extends ModelDependencies {
+  readonly table: string;
+}
+
+export class ModelService {
+  readonly table: string;
+  readonly #queries: Queries;
+  readonly #writer: Writer;
+  readonly #access: AccessCheck;
+
+  constructor({ table, adapter, definitions, access, hooks = {} }: ModelParts) {
+    this.table = table;
+    this.#queries = createQueries(adapter, definitions);
+    this.#writer = createWriter(adapter, definitions, hooks);
+    this.#access = access;
+  }
+
+  /** `query` is checked here, so it may come straight from a request. */
+  async list(caller: Caller, query: unknown = {}): Promise<Row[]> {
+    return this.#queries.find(this.table, query, this.#access.for(caller));
+  }
+
+  async get(caller: Caller, id: number): Promise<Row> {
+    const [record] = await this.list(caller, {
+      filter: { column: 'id', op: 'eq', value: id },
+    });
+    if (record === undefined) throw new SchemaError('no record with that id', 'not_found');
+    return record;
+  }
+
+  async create(caller: Caller, records: readonly unknown[]): Promise<number[]> {
+    return this.#writer.create(this.table, records, this.#access.for(caller));
+  }
+
+  async update(caller: Caller, target: Target, values: unknown): Promise<number[]> {
+    return this.#writer.update(this.table, target, values, this.#access.for(caller));
+  }
+
+  async delete(caller: Caller, target: Target): Promise<number[]> {
+    return this.#writer.delete(this.table, target, this.#access.for(caller));
+  }
+}

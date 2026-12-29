@@ -14,11 +14,13 @@ Headless backend for developers. Self-host it or use the hosted cloud.
 
 ```sh
 pnpm install
+docker compose up -d --wait
+pnpm --filter @web-app/api db:migrate
 pnpm --filter @web-app/api dev
 curl http://localhost:3000/health
 ```
 
-The server does not start without `ADMIN_TOKEN` (at least 32 characters); put one in `.env`, as `.env.example` shows. Every path except `/health` and `/auth/sign-in` needs it, or a user's token, as `Authorization: Bearer <token>`. The administrator token grants everything; give programs and people a user with a role instead.
+The server does not start without `ADMIN_TOKEN` (at least 32 characters); put one in `.env`, as `.env.example` shows. It also exits when the database cannot be reached, or lacks a migration and `AUTO_MIGRATE` is not `true`. Every path except `/health` and `/auth/sign-in` needs it, or a user's token, as `Authorization: Bearer <token>`. The administrator token grants everything; give programs and people a user with a role instead.
 
 ## Database
 
@@ -27,7 +29,7 @@ docker compose up -d --wait
 pnpm --filter @web-app/api db:migrate
 ```
 
-`db:migrate` creates the system tables, or upgrades them to this version. It changes nothing when they are current, and never runs by itself. Back up a production database before running it.
+`db:migrate` creates the system tables, or upgrades them to this version. It changes nothing when they are current. With `AUTO_MIGRATE=true`, as `dev` has it from `.env.example`, the API does the same itself at start; instances that start together take turns. Unset, the API refuses a database that lags. Back up a production database before either.
 
 Development defaults come from `.env.example`. To override one, put it in a `.env` file at the root; for example `PORT=8080`.
 
@@ -101,13 +103,19 @@ A record outside the filter is answered like one that does not exist. Every tabl
 pnpm run format:check
 pnpm run lint
 pnpm run typecheck
-pnpm run test
 pnpm run build
+pnpm run test:built
 pnpm run smoke
 pnpm run e2e
 ```
 
-`e2e` runs the built programs against a database it creates and drops, so it follows `build`.
+`build` empties each `dist/` first (`pnpm run clean` does only that) and compiles the tests with the code, so `test:built` and `e2e` run the JavaScript that ships. `pnpm test <name>` builds and then tests; `pnpm run test:source` is a quick run on the TypeScript while writing code, and is not a check.
+
+`e2e` runs the built programs against a database it creates and drops.
+
+`pnpm run dev` starts the database container and then the API, which restarts on change; `Ctrl+C` stops the API. It needs an administrator token; `pnpm run dev --random-token` makes one up for that run.
+
+`pnpm run benchmark` times the reads of one million records in a database of its own (needs `DATABASE_URL`); it is not part of `verify`.
 
 `verify` fails when a test is skipped, and the database tests are skipped without `DATABASE_URL`. Run it with the database:
 

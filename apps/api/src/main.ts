@@ -1,6 +1,6 @@
 import { createPostgresAdapter } from '@web-app/adapter-postgres';
 import { createApp } from './http/app.ts';
-import { readConfig, readDatabaseUrl, readSessionDays } from './config.ts';
+import { readAutoMigrate, readConfig, readDatabaseUrl, readSessionDays } from './config.ts';
 import { addApiRoutes } from './routes/api.ts';
 import { createServices } from './services.ts';
 import { shutdown } from './http/shutdown.ts';
@@ -11,10 +11,19 @@ const SIGNALS = ['SIGTERM', 'SIGINT'] as const;
 
 const { port, adminToken } = readConfig(process.env);
 
-// Connects when first used, so the server answers /health while the database is away.
 const adapter = createPostgresAdapter(readDatabaseUrl(process.env));
-const services = createServices(adapter, { sessionDays: readSessionDays(process.env) });
+const services = createServices(adapter, {
+  sessionDays: readSessionDays(process.env),
+  autoMigrate: readAutoMigrate(process.env),
+  log: console.log,
+});
 const app = createApp({ adminToken, auth: services.auth }, addApiRoutes(services));
+
+// A failed start has already closed the adapter; the process manager decides about a retry.
+await services.start().catch((error: unknown) => {
+  console.error(error instanceof Error ? error.message : error);
+  process.exit(1);
+});
 
 const server = app.listen(port, (error) => {
   if (error) throw error;

@@ -65,7 +65,8 @@ async function insertOptions(
   column: ColumnModel,
 ): Promise<void> {
   const { length, precision, scale } = column;
-  const settings = { length, precision, scale, default: column.default };
+  const { min = null, max = null } = column;
+  const settings = { length, precision, scale, default: column.default, min, max };
   for (const [key, value] of Object.entries(settings)) {
     if (value === null) continue;
     await writer.insert(system(FIELD_OPTIONS), { field_id: fieldId, key, value });
