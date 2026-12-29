@@ -1,7 +1,7 @@
-import { ValidationError } from '@web-app/core';
 import { Router } from 'express';
 import * as z from '@web-app/zod';
 import { bodyOf } from '../http/body.ts';
+import { idOf } from '../http/id.ts';
 import type { Services } from '../services.ts';
 import { callerOf } from './auth.ts';
 
@@ -41,9 +41,7 @@ export function schemaRoutes({ changes: schema, definitions }: Services): Router
     response.json({ data: await schema.listChanges(callerOf(response), request.query) });
   });
   router.get('/changes/:id', async (request, response) => {
-    const id = Number(request.params.id);
-    if (!Number.isInteger(id)) throw new ValidationError([], 'the id is a number');
-    response.json(await schema.getChange(callerOf(response), id));
+    response.json(await schema.getChange(callerOf(response), idOf(request.params.id)));
   });
 
   return router;

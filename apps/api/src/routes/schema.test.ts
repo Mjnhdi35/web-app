@@ -88,13 +88,8 @@ describe.skipIf(url === undefined)('schema API', () => {
 
   it('keeps the history, newest first, with the steps of a change', async () => {
     await apply([createProduct]);
-    await apply([
-      {
-        kind: 'add_column',
-        table: 'product',
-        column: { name: 'xmin', type: 'text', nullable: true },
-      },
-    ]);
+    // The id sequence of "product" holds this name, so the database refuses it.
+    await apply([{ kind: 'create_table', table: 'product_id_seq', columns: [] }]);
     await expect(call('/changes')).resolves.toMatchObject({
       answer: { data: [{ status: 'failed' }, { status: 'applied' }] },
     });
