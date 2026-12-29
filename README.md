@@ -58,6 +58,12 @@ A change to `/schema/plan` can give a table or column a `description` (changed l
 }
 ```
 
+A query to `POST /data/:table/query` filters with `eq`, `ne`, `gt`, `gte`, `lt`, `lte`, `in` and `is_null`, combined with `and`, `or` and `not`. On a `string` or `text` field it also takes `contains`, `starts_with` and `ends_with`, which ignore case and read `%` and `_` as ordinary characters; filters of permissions and of bulk updates and deletes do not take these three. `"total": true`, or `?total=true` on `GET /data/:table`, adds `total`: how many records match on all pages, among those the caller may read. It costs a second read.
+
+```json
+{ "filter": { "column": "title", "op": "contains", "value": "tea" }, "limit": 20, "total": true }
+```
+
 A new table has its `/data` endpoints at once. System tables (`sys_*`) can be read, not written.
 
 ## Users

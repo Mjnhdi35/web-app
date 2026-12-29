@@ -15,9 +15,20 @@ export type Filter =
       readonly value: Scalar;
     };
 
-/** A filter that may also ask whether a related record exists. */
+/**
+ * Text that holds, starts with or ends with a value, ignoring case. Only a query takes it:
+ * stored filters and writes have no use for it.
+ */
+export interface TextMatch {
+  readonly column: string;
+  readonly op: 'contains' | 'starts_with' | 'ends_with';
+  readonly value: string;
+}
+
+/** A filter that may also match text or ask whether a related record exists. */
 export type Condition =
   | Filter
+  | TextMatch
   | { readonly and: readonly Condition[] }
   | { readonly or: readonly Condition[] }
   | { readonly not: Condition }

@@ -5,7 +5,7 @@ import type { DefinitionCache } from '../schema/cache.ts';
 import type { Row } from '../schema/types.ts';
 import type { AccessCheck } from '../security/access-check.ts';
 import type { Caller } from '../security/access.ts';
-import { createQueries, type Queries } from './query.ts';
+import { createQueries, type Page, type Queries } from './query.ts';
 import { createWriter, type Target, type WriteHooks, type Writer } from './write.ts';
 
 export interface ModelDependencies {
@@ -33,8 +33,13 @@ export class ModelService {
   }
 
   /** `query` is checked here, so it may come straight from a request. */
-  async list(caller: Caller, query: unknown = {}): Promise<Row[]> {
+  async page(caller: Caller, query: unknown = {}): Promise<Page> {
     return this.#queries.find(this.table, query, this.#access.for(caller));
+  }
+
+  /** The records of a page alone. */
+  async list(caller: Caller, query: unknown = {}): Promise<Row[]> {
+    return (await this.page(caller, query)).records;
   }
 
   async get(caller: Caller, id: number): Promise<Row> {

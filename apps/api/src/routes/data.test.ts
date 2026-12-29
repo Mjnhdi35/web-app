@@ -168,6 +168,34 @@ describe.skipIf(url === undefined)('data API', () => {
     await expect(call('GET', '/data/product/2')).resolves.toMatchObject({ status: 404 });
   });
 
+  it('gives the total with a page when asked', async () => {
+    await create('product', [{ title: 'tea' }, { title: 'cup' }]);
+    await expect(call('GET', '/data/product?limit=1&total=true')).resolves.toEqual({
+      status: 200,
+      answer: { data: [{ id: 1, title: 'tea' }], total: 2 },
+    });
+    await expect(call('GET', '/data/product?limit=1&total=false')).resolves.toEqual({
+      status: 200,
+      answer: { data: [{ id: 1, title: 'tea' }] },
+    });
+    const filter = { column: 'title', op: 'contains', value: 'EA' };
+    await expect(list('product', { filter, total: true })).resolves.toEqual({
+      status: 200,
+      answer: { data: [{ id: 1, title: 'tea' }], total: 1 },
+    });
+    await expect(call('GET', '/data/product?total=1')).resolves.toMatchObject({ status: 400 });
+    await expect(list('product', { total: 'true' })).resolves.toMatchObject({ status: 400 });
+  });
+
+  it('does not choose records to delete by matching text', async () => {
+    await create('product', [{ title: 'tea' }]);
+    const filter = { column: 'title', op: 'contains', value: 't' };
+    await expect(call('DELETE', '/data/product', { filter })).resolves.toMatchObject({
+      status: 400,
+    });
+    await expect(call('GET', '/data/product/1')).resolves.toMatchObject({ status: 200 });
+  });
+
   it('U2 and U3: keeps data through a rename and counts what a delete loses', async () => {
     await create('product', [{ title: 'tea' }]);
     await change([{ kind: 'rename_column', table: 'product', column: 'title', to: 'name' }]);

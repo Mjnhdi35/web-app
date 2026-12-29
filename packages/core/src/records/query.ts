@@ -12,9 +12,15 @@ import { withoutSecrets } from '../security/secrets.ts';
 
 const LIMITS = { page: 100, maxPage: 1000, depth: 3, related: 1000 };
 
+/** `total` counts the matching records of every page, and is there only when asked for. */
+export interface Page {
+  readonly records: Row[];
+  readonly total?: number;
+}
+
 export interface Queries {
   /** `query` is checked here, so it may come straight from a request. */
-  find(table: string, query: unknown, access: Access): Promise<Row[]>;
+  find(table: string, query: unknown, access: Access): Promise<Page>;
 }
 
 interface Include {
@@ -53,6 +59,7 @@ const querySchema = z.strictObject({
     .default([]),
   limit: z.int().min(1).max(LIMITS.maxPage).default(LIMITS.page),
   offset: z.int().min(0).default(0),
+  total: z.boolean().default(false),
   include: z.record(z.string(), include).optional(),
 });
 const group = z.union([
@@ -61,6 +68,12 @@ const group = z.union([
   z.strictObject({ not: z.unknown() }),
   z.strictObject({ related: z.string(), where: z.unknown().optional() }),
 ]);
+
+const textMatch = z.strictObject({
+  column: z.string(),
+  op: z.enum(['contains', 'starts_with', 'ends_with']),
+  value: z.string().min(1),
+});
 
 const refuse = (message: string) => new ValidationError([], message);
 
@@ -105,6 +118,16 @@ export function createQueries(adapter: Adapter, definitions: DefinitionCache): Q
     }
     const parsed = check(group, input);
     if (!parsed.ok) {
+      const text = check(textMatch, input);
+      if (text.ok) {
+        const { column, value } = text.value;
+        const { type } = columnOf(table, column);
+        if (type !== 'string' && type !== 'text') {
+          throw refuse(`${column}: only a string or text field can be searched`);
+        }
+        checkValues({ column, op: 'eq', value }, (name) => columnOf(table, name));
+        return text.value;
+      }
       const leaf = check(leafCondition, input);
       if (!leaf.ok || !('column' in leaf.value)) throw refuse('the filter is not valid');
       checkValues(leaf.value, (name) => columnOf(table, name));
@@ -280,7 +303,7 @@ export function createQueries(adapter: Adapter, definitions: DefinitionCache): Q
     async find(table, query, access) {
       const parsed = check(querySchema, query);
       if (!parsed.ok) throw refuse(describeProblems(parsed.problems));
-      const { filter, sort, limit, offset, ...spec } = parsed.value;
+      const { filter, sort, limit, offset, total, ...spec } = parsed.value;
       const root = await readable(table, access);
       const { table: definition, filter: granted } = root;
       const asked =
@@ -300,7 +323,9 @@ export function createQueries(adapter: Adapter, definitions: DefinitionCache): Q
         const found = await shape(reader, node, (columns) =>
           reader.select(definition, { columns, condition, sort: order, limit, offset }),
         );
-        return found.map((f) => f.shaped);
+        const records = found.map((f) => f.shaped);
+        // In the same read as the page, so the two never disagree.
+        return total ? { records, total: await reader.count(definition, condition) } : { records };
       });
     },
   };

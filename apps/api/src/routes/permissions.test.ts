@@ -165,6 +165,19 @@ describe.skipIf(url === undefined)('roles and permissions', () => {
     expect(JSON.stringify(found.answer)).not.toContain('theirs');
   });
 
+  it('counts and searches only what the filter and fields allow', async () => {
+    await grant('note', 'read', { filter: own, fields: ['title'] });
+    await expect(query('note', { total: true })).resolves.toMatchObject({
+      answer: { data: [{ id: 1 }], total: 1 },
+    });
+    const search = (column: string, value: string) =>
+      query('note', { filter: { column, op: 'contains', value }, total: true });
+    await expect(search('title', 'their')).resolves.toMatchObject({
+      answer: { data: [], total: 0 },
+    });
+    await expect(search('secret', 's')).resolves.toMatchObject({ status: 400 });
+  });
+
   it.each([
     ['fields', { fields: ['secret'] }],
     ['a filter', { filter: { column: 'secret', op: 'eq', value: 's1' } }],
