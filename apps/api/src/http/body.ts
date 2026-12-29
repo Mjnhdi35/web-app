@@ -1,5 +1,5 @@
 import { ValidationError } from '@web-app/core';
-import type * as z from '@web-app/zod';
+import { parse, type z } from '@web-app/validation';
 import type { RequestHandler } from 'express';
 
 const MAX_DEPTH = 200;
@@ -34,7 +34,5 @@ export const refuseBadInput: RequestHandler = (request, _response, next) => {
 
 /** The request body in the expected envelope; what is inside is checked by the core. */
 export function bodyOf<T>(schema: z.ZodType<T>, body: unknown, expected: string): T {
-  const result = schema.safeParse(body);
-  if (!result.success) throw new ValidationError([], `the body must be ${expected}`);
-  return result.data;
+  return parse(schema, body, () => new ValidationError([], `the body must be ${expected}`));
 }

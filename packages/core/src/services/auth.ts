@@ -1,6 +1,6 @@
 /** Signing in and out, and who a token belongs to (ADR 0006). */
 import { randomBytes } from 'node:crypto';
-import * as z from '@web-app/zod';
+import { z } from '@web-app/validation';
 import type { Adapter } from '../database/adapter.ts';
 import type { DefinitionCache } from '../schema/cache.ts';
 import { SchemaError } from '../errors.ts';

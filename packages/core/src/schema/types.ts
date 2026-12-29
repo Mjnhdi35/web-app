@@ -1,4 +1,4 @@
-import * as z from '@web-app/zod';
+import { describeProblems, parse as parseOr, z } from '@web-app/validation';
 import { matches, storedFilter, type Filter } from '../records/filter.ts';
 
 /**
@@ -195,12 +195,7 @@ const checkRecord = z.object({ id: z.int(), condition: z.unknown() });
 
 /** Parses, or throws an error that names what was wrong and where. */
 function parse<T>(schema: z.ZodType<T>, value: unknown, where: string): T {
-  const result = schema.safeParse(value);
-  if (result.success) return result.data;
-  const problems = result.error.issues.map(
-    (issue) => `${[where, ...issue.path.map(String)].join('.')}: ${issue.message}`,
-  );
-  throw new Error(problems.join('; '));
+  return parseOr(schema, value, (problems) => new Error(describeProblems(problems, where)));
 }
 
 function byPosition<T extends { position: number }>(items: T[]): T[] {

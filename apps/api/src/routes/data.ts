@@ -1,6 +1,6 @@
 import { SchemaError, ValidationError, type Caller, type Target } from '@web-app/core';
 import { Router } from 'express';
-import * as z from '@web-app/zod';
+import { check, z } from '@web-app/validation';
 import { callerOf } from './auth.ts';
 import { bodyOf } from '../http/body.ts';
 import { idOf } from '../http/id.ts';
@@ -26,10 +26,10 @@ export function dataRoutes({ records }: Services): Router {
   const router = Router();
 
   router.get('/:table', async (request, response) => {
-    const query = page.safeParse(request.query);
-    if (!query.success) throw new ValidationError([], 'the query takes limit and offset only');
+    const query = check(page, request.query);
+    if (!query.ok) throw new ValidationError([], 'the query takes limit and offset only');
     response.json({
-      data: await records.list(callerOf(response), request.params.table, query.data),
+      data: await records.list(callerOf(response), request.params.table, query.value),
     });
   });
 

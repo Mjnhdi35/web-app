@@ -1,5 +1,5 @@
 /** Turns a query on definitions into reads of one table at a time. */
-import * as z from '@web-app/zod';
+import { check, describeProblems, z } from '@web-app/validation';
 import { narrowed, type Access } from '../security/access.ts';
 import type { Adapter, RecordReader } from '../database/adapter.ts';
 import { checkValues } from '../schema/column-types.ts';
@@ -103,14 +103,14 @@ export function createQueries(adapter: Adapter, definitions: DefinitionCache): Q
     if (budget.left-- <= 0) {
       throw refuse(tooManyConditions);
     }
-    const parsed = group.safeParse(input);
-    if (!parsed.success) {
-      const leaf = leafCondition.safeParse(input);
-      if (!leaf.success || !('column' in leaf.data)) throw refuse('the filter is not valid');
-      checkValues(leaf.data, (name) => columnOf(table, name));
-      return leaf.data;
+    const parsed = check(group, input);
+    if (!parsed.ok) {
+      const leaf = check(leafCondition, input);
+      if (!leaf.ok || !('column' in leaf.value)) throw refuse('the filter is not valid');
+      checkValues(leaf.value, (name) => columnOf(table, name));
+      return leaf.value;
     }
-    const node = parsed.data;
+    const node = parsed.value;
     const inner = (part: unknown) => resolve(table, part, budget, depth, access);
     if ('and' in node) return { and: await Promise.all(node.and.map(inner)) };
     if ('or' in node) return { or: await Promise.all(node.or.map(inner)) };
@@ -278,13 +278,9 @@ export function createQueries(adapter: Adapter, definitions: DefinitionCache): Q
 
   return {
     async find(table, query, access) {
-      const parsed = querySchema.safeParse(query);
-      if (!parsed.success) {
-        throw refuse(
-          parsed.error.issues.map((i) => `${i.path.join('.')}: ${i.message}`).join('; '),
-        );
-      }
-      const { filter, sort, limit, offset, ...spec } = parsed.data;
+      const parsed = check(querySchema, query);
+      if (!parsed.ok) throw refuse(describeProblems(parsed.problems));
+      const { filter, sort, limit, offset, ...spec } = parsed.value;
       const root = await readable(table, access);
       const { table: definition, filter: granted } = root;
       const asked =

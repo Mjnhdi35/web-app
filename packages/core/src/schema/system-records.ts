@@ -1,5 +1,5 @@
 /** Reads of the system tables that hold definitions and history. */
-import * as z from '@web-app/zod';
+import { check, z } from '@web-app/validation';
 import type { Adapter, RecordReader, Selection } from '../database/adapter.ts';
 import { SchemaError, ValidationError } from '../errors.ts';
 import type { Row, TableDefinition } from './types.ts';
@@ -36,10 +36,10 @@ export async function listRows(
   descending: boolean,
   query: unknown,
 ): Promise<Row[]> {
-  const parsed = page.safeParse(query);
-  if (!parsed.success) throw new ValidationError([], 'limit is 1 to 1000, offset 0 or more');
+  const parsed = check(page, query);
+  if (!parsed.ok) throw new ValidationError([], 'limit is 1 to 1000, offset 0 or more');
   const table = await systemTable(adapter, name);
   return adapter.readRecords((reader) =>
-    readRows(reader, table, { ...parsed.data, sort: [{ column, descending }] }),
+    readRows(reader, table, { ...parsed.value, sort: [{ column, descending }] }),
   );
 }

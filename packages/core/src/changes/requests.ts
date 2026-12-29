@@ -1,5 +1,5 @@
 /** The changes a developer can ask for, checked once where they enter the core. */
-import * as z from '@web-app/zod';
+import { describeProblems, parse, scalar, z } from '@web-app/validation';
 import type { Filter } from '../records/filter.ts';
 import { fits } from '../schema/column-types.ts';
 import { columnTypes, type ColumnModel } from '../schema/types.ts';
@@ -35,8 +35,6 @@ const columnSpec = z.strictObject({
   nullable: z.boolean(),
   default: z.json().optional(),
 });
-
-const scalar = z.union([z.string(), z.number(), z.boolean()]);
 
 export const condition: z.ZodType<Filter> = z.lazy(() =>
   z.union([
@@ -203,11 +201,11 @@ function expand(change: Requested): Change[] {
 }
 
 export function parseChanges(changes: readonly unknown[]): Change[] {
-  const result = z.array(requestedChange).min(1).safeParse(changes);
-  if (result.success) return result.data.flatMap(expand);
-  throw new SchemaError(
-    result.error.issues.map((i) => `${i.path.join('.')}: ${i.message}`).join('; '),
-  );
+  return parse(
+    z.array(requestedChange).min(1),
+    changes,
+    (problems) => new SchemaError(describeProblems(problems)),
+  ).flatMap(expand);
 }
 
 function checked(column: ColumnModel): ColumnModel {
