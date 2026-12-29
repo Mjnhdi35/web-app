@@ -246,6 +246,9 @@ importers:
       '@web-app/eslint-config':
         specifier: workspace:*
         version: link:../../tooling/eslint
+      '@web-app/sdk':
+        specifier: workspace:*
+        version: link:../../packages/sdk
       '@web-app/tsconfig':
         specifier: workspace:*
         version: link:../../tooling/typescript
@@ -282,6 +285,47 @@ importers:
         version: 6.0.3
 
   packages/core:
+    dependencies:
+      '@web-app/validation':
+        specifier: workspace:*
+        version: link:../validation
+    devDependencies:
+      '@web-app/eslint-config':
+        specifier: workspace:*
+        version: link:../../tooling/eslint
+      '@web-app/tsconfig':
+        specifier: workspace:*
+        version: link:../../tooling/typescript
+      eslint:
+        specifier: 'catalog:'
+        version: 10.17.0
+      typescript:
+        specifier: 'catalog:'
+        version: 6.0.3
+
+  packages/fields:
+    dependencies:
+      '@web-app/sdk':
+        specifier: workspace:*
+        version: link:../sdk
+      '@web-app/validation':
+        specifier: workspace:*
+        version: link:../validation
+    devDependencies:
+      '@web-app/eslint-config':
+        specifier: workspace:*
+        version: link:../../tooling/eslint
+      '@web-app/tsconfig':
+        specifier: workspace:*
+        version: link:../../tooling/typescript
+      eslint:
+        specifier: 'catalog:'
+        version: 10.17.0
+      typescript:
+        specifier: 'catalog:'
+        version: 6.0.3
+
+  packages/sdk:
     dependencies:
       '@web-app/validation':
         specifier: workspace:*
