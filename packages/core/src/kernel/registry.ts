@@ -26,6 +26,8 @@ export class Registry {
   }
 
   classFor(table: string): ModelClass {
-    return this.#models.get(table) ?? ModelService;
+    // The name comes from a request: only a class registered in code is ever run.
+    const type = this.#models.get(table);
+    return typeof type === 'function' ? type : ModelService;
   }
 }
