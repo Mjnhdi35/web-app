@@ -1,0 +1,28 @@
+# web-app
+
+> A headless backend for developers: table definitions, real PostgreSQL tables and a REST API over them, with a frontend being built. Self-hosted. No license has been chosen yet.
+
+## Start here
+
+- [README](README.md): run it and call the API
+- [Instructions for agents](CLAUDE.md): layout, commands and constraints
+- [How we work](docs/process.md)
+- [Running and releasing](docs/operations.md)
+
+## Parts
+
+- [API](apps/api/CLAUDE.md): the HTTP server and its routes
+- [Admin app](apps/admin/CLAUDE.md)
+- [UI](packages/ui/CLAUDE.md): shared components and theme
+- [Core](packages/core/CLAUDE.md): database-neutral model and rules
+- [PostgreSQL adapter](packages/adapter-postgres/CLAUDE.md)
+- [SDK](packages/sdk/CLAUDE.md): typed client of the API
+- [Fields](packages/fields/CLAUDE.md): form rules from field definitions
+
+## Requirements and design
+
+- [Data engine requirements](docs/requirements/v1.md)
+- [Frontend requirements](docs/requirements/frontend.md)
+- [Frontend design](docs/design/0008-frontend.md)
+- [Frontend plan](docs/plans/0013-frontend.md)
+- [Decisions](docs/adr)
