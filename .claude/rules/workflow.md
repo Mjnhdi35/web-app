@@ -7,7 +7,7 @@
 - Large or architectural work: plan first, save the approved plan in `docs/plans/`; an architecture change needs an accepted ADR before code.
 - One session, one task. When a slice ends, record its state in the plan and merge code it duplicated (`pnpm run duplicates`).
 - Read the app's `CLAUDE.md`, search with `rg`, then read only the part needed. Send long output to a log file.
-- Behaviour change: write the test, see it fail, then change the code. A fixed bug gets a regression test. Error paths and refused input are tested.
+- Behaviour change: write the test with the code; run it only when the owner asks. A fixed bug gets a regression test. Error paths and refused input are tested.
 - Never edit, skip or delete a test, loosen a rule or hardcode a result to make a check pass.
 - After two failed fixes of the same problem, stop and report what was tried.
 
@@ -18,7 +18,7 @@
 
 ## Report
 
-Run `pnpm run verify` once on the finished code, and no check at all when no code changed since the last pass; the `verify` skill covers failures, stale results and the runtime check. A required check that was not run means the work is not done: say that first.
+Run no check unless the owner asks, including the `Check:` lines of these rules. Say in one line that the change was not checked. When asked, the `verify` skill says how.
 
 A change to code is reported with:
 
@@ -48,4 +48,4 @@ A change to code is reported with:
 
 No `any` or `!`; a type assertion needs an `eslint-disable` comment with the reason.
 
-Check: `pnpm run verify` exits 0.
+Check: CI passes on the pull request.

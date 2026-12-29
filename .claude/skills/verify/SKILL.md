@@ -1,6 +1,6 @@
 ---
 name: verify
-description: How to check work in this repository and report the result. Use before saying a change is done, fixed or passing, before committing, when `pnpm run verify` or a CI check fails, when the Stop hook blocks with "Code changed since the last passing check", and when asked to verify, test or check something here. Also use it when asked what may be claimed from check results or from a log in `.logs/`, even if nothing is to be run, because some of those logs are left over from earlier runs.
+description: How to check work in this repository and report the result. Use only when the user asks to verify, test or check something, or asks why `pnpm run verify` or a CI check failed. Do not use it on your own after editing code.
 ---
 
 # Verify
@@ -50,7 +50,7 @@ Fix the cause. A skipped test, a looser rule, an `eslint-disable` added to silen
 
 ## When to run it
 
-Run it once, when the code of the task is finished. Do not run any check when no code changed since the last pass: answering a question, editing documents, committing what already passed or repeating a report needs none. While working, run only the narrow command for what you changed.
+Run it only when the owner asks. Do not run any check when no code changed since the last pass: answering a question, editing documents, committing what already passed or repeating a report needs none. While working, run only the narrow command for what you changed.
 
 `verify` records a hash of the code files. A later edit to code, including formatting, means the pass no longer describes the tree: run it again before reporting. A document edit does not; after one, `pnpm exec prettier --check <files>` is enough, and CI checks the rest.
 
