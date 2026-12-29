@@ -42,7 +42,7 @@ Only an administrator uses the admin in its first version. An editor whose role 
 | FN2 | A session token and a server's machine token never reach browser JavaScript                  |
 | FN3 | A response that depends on the user is not cached for others                                 |
 | FN4 | `web` reads with a machine token that may only read what it shows                            |
-| FN5 | `packages/ui` depends on neither Next.js nor the API                                         |
+| FN5 | `packages/ui` does not depend on Next.js and calls no API; it may read the types of `sdk`    |
 | FN6 | `pnpm run verify` and CI cover the frontend, including browser tests, with none skipped      |
 | FN7 | Main screens work with a keyboard and meet WCAG 2.2 AA                                       |
 | FN8 | A self-hosted installation starts from one Docker Compose file (needs the application image) |

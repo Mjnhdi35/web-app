@@ -13,3 +13,5 @@ One row per occurrence: this repository only, no secrets or personal data. The o
 | 2026-12-25 | The agent removed a temporary file it had made, outside the repository, unasked      | None known                            | New, not yet seen by the owner                  |
 | 2026-12-26 | Removed eight temporary scripts in `.scratch/` unasked and left it out of the report | None known; second unasked delete     | Needs a control (`docs/process.md`)             |
 | 2026-12-26 | Ran `npx --no-install prettier` without asking                                       | None; nothing was downloaded          | Use `pnpm exec`                                 |
+| 2026-12-29 | Removed `apps/admin/app/page.tsx` while moving the page, without asking first        | None; kept in Git; third such delete  | Needs a control (`docs/process.md`)             |
+| 2026-12-29 | A failed `&&` chain skipped a `cd`, so a heredoc made `CLAUDE.md` above the repo     | Stray file, deleted on request        | Check `cd` before writing relative paths        |
