@@ -1,5 +1,11 @@
 {
   "format": ["typescript", "javascript"],
   "reporters": ["console"],
-  "ignore": ["**/node_modules/**", "**/dist/**", "**/*.test.ts"]
+  "ignore": [
+    "**/node_modules/**",
+    "**/dist/**",
+    "**/.next/**",
+    "packages/ui/src/components/**",
+    "**/*.test.ts"
+  ]
 }

@@ -135,8 +135,13 @@ In PowerShell the second line is `$env:DATABASE_URL='postgres://app:app@127.0.0.
 ## Layout
 
 - `apps/api`: the HTTP API
+- `apps/admin`: the admin application (Next.js), so far a shell
+- `packages/ui`: shared React components
 - `packages/core`: table definitions, change plans, queries and writes, with no SQL
 - `packages/adapter-postgres`: the PostgreSQL adapter
+- `packages/validation`: parsing and shared rules
+- `packages/sdk`: typed client of the API
+- `packages/fields`: form rules from field definitions
 - `tooling/typescript`, `tooling/eslint`: configuration shared by the root, the apps and the packages
 
 ## Stack

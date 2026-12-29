@@ -5,8 +5,17 @@ packages:
 
 # Versions shared by several packages.
 catalog:
+  '@types/react': ^19.3.4
+  '@types/react-dom': ^19.3.0
+  react: ^19.3.1
+  react-dom: ^19.3.1
+  tailwindcss: ^4.3.5
   eslint: ^10.17.0
   typescript: ~6.0.3
   zod: ^4.6.7
 
 engineStrict: true
+
+# Only image optimisation needs sharp, which brings libvips (LGPL); it is off.
+ignoredOptionalDependencies:
+  - sharp

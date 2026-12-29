@@ -6,6 +6,7 @@ import { describe, expect, it } from 'vitest';
 interface Manifest {
   readonly name: string;
   readonly exports: Record<string, unknown>;
+  readonly scripts: Record<string, string>;
 }
 
 const manifests = readdirSync('packages').map((directory) => {
@@ -15,17 +16,20 @@ const manifests = readdirSync('packages').map((directory) => {
   return { folder, ...manifest };
 });
 
-// From the API's folder, plain Node resolves each name to the built files, as `start` does.
-const specifiers = manifests.flatMap(({ name, exports }) =>
-  Object.keys(exports).map((key) => name + key.slice(1)),
+// A package without a build ships its source to a bundler, which plain Node cannot load.
+const built = manifests.filter(({ scripts }) => scripts['build'] !== undefined);
+
+// From its own folder, plain Node resolves each name to the built files, as `start` does.
+const specifiers = built.flatMap(({ folder, name, exports }) =>
+  Object.keys(exports).map((key) => ({ folder, specifier: name + key.slice(1) })),
 );
 
 describe('the built packages', () => {
-  it.each(specifiers)('%s loads from its build', (specifier) => {
+  it.each(specifiers)('$specifier loads from its build', ({ folder, specifier }) => {
     const result = spawnSync(
       process.execPath,
       ['--input-type=module', '--eval', `await import(${JSON.stringify(specifier)});`],
-      { cwd: resolve('apps/api'), encoding: 'utf8' },
+      { cwd: resolve(folder), encoding: 'utf8' },
     );
 
     expect(result.stderr).toBe('');

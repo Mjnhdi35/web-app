@@ -1,0 +1,6 @@
+.page {
+  display: grid;
+  grid-template-columns: minmax(0, 24rem);
+  place-content: center;
+  min-height: 100dvh;
+}

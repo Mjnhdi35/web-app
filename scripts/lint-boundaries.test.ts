@@ -34,6 +34,15 @@ describe('database imports', { timeout: 30_000 }, () => {
   });
 });
 
+describe('server imports in a frontend package', { timeout: 30_000 }, () => {
+  it.each(['@web-app/core', '@web-app/adapter-postgres', 'knex'])('refuses %s', async (name) => {
+    const code = `import * as server from '${name}';\nexport const a = server;\n`;
+    await expect(rulesBroken('packages/sdk/src/index.ts', code)).resolves.toContain(
+      'no-restricted-imports',
+    );
+  });
+});
+
 describe('tests and errors', { timeout: 30_000 }, () => {
   const file = 'packages/core/src/index.ts';
 

@@ -9,14 +9,18 @@ const owned = {
   zod: ['zod', 'zod/*'],
 };
 
+// What a frontend must not pull in: it reaches the data through the API only.
+const serverOnly = ['@web-app/core', '@web-app/core/*', '@web-app/adapter-*'];
+
 /**
  * Shared lint rules. Each package passes its own directory, so type-aware rules read its tsconfig.
  *
  * @param {string} tsconfigRootDir
- * @param {{ owns?: keyof typeof owned }} [options]
+ * @param {{ owns?: keyof typeof owned; frontend?: boolean }} [options]
  */
-export function createConfig(tsconfigRootDir, { owns } = {}) {
+export function createConfig(tsconfigRootDir, { owns, frontend = false } = {}) {
   const refused = Object.entries(owned).flatMap(([name, list]) => (name === owns ? [] : list));
+  if (frontend) refused.push(...serverOnly);
   const unchecked =
     owns === 'zod'
       ? []
@@ -27,7 +31,13 @@ export function createConfig(tsconfigRootDir, { owns } = {}) {
           },
         ];
   return defineConfig(
-    globalIgnores(['**/dist/**', 'coverage/**', '**/.scratch/**']),
+    globalIgnores([
+      '**/dist/**',
+      '**/.next/**',
+      '**/next-env.d.ts',
+      'coverage/**',
+      '**/.scratch/**',
+    ]),
     js.configs.recommended,
     tseslint.configs.strictTypeChecked,
     {
