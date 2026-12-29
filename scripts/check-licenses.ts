@@ -9,8 +9,14 @@ const allowed = new Set([
   'ISC',
   'BlueOak-1.0.0',
 ]);
-// Weak copyleft, used only to build the tests. Its platform binaries have suffixed names.
-const exceptions = [{ license: 'MPL-2.0', name: /^lightningcss(-|$)/ }];
+// Each decided by the owner.
+const exceptions = [
+  // Weak copyleft, used to build the tests and the CSS of the apps. Its platform binaries
+  // have suffixed names.
+  { license: 'MPL-2.0', name: /^lightningcss(-|$)/ },
+  // Browser support data that Next.js needs; it asks for attribution.
+  { license: 'CC-BY-4.0', name: /^caniuse-lite$/ },
+];
 
 /** `report` is the parsed output of `pnpm licenses list --json`. */
 export function badLicenses(report: unknown): string[] {
@@ -32,7 +38,7 @@ export function badLicenses(report: unknown): string[] {
 if (import.meta.main) {
   // A shell is needed to start pnpm on Windows; the command is a fixed string.
   const report: unknown = JSON.parse(
-    execSync('pnpm licenses list --json', { encoding: 'utf8', maxBuffer: 16 * 1024 * 1024 }),
+    execSync('pnpm licenses list --json -r', { encoding: 'utf8', maxBuffer: 16 * 1024 * 1024 }),
   );
   const bad = badLicenses(report);
   if (bad.length > 0) {
