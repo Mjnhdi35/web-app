@@ -1,6 +1,7 @@
 /** The changes a developer can ask for, checked once where they enter the core. */
 import { describeProblems, parse, scalar, z } from '@web-app/validation';
 import type { Filter } from '../records/filter.ts';
+import { outsideBounds } from '../schema/bounds.ts';
 import { fits } from '../schema/column-types.ts';
 import { columnTypes, type ColumnModel } from '../schema/types.ts';
 import { SchemaError } from '../errors.ts';
@@ -25,6 +26,7 @@ const size = {
 };
 
 const description = z.string().max(1000);
+const NUMBERS = new Set(['integer', 'bigint', 'decimal']);
 
 const columnSpec = z.strictObject({
   name: columnName,
@@ -34,6 +36,8 @@ const columnSpec = z.strictObject({
   ...size,
   nullable: z.boolean(),
   default: z.json().optional(),
+  min: z.number().optional(),
+  max: z.number().optional(),
 });
 
 export const condition: z.ZodType<Filter> = z.lazy(() =>
@@ -78,6 +82,9 @@ const requestedChange = z.discriminatedUnion('kind', [
     ...size,
     nullable: z.boolean().optional(),
     default: z.json().optional(),
+    // `null` removes the bound.
+    min: z.number().nullable().optional(),
+    max: z.number().nullable().optional(),
   }),
   z.strictObject({
     kind: z.literal('add_constraint'),
@@ -212,7 +219,34 @@ function checked(column: ColumnModel): ColumnModel {
   if (column.default !== null && !fits(column, column.default)) {
     throw new SchemaError(`${column.name}: the default has the wrong type`);
   }
+  checkBounds(column);
   return column;
+}
+
+function checkBounds(column: ColumnModel): void {
+  const { name, type, min, max } = column;
+  const bounds = [min, max].filter((bound) => bound !== undefined);
+  if (bounds.length === 0) return;
+  if (!NUMBERS.has(type)) throw new SchemaError(`${name}: min and max are for numbers`);
+  if (type !== 'decimal' && !bounds.every((bound) => Number.isInteger(bound))) {
+    throw new SchemaError(`${name}: min and max of a whole number must be whole`);
+  }
+  if (min !== undefined && max !== undefined && min > max) {
+    throw new SchemaError(`${name}: min is above max`);
+  }
+  if (outsideBounds(column, column.default) !== undefined) {
+    throw new SchemaError(`${name}: the default is outside min and max`);
+  }
+}
+
+/** Left out keeps the old bound, null removes it. */
+function bounds(
+  old: Pick<ColumnModel, 'min' | 'max'>,
+  wanted: { min?: number | null | undefined; max?: number | null | undefined },
+): Pick<ColumnModel, 'min' | 'max'> {
+  const min = wanted.min === undefined ? old.min : (wanted.min ?? undefined);
+  const max = wanted.max === undefined ? old.max : (wanted.max ?? undefined);
+  return { ...(min === undefined ? {} : { min }), ...(max === undefined ? {} : { max }) };
 }
 
 export function modelOf(spec: ColumnSpec): ColumnModel {
@@ -225,6 +259,7 @@ export function modelOf(spec: ColumnSpec): ColumnModel {
     nullable: spec.nullable,
     default: spec.default ?? null,
     identity: false,
+    ...bounds({}, spec),
     ...(spec.description === undefined ? {} : { description: spec.description }),
   });
 }
@@ -234,8 +269,13 @@ export function altered(
   change: Extract<Change, { kind: 'alter_column' }>,
 ): ColumnModel {
   const type = change.type ?? old.type;
+  const { min, max, ...rest } = old;
   return checked({
-    ...old,
+    ...rest,
+    ...bounds(
+      { ...(min === undefined ? {} : { min }), ...(max === undefined ? {} : { max }) },
+      change,
+    ),
     name: old.name,
     type,
     length: type === 'string' ? (change.length ?? old.length ?? 255) : null,

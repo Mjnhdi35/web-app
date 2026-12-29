@@ -14,6 +14,9 @@ const adminToken = z.string().regex(/^[\x21-\x7e]{32,}$/);
 
 const databaseUrl = z.string().regex(/^postgres(ql)?:\/\//);
 
+// Exact words only: a typo must not turn schema changes on or off unnoticed.
+const flag = z.enum(['true', 'false']).optional();
+
 // The messages never repeat the value: it may hold a password.
 export function readConfig(env: NodeJS.ProcessEnv): Config {
   const result = check(port, env['PORT']);
@@ -35,4 +38,10 @@ export function readSessionDays(env: NodeJS.ProcessEnv): number {
   const result = check(sessionDays, env['SESSION_DAYS']);
   if (!result.ok) throw new Error('SESSION_DAYS must be an integer from 1 to 365');
   return result.value;
+}
+
+export function readAutoMigrate(env: NodeJS.ProcessEnv): boolean {
+  const result = check(flag, env['AUTO_MIGRATE']);
+  if (!result.ok) throw new Error('AUTO_MIGRATE must be true or false');
+  return result.value === 'true';
 }

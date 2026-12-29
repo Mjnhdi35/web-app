@@ -108,6 +108,10 @@ describe('the first run', () => {
   let machine = '';
 
   it('UC1 installs: migrates an empty database and starts', async () => {
+    const early = await run('main.js', env);
+    expect(early.output).toContain('the database lacks 001-system-tables');
+    expect(early.code).toBe(1);
+
     const migrated = await run('commands/migrate.js', env);
     expect(migrated.output).toContain('001-system-tables');
     expect(migrated.code).toBe(0);
@@ -269,5 +273,37 @@ describe('the first run', () => {
 
   it('logs no errors', () => {
     expect(serverErrors).toBe('');
+  });
+});
+
+describe('a start with AUTO_MIGRATE', () => {
+  it('sets up an empty database by itself and serves', async () => {
+    const database = await createScratchDatabase(process.env['DATABASE_URL'] ?? '');
+    const port = await freePort();
+    const child = spawn(process.execPath, [built('main.js')], {
+      env: {
+        ...process.env,
+        DATABASE_URL: database.url,
+        PORT: String(port),
+        ADMIN_TOKEN: adminToken,
+        AUTO_MIGRATE: 'true',
+      },
+      stdio: ['ignore', 'pipe', 'ignore'],
+    });
+    const closed = once(child, 'close');
+    let output = '';
+    child.stdout.on('data', (chunk: Buffer) => (output += chunk.toString()));
+    try {
+      for (let attempt = 0; !output.includes('listening') && attempt < 100; attempt += 1) {
+        await sleep(100);
+      }
+      expect(output).toContain('applied: 001-system-tables, 002-users, 003-roles');
+      const health = await fetch(`http://127.0.0.1:${String(port)}/health`);
+      expect(health.status).toBe(200);
+    } finally {
+      child.kill();
+      await closed;
+      await database.drop();
+    }
   });
 });

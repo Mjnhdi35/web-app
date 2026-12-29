@@ -31,5 +31,6 @@ A backup counts only after it has been restored into an empty database and compa
 
 - Small changes, one purpose each.
 - Try the release on a staging copy of production data first.
-- Order: back up, run `db:migrate`, start the new version, check `GET /health` and one real read.
+- Order: back up, run `db:migrate` (or start with `AUTO_MIGRATE=true`), start the new version, check `GET /health` and one real read.
+- A migration file that has run anywhere is never edited: add a new one (a test pins the files).
 - Migrations only go forward. Rolling back the code alone is safe only when the release added no migration and no schema change; otherwise restore the backup, which loses what was written since, or ship a new migration that repairs it. Say which before releasing.

@@ -125,7 +125,7 @@ describe.skipIf(url === undefined)('system tables', () => {
     [
       'an unknown option',
       'sys_field_options',
-      { field_id: 1, key: 'min', value: '1' },
+      { field_id: 1, key: 'step', value: '1' },
       (): string => constraintOn('sys_field_options', 'check', 'key'),
     ],
   ])('refuses %s', async (_case, table, record, constraint) => {

@@ -1401,7 +1401,7 @@
       "condition": {
         "column_id": 16,
         "op": "in",
-        "value": ["length", "precision", "scale", "default"]
+        "value": ["length", "precision", "scale", "default", "min", "max"]
       }
     },
     {

@@ -1,6 +1,6 @@
 # 0003. Source of truth for the content schema
 
-- Status: Accepted
+- Status: Accepted; [ADR 0016](0016-migrate-at-start.md) lets the API migrate the system tables at start.
 - Date: 2026-12-24
 
 ## Context

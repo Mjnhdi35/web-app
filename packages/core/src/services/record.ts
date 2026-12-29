@@ -1,53 +1,54 @@
-/** The records of the developer's tables, within what the caller may do. */
-import type { Adapter } from '../database/adapter.ts';
-import { SchemaError } from '../errors.ts';
-import { createQueries, type Queries } from '../records/query.ts';
-import { createWriter, type Target, type WriteHooks, type Writer } from '../records/write.ts';
-import type { DefinitionCache } from '../schema/cache.ts';
+/** The records of any table, each through the model class of its table. */
+import { Registry } from '../kernel/registry.ts';
+import type { ModelDependencies, ModelService } from '../records/model.ts';
+import type { Target } from '../records/write.ts';
 import type { Row } from '../schema/types.ts';
-import type { AccessCheck } from '../security/access-check.ts';
 import type { Caller } from '../security/access.ts';
 
-export interface RecordDependencies {
-  readonly adapter: Adapter;
-  readonly definitions: DefinitionCache;
-  readonly access: AccessCheck;
-  readonly hooks?: WriteHooks;
+export interface RecordDependencies extends ModelDependencies {
+  readonly registry?: Registry;
 }
 
 export class RecordService {
-  readonly #queries: Queries;
-  readonly #writer: Writer;
-  readonly #access: AccessCheck;
+  readonly #dependencies: ModelDependencies;
+  readonly #registry: Registry;
 
-  constructor({ adapter, definitions, access, hooks = {} }: RecordDependencies) {
-    this.#queries = createQueries(adapter, definitions);
-    this.#writer = createWriter(adapter, definitions, hooks);
-    this.#access = access;
+  // Taken one by one: the container gives an object that builds whatever is read from it.
+  constructor({
+    adapter,
+    definitions,
+    access,
+    hooks = {},
+    registry = new Registry(),
+  }: RecordDependencies) {
+    this.#dependencies = { adapter, definitions, access, hooks: registry.writeHooks(hooks) };
+    this.#registry = registry;
   }
 
-  /** `query` is checked here, so it may come straight from a request. */
+  /** `query` is checked further in, so it may come straight from a request. */
   async list(caller: Caller, table: string, query: unknown = {}): Promise<Row[]> {
-    return this.#queries.find(table, query, this.#access.for(caller));
+    return this.#model(table).list(caller, query);
   }
 
   async get(caller: Caller, table: string, id: number): Promise<Row> {
-    const [record] = await this.list(caller, table, {
-      filter: { column: 'id', op: 'eq', value: id },
-    });
-    if (record === undefined) throw new SchemaError('no record with that id', 'not_found');
-    return record;
+    return this.#model(table).get(caller, id);
   }
 
   async create(caller: Caller, table: string, records: readonly unknown[]): Promise<number[]> {
-    return this.#writer.create(table, records, this.#access.for(caller));
+    return this.#model(table).create(caller, records);
   }
 
   async update(caller: Caller, table: string, target: Target, values: unknown): Promise<number[]> {
-    return this.#writer.update(table, target, values, this.#access.for(caller));
+    return this.#model(table).update(caller, target, values);
   }
 
   async delete(caller: Caller, table: string, target: Target): Promise<number[]> {
-    return this.#writer.delete(table, target, this.#access.for(caller));
+    return this.#model(table).delete(caller, target);
+  }
+
+  // Made for each call: table names come from requests, so instances are not kept.
+  #model(table: string): ModelService {
+    const Model = this.#registry.classFor(table);
+    return new Model({ ...this.#dependencies, table });
   }
 }

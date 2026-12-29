@@ -1,6 +1,7 @@
-import { createSandbox } from '@web-app/adapter-postgres/testing';
-import { administrator, type Adapter } from '@web-app/core';
-import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
+import { createPostgresAdapter } from '@web-app/adapter-postgres';
+import { createSandbox, createScratchDatabase } from '@web-app/adapter-postgres/testing';
+import { administrator, ValidationError, type Adapter, type Module } from '@web-app/core';
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createServices } from './services.ts';
 
 const url = process.env['DATABASE_URL'];
@@ -49,5 +50,128 @@ describe.skipIf(url === undefined)('createServices', () => {
       // @ts-expect-error -- the caller is missing
       records.list('sys_users');
     expect(forgotten).toBeTypeOf('function');
+  });
+});
+
+// An empty database of its own, so that nothing is migrated yet.
+describe.skipIf(url === undefined)('start', () => {
+  let database: { url: string; drop: () => Promise<void> };
+
+  beforeAll(async () => {
+    database = await createScratchDatabase(url ?? '');
+  });
+  afterAll(async () => {
+    await database.drop();
+  });
+
+  it('refuses a database that lacks a migration, and creates nothing in it', async () => {
+    const services = createServices(createPostgresAdapter(database.url));
+
+    await expect(services.start()).rejects.toThrow('001-system-tables, 002-users, 003-roles');
+
+    const adapter = createPostgresAdapter(database.url);
+    await expect(adapter.pendingMigrations()).resolves.toHaveLength(4);
+    await adapter.close();
+  });
+
+  it('starts once the database is migrated', async () => {
+    const adapter = createPostgresAdapter(database.url);
+    await adapter.migrate();
+    await expect(adapter.pendingMigrations()).resolves.toEqual([]);
+    const services = createServices(adapter);
+
+    await expect(services.start()).resolves.toBeUndefined();
+    await services.close();
+  });
+});
+
+// Each test needs a database that nothing has migrated.
+describe.skipIf(url === undefined)('start with autoMigrate', () => {
+  let database: { url: string; drop: () => Promise<void> };
+
+  beforeEach(async () => {
+    database = await createScratchDatabase(url ?? '');
+  });
+  afterEach(async () => {
+    await database.drop();
+  });
+
+  const services = (log: (line: string) => void = () => undefined) =>
+    createServices(createPostgresAdapter(database.url), {
+      sessionDays: 7,
+      autoMigrate: true,
+      log,
+    });
+
+  it('creates the system tables of an empty database, and says so', async () => {
+    const log = vi.fn();
+    const own = services(log);
+
+    await own.start();
+
+    expect(log).toHaveBeenCalledWith(
+      'applied: 001-system-tables, 002-users, 003-roles, 004-field-bounds',
+    );
+    await expect(own.definitions.getTable(administrator, 'sys_users')).resolves.toBeDefined();
+    await own.close();
+  });
+
+  it('migrates once when two instances start together', async () => {
+    const log = vi.fn();
+    const both = [services(log), services(log)];
+
+    await Promise.all(both.map((own) => own.start()));
+
+    expect(log.mock.calls).toEqual([
+      ['applied: 001-system-tables, 002-users, 003-roles, 004-field-bounds'],
+    ]);
+    await Promise.all(both.map((own) => own.close()));
+  });
+});
+
+// Needs a real PostgreSQL.
+describe.skipIf(url === undefined)('hooks a module registers', () => {
+  let adapter: Adapter;
+  let discard: () => Promise<void>;
+
+  beforeEach(async () => {
+    ({ adapter, discard } = await createSandbox(url ?? ''));
+  });
+  afterEach(async () => {
+    await discard();
+  });
+
+  const notes: Module = {
+    name: 'notes',
+    register: (registry) => {
+      registry.hooks('note', {
+        beforeCreate: ({ values }) => ({ ...values, title: String(values?.['title']).trim() }),
+        afterCreate: ({ values }) => {
+          if (values?.['title'] === '') throw new ValidationError([], 'a note needs a title');
+        },
+      });
+    },
+  };
+
+  async function started() {
+    const services = createServices(adapter, { sessionDays: 7, modules: [notes] });
+    await services.start();
+    const columns = [{ name: 'title', type: 'string', nullable: false }] as const;
+    const plan = await services.changes.plan(administrator, [
+      { kind: 'create_table', table: 'note', columns: [...columns] },
+    ]);
+    await services.changes.apply(administrator, plan);
+    return services;
+  }
+
+  it('changes what is written, and undoes all of a write it refuses', async () => {
+    const { records } = await started();
+
+    await records.create(administrator, 'note', [{ title: '  tea  ' }]);
+    await expect(
+      records.create(administrator, 'note', [{ title: 'cup' }, { title: '   ' }]),
+    ).rejects.toThrow('a note needs a title');
+
+    await expect(records.list(administrator, 'note')).resolves.toEqual([{ id: 1, title: 'tea' }]);
   });
 });

@@ -403,6 +403,19 @@ export async function buildPlan(reader: SchemaReader, changes: readonly Change[]
           }
           lost = lossy;
         }
+        if (data) {
+          for (const [bound, op, side] of [
+            [to.min, 'gte', 'below'],
+            [to.max, 'lte', 'above'],
+          ] as const) {
+            if (bound === undefined) continue;
+            const condition = { column: data.column, op, value: bound };
+            const failing = await reader.countFailing(data.table, condition);
+            if (failing > 0) {
+              throw new SchemaError(`${where}: ${records(failing)} are ${side} ${String(bound)}`);
+            }
+          }
+        }
         column.model = to;
         const scans = from.nullable && !to.nullable;
         step(change, keepsStorage(from, to) ? (scans ? 'scan' : 'instant') : 'rewrite', lost);

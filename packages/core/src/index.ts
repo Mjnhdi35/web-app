@@ -17,7 +17,12 @@ export {
   type FieldError,
   type SchemaErrorCode,
 } from './errors.ts';
+export { Kernel, type Module } from './kernel/kernel.ts';
+export { databaseModule, modelsModule, type DatabaseOptions } from './kernel/modules.ts';
+export { Registry, type ModelClass } from './kernel/registry.ts';
+export { ModelService, type ModelDependencies, type ModelParts } from './records/model.ts';
 export type { Target, WriteEvent, WriteHooks } from './records/write.ts';
+export type { TableHooks } from './records/hooks.ts';
 export type { SchemaChange } from './changes/requests.ts';
 export { keepsStorage } from './schema/column-types.ts';
 export type { Cost, Plan, Step } from './changes/planner.ts';
@@ -39,6 +44,6 @@ export { ChangeService, type ApplyOptions, type PlanToApply } from './services/c
 export { DefinitionService, type TableDescription } from './services/definition.ts';
 export { RecordService } from './services/record.ts';
 export { RoleService } from './services/role.ts';
-export { UserService } from './services/user.ts';
+export { UsersModel } from './services/user.ts';
 export * from './schema/types.ts';
 export { readSystemModel } from './schema/system-model.ts';

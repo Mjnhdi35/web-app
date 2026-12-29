@@ -63,6 +63,8 @@ export interface ColumnModel {
   readonly identity: boolean;
   /** Never returned, filtered or sorted on. */
   readonly hidden?: boolean;
+  readonly min?: number;
+  readonly max?: number;
   /** Made by a migration, so it changes only through one. */
   readonly system?: boolean;
   readonly description?: string;
@@ -170,6 +172,7 @@ const size = z.int().min(0);
 const optionRecord = z.discriminatedUnion('key', [
   z.object({ field_id: z.int(), key: z.enum(['length', 'precision', 'scale']), value: size }),
   z.object({ field_id: z.int(), key: z.literal('default'), value: z.unknown() }),
+  z.object({ field_id: z.int(), key: z.enum(['min', 'max']), value: z.number() }),
 ]);
 const relationRecord = z.object({
   id: z.int(),
@@ -236,7 +239,15 @@ export function buildTable(source: TableRecords): TableDefinition {
       const found = settings.find((option) => option.key === key);
       return found === undefined ? null : parse(size, found.value, `${name}.${own.name}.${key}`);
     };
+    const bound = (key: 'min' | 'max') => {
+      const found = settings.find((option) => option.key === key);
+      return found === undefined
+        ? {}
+        : { [key]: parse(z.number(), found.value, `${name}.${own.name}.${key}`) };
+    };
     return {
+      ...bound('min'),
+      ...bound('max'),
       name: own.name,
       type: own.type,
       length: sizeOf('length'),

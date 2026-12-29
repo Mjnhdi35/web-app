@@ -4,13 +4,19 @@ import {
   AuthService,
   ChangeService,
   createDefinitionCache,
+  databaseModule,
   DefinitionService,
+  Kernel,
+  modelsModule,
   RecordService,
+  type Registry,
   RoleService,
-  UserService,
+  UsersModel,
   type Adapter,
   type AuthOptions,
+  type DatabaseOptions,
   type DefinitionCache,
+  type Module,
   type WriteHooks,
 } from '@web-app/core';
 import { asClass, asFunction, asValue, createContainer, InjectionMode } from 'awilix';
@@ -25,7 +31,8 @@ interface Cradle {
   readonly changeService: ChangeService;
   readonly recordService: RecordService;
   readonly authService: AuthService;
-  readonly userService: UserService;
+  readonly usersModel: UsersModel;
+  readonly registry: Registry;
   readonly roleService: RoleService;
 }
 
@@ -34,21 +41,27 @@ export interface Services {
   readonly changes: ChangeService;
   readonly records: RecordService;
   readonly auth: AuthService;
-  readonly users: UserService;
+  readonly users: UsersModel;
   readonly roles: RoleService;
+  /** Refuses a database that is away or lags behind. */
+  start(): Promise<void>;
   /** Closes the adapter. */
   close(): Promise<void>;
 }
 
+export interface ServiceOptions extends AuthOptions, DatabaseOptions {
+  /** What this installation adds: model classes and hooks. */
+  readonly modules?: readonly Module[];
+}
+
 export function createServices(
   adapter: Adapter,
-  options: AuthOptions = { sessionDays: 7 },
+  options: ServiceOptions = { sessionDays: 7 },
 ): Services {
+  const kernel = new Kernel();
   const container = createContainer<Cradle>({ injectionMode: InjectionMode.PROXY, strict: true });
   container.register({
-    adapter: asFunction(() => adapter)
-      .singleton()
-      .disposer((own) => own.close()),
+    adapter: asValue(adapter),
     definitions: asFunction(({ adapter }: Cradle) => createDefinitionCache(adapter)).singleton(),
     access: asClass(AccessCheck).singleton(),
     authOptions: asValue(options),
@@ -57,18 +70,22 @@ export function createServices(
     changeService: asClass(ChangeService).singleton(),
     recordService: asClass(RecordService).singleton(),
     authService: asClass(AuthService).singleton(),
-    userService: asClass(UserService).singleton(),
+    usersModel: asClass(UsersModel).singleton(),
+    registry: asValue(kernel.registry),
     roleService: asClass(RoleService).singleton(),
   });
   // Resolved now, so that a missing registration stops the start and not a later request.
   const { cradle } = container;
+  kernel.use(databaseModule(cradle.adapter, options)).use(modelsModule(cradle.definitions));
+  for (const module of options.modules ?? []) kernel.use(module);
   return {
     definitions: cradle.definitionService,
     changes: cradle.changeService,
     records: cradle.recordService,
     auth: cradle.authService,
-    users: cradle.userService,
+    users: cradle.usersModel,
     roles: cradle.roleService,
-    close: () => container.dispose(),
+    start: () => kernel.start(),
+    close: () => kernel.stop(),
   };
 }

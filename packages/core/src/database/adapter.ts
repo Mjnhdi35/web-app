@@ -91,6 +91,8 @@ export interface Adapter {
   readonly capabilities: Capabilities;
   /** Runs the system table migrations not yet applied and returns their names. */
   migrate(): Promise<string[]>;
+  /** The names of the migrations not yet applied. Reads only. */
+  pendingMigrations(): Promise<string[]>;
   /** The definition and its version, read from one snapshot. */
   loadTable(name: string): Promise<LoadedTable | undefined>;
   /** Changes when the definition of the table does; undefined when there is no such table. */

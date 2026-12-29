@@ -9,12 +9,18 @@ import {
 import knex, { type Knex } from 'knex';
 import { toAdapterError } from './errors.ts';
 import { loadTable, tableVersion } from './schema/load-table.ts';
-import { migrate } from './migrate/migrate.ts';
+import { migrate, pendingMigrations } from './migrate/migrate.ts';
 import { recordReader, recordWriter } from './records/records.ts';
 import { schemaReader, schemaWriter } from './schema/operations.ts';
 
 /** One key for the whole database, so that only one schema change runs at a time. */
 const LOCK = `select pg_try_advisory_xact_lock(hashtext('web-app schema change')) as taken`;
+
+/**
+ * Instances that start together take turns. It is held by a transaction, so one that dies
+ * while migrating leaves neither the lock nor half a migration behind.
+ */
+const MIGRATION_LOCK = `select pg_advisory_xact_lock(hashtext('web-app migration'))`;
 
 /** The adapter over an existing Knex connection or transaction. */
 export function adapterFor(db: Knex): Adapter {
@@ -35,7 +41,18 @@ export function adapterFor(db: Knex): Adapter {
 
   return {
     capabilities: { transactions: true, transactionalSchemaChanges: true, joins: true },
-    migrate: () => migrate(db),
+    migrate: () =>
+      db.transaction(async (trx) => {
+        await trx.raw(MIGRATION_LOCK);
+        return migrate(trx);
+      }),
+    pendingMigrations: async () => {
+      try {
+        return await pendingMigrations(db);
+      } catch (error) {
+        throw toAdapterError(error);
+      }
+    },
     loadTable: (name) =>
       run(async (trx) => {
         const version = await tableVersion(trx, name);
