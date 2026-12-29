@@ -119,7 +119,7 @@ pnpm run e2e
 
 `e2e` runs the built programs against a database it creates and drops.
 
-`pnpm run dev` starts the database container and then the API, which restarts on change; `Ctrl+C` stops the API. It needs an administrator token; `pnpm run dev --random-token` makes one up for that run.
+`pnpm run dev` starts the database container, then the API on port 3000 and the admin on port 3001, which restart or reload on change; `Ctrl+C` stops both. It needs an administrator token; `pnpm run dev --random-token` makes one up for that run.
 
 `pnpm run benchmark` times the reads of one million records in a database of its own (needs `DATABASE_URL`); it is not part of `verify`.
 

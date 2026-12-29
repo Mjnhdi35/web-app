@@ -28,8 +28,17 @@ The work is editing files and code. Run `verify`, tests or a review only when th
 
 `pnpm install`, then `pnpm run verify`: every check with short output, full logs in `.logs/`. Single steps: `format:check`, `lint`, `typecheck`, `build`, `test:built`, `smoke` (runs the built API), `e2e`. Tests run on the compiled `dist/`; `build` empties it first (`pnpm run clean` only empties). `pnpm run format` rewrites files.
 `verify` fails on any skipped test. Database tests need `DATABASE_URL`: after `docker compose up -d --wait`, run `DATABASE_URL=postgres://app:app@127.0.0.1:55432/app pnpm run verify` (PowerShell: `$env:DATABASE_URL='postgres://app:app@127.0.0.1:55432/app'; pnpm run verify`).
-Development: `pnpm run dev` starts the database container and the API, which migrates and restarts on change (`--random-token` makes an administrator token for that run). Run it, `verify` and other long commands in a terminal tab. `pnpm --filter @web-app/api db:migrate` only creates or upgrades the system tables.
+Development: `pnpm run dev` starts the database container, the API (port 3000), which migrates and restarts on change, and the admin (port 3001), rebuilding the packages it imports (`--random-token` makes an administrator token for that run). Run it, `verify` and other long commands in a terminal tab. `pnpm --filter @web-app/api db:migrate` only creates or upgrades the system tables.
 One test file: `pnpm test config.test` (builds first; the filter matches the compiled file). One test by name: `pnpm test -t "PORT"`. While writing code, `pnpm run test:source` skips the build and does not count as a check. `pnpm run benchmark` times reads at 1 million rows.
+
+## Running programs
+
+The owner leaves the database container and the apps running for you to work against.
+
+- Before starting one, ask it: `curl http://127.0.0.1:3000/health` (API), `curl -I http://localhost:3001` (admin), `docker compose ps` (database). If it answers, use it; both apps reload on change.
+- Never stop or restart a process you did not start, and never run `docker compose down`.
+- When you need your own API, for another token or setting, give it another port (`PORT=3917`) and stop it afterwards by the task that started it. Do not start a second admin from the same folder.
+- `verify` and `build` empty each `dist/`, so a running admin can fail until the build ends; say so before running them.
 
 ## Roles
 

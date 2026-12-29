@@ -2,8 +2,8 @@
 
 The admin application: Next.js 16, App Router (design 0008, section 4). So far a shell with one page, laid out as the Next.js and shadcn documentation do (`app/`, `components/`, the alias `@/*`, Cache Components on); sign-in waits for ADR 0020.
 
-- `pnpm --filter @web-app/admin dev` serves port 3001; the API keeps 3000.
-- `dev` first builds the packages the app depends on, because `sdk`, `fields` and `validation` are read from `dist/`; after a change to one, build it again. `ui` is read from source.
+- `pnpm run dev` at the root serves this app on port 3001 with the API on 3000, and rebuilds the packages it imports. `pnpm --filter @web-app/admin dev` serves the app alone.
+- `dev` first builds the packages the app depends on, because `sdk`, `fields` and `validation` are read from `dist/`; the app alone does not rebuild them after a change. `ui` is read from source.
 - `typecheck` runs `next typegen` first, for the types Next generates.
 - It reaches data through the API only; lint refuses `core`, adapters, `knex` and `pg`.
 - Components come from `@web-app/ui`. Tailwind for layout, `*.module.css` for what utilities express badly.

@@ -11,7 +11,8 @@
     "start": "node dist/main.js",
     "benchmark": "node --env-file=../../.env.example --env-file-if-exists=../../.env dist/commands/benchmark.js",
     "lint": "eslint . --max-warnings 0",
-    "db:migrate": "node --conditions=source --env-file=../../.env.example --env-file-if-exists=../../.env src/commands/migrate.ts"
+    "db:migrate": "node --conditions=source --env-file=../../.env.example --env-file-if-exists=../../.env src/commands/migrate.ts",
+    "watch": "pnpm run dev"
   },
   "dependencies": {
     "@web-app/adapter-postgres": "workspace:*",
