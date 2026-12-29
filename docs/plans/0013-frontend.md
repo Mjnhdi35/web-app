@@ -29,14 +29,13 @@ One branch and pull request each. Every slice adds the `CLAUDE.md` of what it cr
 
 ## State
 
-| Slice        | State                                                              |
-| ------------ | ------------------------------------------------------------------ |
-| F0 to F2     | Written, same 5 fail                                               |
-| F4           | Written. verify: all pass but 5 package-exports tests (2026-12-29) |
-| F3, F5 to F9 | Waiting, see "Needs first"                                         |
+| Slice        | State                                           |
+| ------------ | ----------------------------------------------- |
+| F0 to F2, F4 | Written. verify passed on 2026-12-29 (PR 36)    |
+| F3, F5       | Ready: ADR 0019 and 0020 accepted on 2026-12-29 |
+| F6 to F9     | Waiting, see "Needs first"                      |
 
-## For the owner to decide
+## Decided by the owner on 2026-12-29
 
-1. Accept ADR 0020 (administrator role).
-2. Done on 2026-12-29: `caniuse-lite` allowed, `sharp` left out, `lightningcss` also builds the apps.
-3. Accept the session design of ADR 0019.
+- ADR 0019 (with its session design) and ADR 0020 are accepted.
+- `caniuse-lite` is allowed, `sharp` is left out, `lightningcss` also builds the apps.

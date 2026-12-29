@@ -40,6 +40,13 @@ function segment(value: string | number): string {
   return encodeURIComponent(text);
 }
 
+// A loop, because a pattern anchored at the end takes quadratic time on a long run of slashes.
+function withoutTrailingSlashes(url: string): string {
+  let end = url.length;
+  while (url.endsWith('/', end)) end -= 1;
+  return url.slice(0, end);
+}
+
 function search(options: Readonly<Record<string, number | boolean | undefined>>): string {
   const query = new URLSearchParams();
   for (const [key, value] of Object.entries(options)) {
@@ -50,7 +57,7 @@ function search(options: Readonly<Record<string, number | boolean | undefined>>)
 }
 
 export function createClient({ baseUrl, token, fetch: send = fetch }: ClientOptions) {
-  const base = baseUrl.replace(/\/+$/, '');
+  const base = withoutTrailingSlashes(baseUrl);
 
   async function call(method: string, path: string, body?: unknown) {
     const given = typeof token === 'function' ? token() : token;

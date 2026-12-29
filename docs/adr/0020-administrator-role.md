@@ -1,6 +1,6 @@
 # 0020. A role that makes a user an administrator
 
-- Status: Proposed
+- Status: Accepted
 - Date: 2026-12-29
 
 ## Context
