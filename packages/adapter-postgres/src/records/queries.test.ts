@@ -79,6 +79,7 @@ describe.skipIf(url === undefined)('queries', () => {
   let db: Knex;
   let trx: Knex.Transaction;
   let queries: { find(table: string, query?: unknown): Promise<Row[]> };
+  let page: (table: string, query: object) => Promise<{ records: Row[]; total?: number }>;
 
   beforeAll(async () => {
     db = knex({ client: 'pg', connection: url ?? '' });
@@ -93,6 +94,7 @@ describe.skipIf(url === undefined)('queries', () => {
     const access = new AccessCheck({ adapter });
     const records = new RecordService({ adapter, definitions, access });
     queries = { find: (table, query) => records.list(administrator, table, query) };
+    page = (table, query) => records.page(administrator, table, query);
     const writer = {
       create: (table: string, values: unknown[]) => records.create(administrator, table, values),
     };
@@ -190,6 +192,36 @@ describe.skipIf(url === undefined)('queries', () => {
     ).resolves.toEqual([]);
   });
 
+  it.each<[string, string, number[]]>([
+    ['contains', 'U', [2]],
+    ['starts_with', 'T', [1]],
+    ['ends_with', 'P', [2]],
+    ['contains', '%', []],
+    ['contains', '_', []],
+    ['contains', '\\', []],
+  ])('matches text that %s "%s", ignoring case and wildcards', async (op, value, expected) => {
+    const found = await queries.find('product', {
+      fields: [],
+      filter: { column: 'title', op, value },
+    });
+    expect(found.map((record) => record['id'])).toEqual(expected);
+  });
+
+  it('counts the matching records of every page, when asked', async () => {
+    const filter = { column: 'status', op: 'eq', value: 'paid' };
+    await expect(page('order', { fields: [], filter, limit: 1, total: true })).resolves.toEqual({
+      records: [{ id: 1 }],
+      total: 3,
+    });
+    await expect(page('order', { fields: [], filter, offset: 10, total: true })).resolves.toEqual({
+      records: [],
+      total: 3,
+    });
+    await expect(page('order', { fields: [], limit: 1 })).resolves.toEqual({
+      records: [{ id: 1 }],
+    });
+  });
+
   const leaf = { column: 'id', op: 'gt', value: 0 };
   it.each<[string, string, object, string]>([
     ['an unknown table', 'nope', {}, 'no table'],
@@ -207,6 +239,18 @@ describe.skipIf(url === undefined)('queries', () => {
         },
       },
       'deep',
+    ],
+    [
+      'text matching on a number',
+      'order',
+      { filter: { column: 'total', op: 'contains', value: '1' } },
+      'string or text',
+    ],
+    [
+      'an empty text to match',
+      'product',
+      { filter: { column: 'title', op: 'contains', value: '' } },
+      'not valid',
     ],
     ['a value of the wrong type', 'order', { filter: { ...leaf, value: 'x' } }, 'type'],
   ])('refuses %s', async (_case, table, query, message) => {

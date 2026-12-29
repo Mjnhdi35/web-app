@@ -1,6 +1,7 @@
 /** The records of any table, each through the model class of its table. */
 import { Registry } from '../kernel/registry.ts';
 import type { ModelDependencies, ModelService } from '../records/model.ts';
+import type { Page } from '../records/query.ts';
 import type { Target } from '../records/write.ts';
 import type { Row } from '../schema/types.ts';
 import type { Caller } from '../security/access.ts';
@@ -23,6 +24,10 @@ export class RecordService {
   }: RecordDependencies) {
     this.#dependencies = { adapter, definitions, access, hooks: registry.writeHooks(hooks) };
     this.#registry = registry;
+  }
+
+  async page(caller: Caller, table: string, query: unknown = {}): Promise<Page> {
+    return this.#model(table).page(caller, query);
   }
 
   /** `query` is checked further in, so it may come straight from a request. */

@@ -74,6 +74,8 @@ export interface Selection {
 export interface RecordReader {
   /** Dates and times come back as ISO text. */
   select(table: TableDefinition, selection: Selection): Promise<Row[]>;
+  /** How many records meet the condition; all of them without one. */
+  count(table: TableDefinition, condition?: Condition): Promise<number>;
 }
 
 /** Changes to the records of one table, inside one transaction. */

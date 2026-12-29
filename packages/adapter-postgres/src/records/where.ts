@@ -3,6 +3,9 @@ import type { Knex } from 'knex';
 
 const operators = { eq: '=', ne: '<>', gt: '>', gte: '>=', lt: '<', lte: '<=' } as const;
 
+/** The value as itself inside a LIKE pattern, where %, _ and the backslash mean something. */
+const exactly = (value: string) => value.replaceAll(/[\\%_]/g, '\\$&');
+
 /**
  * Adds the condition to a query over the table known as `alias`. Every value goes to the
  * database as a parameter.
@@ -45,6 +48,12 @@ export function applyCondition(
       void (condition.value ? query.whereNull(column) : query.whereNotNull(column));
     } else if (condition.op === 'in') {
       void query.whereIn(column, [...condition.value]);
+    } else if (condition.op === 'contains') {
+      void query.where(column, 'ilike', `%${exactly(condition.value)}%`);
+    } else if (condition.op === 'starts_with') {
+      void query.where(column, 'ilike', `${exactly(condition.value)}%`);
+    } else if (condition.op === 'ends_with') {
+      void query.where(column, 'ilike', `%${exactly(condition.value)}`);
     } else {
       void query.where(column, operators[condition.op], condition.value);
     }

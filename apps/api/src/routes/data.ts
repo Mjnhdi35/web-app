@@ -13,6 +13,7 @@ const object = z.record(z.string(), z.unknown());
 const page = z.strictObject({
   limit: z.coerce.number().optional(),
   offset: z.coerce.number().optional(),
+  total: z.enum(['true', 'false']).optional(),
 });
 
 /** The core refuses anything that is not `{ ids }` or `{ filter }`. */
@@ -27,16 +28,21 @@ export function dataRoutes({ records }: Services): Router {
 
   router.get('/:table', async (request, response) => {
     const query = check(page, request.query);
-    if (!query.ok) throw new ValidationError([], 'the query takes limit and offset only');
-    response.json({
-      data: await records.list(callerOf(response), request.params.table, query.value),
+    if (!query.ok) {
+      throw new ValidationError([], 'the query takes limit, offset and total=true only');
+    }
+    const found = await records.page(callerOf(response), request.params.table, {
+      ...query.value,
+      total: query.value.total === 'true',
     });
+    response.json({ data: found.records, total: found.total });
   });
 
   // A query has a body, so it is sent with POST.
   router.post('/:table/query', async (request, response) => {
     const query = bodyOf(object, request.body, 'a query object');
-    response.json({ data: await records.list(callerOf(response), request.params.table, query) });
+    const found = await records.page(callerOf(response), request.params.table, query);
+    response.json({ data: found.records, total: found.total });
   });
 
   const missing = () => new SchemaError('no record with that id', 'not_found');

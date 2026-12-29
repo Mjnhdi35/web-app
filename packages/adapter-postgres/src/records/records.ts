@@ -37,6 +37,20 @@ export function recordWriter(db: Knex): RecordWriter {
 
 export function recordReader(db: Knex): RecordReader {
   return {
+    count: async (table, condition) => {
+      const query = db({ r: table.name }).count({ total: '*' });
+      if (condition !== undefined) {
+        void query.where((inner) => {
+          applyCondition(inner, condition, 'r');
+        });
+      }
+      try {
+        const [row] = await selectRows(query, table.name);
+        return Number(row?.['total']);
+      } catch (error) {
+        throw toAdapterError(error);
+      }
+    },
     select: async (table, { columns, condition, sort, limit, offset }) => {
       // The driver reads a date as midnight here, which can name another day elsewhere.
       const selected = columns.map((name) =>
