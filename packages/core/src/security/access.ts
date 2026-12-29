@@ -32,12 +32,19 @@ export interface Principal {
   readonly userId: number;
   /** Set for a session, which its owner can end; a machine token is revoked instead. */
   readonly sessionId?: number;
+  /** Set only for a session of a user whose role says so (ADR 0020). */
+  readonly administrator?: true;
 }
 
 export type Caller = typeof administrator | Principal;
 
+/** The environment token, or a signed-in administrator. */
+export function isAdministrator(caller: Caller): boolean {
+  return caller === administrator || caller.administrator === true;
+}
+
 export function requireAdministrator(caller: Caller): void {
-  if (caller !== administrator) {
+  if (!isAdministrator(caller)) {
     throw new SchemaError('only the administrator may do this', 'forbidden');
   }
 }

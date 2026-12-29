@@ -78,12 +78,18 @@ describe.skipIf(url === undefined)('fields of your own on sys_users', () => {
       id: 1,
       email: 'ann@example.test',
       disabled: false,
+      administrator: false,
       fields: { full_name: 'Ann' },
     });
     await admin('PATCH', '/users/1', { fields: { full_name: 'Ann Lee' } });
     await expect(me()).resolves.toMatchObject({ fields: { full_name: 'Ann Lee' } });
     await change([{ kind: 'delete_column', table: 'sys_users', column: 'full_name' }], true);
-    await expect(me()).resolves.toEqual({ id: 1, email: 'ann@example.test', disabled: false });
+    await expect(me()).resolves.toEqual({
+      id: 1,
+      email: 'ann@example.test',
+      disabled: false,
+      administrator: false,
+    });
   });
 
   it('renames and retypes a field, and keeps the value', async () => {

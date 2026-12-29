@@ -1,6 +1,7 @@
 import { readFile } from 'node:fs/promises';
 import { FIELDS, parseSchema, TABLES } from '@web-app/core';
 import type { Knex } from 'knex';
+import { addAdministratorRole } from './add-administrator-role.ts';
 import { addBounds } from './add-bounds.ts';
 import { addFloat } from './add-float.ts';
 import { addSystemTables, type Records } from './add-system-tables.ts';
@@ -59,6 +60,7 @@ export const migrations: readonly Migration[] = [
   },
   { name: '004-field-bounds', up: addBounds },
   { name: '005-float', up: addFloat },
+  { name: '006-administrator-role', up: addAdministratorRole },
 ];
 
 const HISTORY = 'sys_migrations';

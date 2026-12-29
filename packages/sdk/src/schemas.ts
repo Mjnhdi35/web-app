@@ -27,6 +27,7 @@ export const user = z.object({
   id: z.number(),
   email: z.string(),
   disabled: z.boolean(),
+  administrator: z.boolean(),
   fields: row.optional(),
 });
 export type User = z.infer<typeof user>;

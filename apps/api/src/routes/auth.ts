@@ -39,10 +39,12 @@ export function ownRoutes(auth: AuthService): Router {
 }
 
 /**
- * Everything else is the administrator's, except the records: there each route asks what
+ * Everything else is for the administrator token and signed-in administrators, except the records: there each route asks what
  * the role of the user grants.
  */
 export const onlyAdministrator: RequestHandler = (request, response, next) => {
-  if (principalOf(response) === undefined || request.path.startsWith('/data/')) next();
+  const principal = principalOf(response);
+  const administrates = principal === undefined || principal.administrator === true;
+  if (administrates || request.path.startsWith('/data/')) next();
   else sendError(response, 403);
 };

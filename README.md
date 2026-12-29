@@ -80,18 +80,18 @@ A new table has its `/data` endpoints at once. System tables (`sys_*`) can be re
 | `GET /auth/me`           | Reads the own record                                          | A user        |
 | `POST /auth/sign-out`    | Ends the session                                              | A user        |
 
-A signed-in user can do nothing else until a role grants it. A session lasts `SESSION_DAYS` days, 7 by default.
+A signed-in user can do nothing else until a role grants it or makes them an administrator. A session lasts `SESSION_DAYS` days, 7 by default.
 
 ## Roles and permissions
 
-A user has at most one role. A role has one permission per table and action (`read`, `create`, `update`, `delete`); what is not granted is refused with 403. Only the administrator manages them:
+A user has at most one role. A role has one permission per table and action (`read`, `create`, `update`, `delete`); what is not granted is refused with 403. A role made with `"administrator": true` lets a signed-in user do everything the administrator token does; a machine token of that user gets none of it (ADR 0020). Only an administrator manages them:
 
-| Path                                            | What it does                                 |
-| ----------------------------------------------- | -------------------------------------------- |
-| `POST /roles`, `DELETE /roles/:id`              | Creates (from `name`) or deletes a role      |
-| `PUT /roles/:id/permissions/:table/:action`     | Grants, with `filter` and `fields` if wanted |
-| `DELETE /roles/:id/permissions/:table/:action`  | Takes it away                                |
-| `PUT /users/:id/role`, `DELETE /users/:id/role` | Gives (from `roleId`) or removes the role    |
+| Path                                            | What it does                                        |
+| ----------------------------------------------- | --------------------------------------------------- |
+| `POST /roles`, `DELETE /roles/:id`              | Creates (`name`, `administrator`) or deletes a role |
+| `PUT /roles/:id/permissions/:table/:action`     | Grants, with `filter` and `fields` if wanted        |
+| `DELETE /roles/:id/permissions/:table/:action`  | Takes it away                                       |
+| `PUT /users/:id/role`, `DELETE /users/:id/role` | Gives (from `roleId`) or removes the role           |
 
 `filter` chooses the records a role reaches, and `{ "$user": "id" }` stands for the caller. `fields` lists the columns it may read or write besides `id`. Without them a permission covers every record or column.
 

@@ -23,6 +23,7 @@ const USERS = 'sys_users';
 const newRole = z.strictObject({
   name: z.string().min(1).max(63),
   description: z.string().max(1000).optional(),
+  administrator: z.boolean().optional(),
 });
 const roleChoice = z.strictObject({ roleId: z.int() });
 const newGrant = z.strictObject({
@@ -70,10 +71,14 @@ export class RoleService {
   /** The inputs are checked here, so they may come straight from a request. */
   async createRole(caller: Caller, input: unknown): Promise<number> {
     requireAdministrator(caller);
-    const given = parse(newRole, input, 'a name and, if wanted, a description');
+    const given = parse(newRole, input, 'a name and, if wanted, a description and administrator');
     const roles = await this.#tableOf(ROLES);
     return this.#adapter.writeRecords((writer) =>
-      writer.insert(roles, { name: given.name, description: given.description ?? null }),
+      writer.insert(roles, {
+        name: given.name,
+        description: given.description ?? null,
+        administrator: given.administrator ?? false,
+      }),
     );
   }
 

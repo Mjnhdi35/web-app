@@ -44,7 +44,7 @@ export class AccessCheck {
 
   /** Reads the grants when they are asked for, so make one for each request. */
   for(caller: Caller): Access {
-    if (caller === administrator) return everything;
+    if (caller === administrator || caller.administrator === true) return everything;
     const { userId } = caller;
     let role: Promise<Row | undefined> | undefined;
     const grants = new Map<string, Promise<Grant>>();
