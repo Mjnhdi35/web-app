@@ -20,6 +20,8 @@ Before working in an app or package, read its `CLAUDE.md` with the Read tool; a 
 
 ## Commands (run at the root)
 
+The work is editing files and code. Run `verify`, tests or a review only when the owner asks; CI checks every pull request.
+
 `pnpm install`, then `pnpm run verify`: every check with short output, full logs in `.logs/`. Single steps: `format:check`, `lint`, `typecheck`, `build`, `test:built`, `smoke` (runs the built API), `e2e`. Tests run on the compiled `dist/`; `build` empties it first (`pnpm run clean` only empties). `pnpm run format` rewrites files.
 `verify` fails on any skipped test. Database tests need `DATABASE_URL`: after `docker compose up -d --wait`, run `DATABASE_URL=postgres://app:app@127.0.0.1:55432/app pnpm run verify` (PowerShell: `$env:DATABASE_URL='postgres://app:app@127.0.0.1:55432/app'; pnpm run verify`).
 Development: `pnpm run dev` starts the database container and the API, which migrates and restarts on change (`--random-token` makes an administrator token for that run). Run it, `verify` and other long commands in a terminal tab. `pnpm --filter @web-app/api db:migrate` only creates or upgrades the system tables.

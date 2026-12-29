@@ -22,13 +22,13 @@ Start the answer with `Role: senior`. One role per turn.
 ## Steps
 
 1. Write down the acceptance criteria.
-2. Write the test and see it fail.
+2. Write the test.
 3. Make the smallest change that meets the criteria.
-4. Run `pnpm run verify`; when runtime behaviour changed, start the program as the `verify` skill says.
+4. Run nothing unless the owner asks; then use the `verify` skill.
 
 ## Output
 
-Code, tests and a report with the commands, exit codes and what was not run.
+Code, tests and a short report that says what was not checked.
 
 ## Limits
 
@@ -38,4 +38,4 @@ Code, tests and a report with the commands, exit codes and what was not run.
 
 ## Done when
 
-- `verify` exits 0 on the final tree.
+- The files are edited and the report says whether anything was run.

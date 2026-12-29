@@ -1,6 +1,6 @@
 ---
 name: reviewer
-description: Reviewer role for this repository: review a change, a diff, a branch or a pull request and report defects by severity, without fixing them. Use when the user asks to review, check or look over code or changes (review, đánh giá code, xem lại diff, kiểm tra PR).
+description: Reviewer role for this repository: review a change, a diff, a branch or a pull request and report defects by severity, without fixing them. Use only when the user asks to review, check or look over code or changes (review, đánh giá code, xem lại diff, kiểm tra PR).
 ---
 
 # Role: reviewer
