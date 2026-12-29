@@ -72,7 +72,7 @@ describe('parseSchema', () => {
         'status',
         'error',
       ],
-      sys_roles: ['id', 'name', 'description'],
+      sys_roles: ['id', 'name', 'description', 'administrator'],
       sys_users: [
         'id',
         'email',

@@ -70,7 +70,7 @@ describe.skipIf(url === undefined)('start', () => {
     await expect(services.start()).rejects.toThrow('001-system-tables, 002-users, 003-roles');
 
     const adapter = createPostgresAdapter(database.url);
-    await expect(adapter.pendingMigrations()).resolves.toHaveLength(5);
+    await expect(adapter.pendingMigrations()).resolves.toHaveLength(6);
     await adapter.close();
   });
 
@@ -110,7 +110,7 @@ describe.skipIf(url === undefined)('start with autoMigrate', () => {
     await own.start();
 
     expect(log).toHaveBeenCalledWith(
-      'applied: 001-system-tables, 002-users, 003-roles, 004-field-bounds, 005-float',
+      'applied: 001-system-tables, 002-users, 003-roles, 004-field-bounds, 005-float, 006-administrator-role',
     );
     await expect(own.definitions.getTable(administrator, 'sys_users')).resolves.toBeDefined();
     await own.close();
@@ -123,7 +123,9 @@ describe.skipIf(url === undefined)('start with autoMigrate', () => {
     await Promise.all(both.map((own) => own.start()));
 
     expect(log.mock.calls).toEqual([
-      ['applied: 001-system-tables, 002-users, 003-roles, 004-field-bounds, 005-float'],
+      [
+        'applied: 001-system-tables, 002-users, 003-roles, 004-field-bounds, 005-float, 006-administrator-role',
+      ],
     ]);
     await Promise.all(both.map((own) => own.close()));
   });

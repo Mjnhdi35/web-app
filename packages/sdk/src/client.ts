@@ -168,8 +168,11 @@ export function createClient({ baseUrl, token, fetch: send = fetch }: ClientOpti
       revokeToken: async (tokenId: number) => run('DELETE', `/tokens/${segment(tokenId)}`),
     },
     roles: {
-      create: async (input: { readonly name: string; readonly description?: string }) =>
-        (await read(answers.createdId, 'POST', '/roles', input)).id,
+      create: async (input: {
+        readonly name: string;
+        readonly description?: string;
+        readonly administrator?: boolean;
+      }) => (await read(answers.createdId, 'POST', '/roles', input)).id,
       remove: async (id: number) => run('DELETE', `/roles/${segment(id)}`),
       grant: async (role: number, table: string, action: string, input: GrantInput = {}) =>
         run('PUT', grantPath(role, table, action), input),

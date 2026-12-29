@@ -941,6 +941,18 @@
       "is_indexed": true,
       "is_system": true,
       "hidden": false
+    },
+    {
+      "id": 70,
+      "table_id": 11,
+      "name": "administrator",
+      "position": 3,
+      "type": "boolean",
+      "nullable": false,
+      "is_unique": false,
+      "is_indexed": false,
+      "is_system": true,
+      "hidden": false
     }
   ],
   "sys_field_options": [
@@ -1051,6 +1063,12 @@
       "field_id": 65,
       "key": "length",
       "value": 6
+    },
+    {
+      "id": 19,
+      "field_id": 70,
+      "key": "default",
+      "value": false
     }
   ],
   "sys_relations": [

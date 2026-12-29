@@ -66,6 +66,7 @@ describe.skipIf(url === undefined)('migrate', () => {
       '003-roles',
       '004-field-bounds',
       '005-float',
+      '006-administrator-role',
     ]);
     for (const { name, columns, constraints, indexes, relations, rows } of model) {
       const definition = { name, columns, constraints, indexes, relations };
@@ -102,6 +103,7 @@ describe.skipIf(url === undefined)('migrate', () => {
       '003-roles',
       '004-field-bounds',
       '005-float',
+      '006-administrator-role',
     ]);
     const added = ['sys_roles', 'sys_users', 'sys_sessions', 'sys_tokens'];
     for (const name of [...added, 'sys_permissions', 'sys_permission_fields']) {
@@ -153,6 +155,7 @@ describe('the migration files', () => {
       '003-roles',
       '004-field-bounds',
       '005-float',
+      '006-administrator-role',
     ]);
   });
 });

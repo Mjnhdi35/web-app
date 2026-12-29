@@ -80,18 +80,31 @@ A new table has its `/data` endpoints at once. System tables (`sys_*`) can be re
 | `GET /auth/me`           | Reads the own record                                          | A user        |
 | `POST /auth/sign-out`    | Ends the session                                              | A user        |
 
-A signed-in user can do nothing else until a role grants it. A session lasts `SESSION_DAYS` days, 7 by default.
+A signed-in user can do nothing else until a role grants it or makes them an administrator. A session lasts `SESSION_DAYS` days, 7 by default.
+
+## Admin
+
+`pnpm run dev` serves the admin at http://localhost:3001. Only a user whose role has `administrator` can sign in. Make the first one with the administrator token (ids are 1 in a new database):
+
+```sh
+TOKEN=<the value of ADMIN_TOKEN>
+curl -H "Authorization: Bearer $TOKEN" -H "Content-Type: application/json" -d '{"email":"you@example.test","password":"<at least 8 characters>"}' http://127.0.0.1:3000/users
+curl -H "Authorization: Bearer $TOKEN" -H "Content-Type: application/json" -d '{"name":"owner","administrator":true}' http://127.0.0.1:3000/roles
+curl -H "Authorization: Bearer $TOKEN" -H "Content-Type: application/json" -X PUT -d '{"roleId":1}' http://127.0.0.1:3000/users/1/role
+```
+
+A production server of the admin needs `API_URL` and `ADMIN_URL`.
 
 ## Roles and permissions
 
-A user has at most one role. A role has one permission per table and action (`read`, `create`, `update`, `delete`); what is not granted is refused with 403. Only the administrator manages them:
+A user has at most one role. A role has one permission per table and action (`read`, `create`, `update`, `delete`); what is not granted is refused with 403. A role made with `"administrator": true` lets a signed-in user do everything the administrator token does; a machine token of that user gets none of it (ADR 0020). Only an administrator manages them:
 
-| Path                                            | What it does                                 |
-| ----------------------------------------------- | -------------------------------------------- |
-| `POST /roles`, `DELETE /roles/:id`              | Creates (from `name`) or deletes a role      |
-| `PUT /roles/:id/permissions/:table/:action`     | Grants, with `filter` and `fields` if wanted |
-| `DELETE /roles/:id/permissions/:table/:action`  | Takes it away                                |
-| `PUT /users/:id/role`, `DELETE /users/:id/role` | Gives (from `roleId`) or removes the role    |
+| Path                                            | What it does                                        |
+| ----------------------------------------------- | --------------------------------------------------- |
+| `POST /roles`, `DELETE /roles/:id`              | Creates (`name`, `administrator`) or deletes a role |
+| `PUT /roles/:id/permissions/:table/:action`     | Grants, with `filter` and `fields` if wanted        |
+| `DELETE /roles/:id/permissions/:table/:action`  | Takes it away                                       |
+| `PUT /users/:id/role`, `DELETE /users/:id/role` | Gives (from `roleId`) or removes the role           |
 
 `filter` chooses the records a role reaches, and `{ "$user": "id" }` stands for the caller. `fields` lists the columns it may read or write besides `id`. Without them a permission covers every record or column.
 
@@ -119,7 +132,7 @@ pnpm run e2e
 
 `e2e` runs the built programs against a database it creates and drops.
 
-`pnpm run dev` starts the database container and then the API, which restarts on change; `Ctrl+C` stops the API. It needs an administrator token; `pnpm run dev --random-token` makes one up for that run.
+`pnpm run dev` starts the database container, then the API on port 3000 and the admin on port 3001, which restart or reload on change; `Ctrl+C` stops both. It needs an administrator token; `pnpm run dev --random-token` makes one up for that run.
 
 `pnpm run benchmark` times the reads of one million records in a database of its own (needs `DATABASE_URL`); it is not part of `verify`.
 

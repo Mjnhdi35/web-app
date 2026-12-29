@@ -29,11 +29,11 @@ One branch and pull request each. Every slice adds the `CLAUDE.md` of what it cr
 
 ## State
 
-| Slice        | State                                           |
-| ------------ | ----------------------------------------------- |
-| F0 to F2, F4 | Written. verify passed on 2026-12-29 (PR 36)    |
-| F3, F5       | Ready: ADR 0019 and 0020 accepted on 2026-12-29 |
-| F6 to F9     | Waiting, see "Needs first"                      |
+| Slice        | State                                        |
+| ------------ | -------------------------------------------- |
+| F0 to F2, F4 | Written. verify passed on 2026-12-29 (PR 36) |
+| F3, F5, F6   | Written. verify passed on 2026-12-29 (PR 38) |
+| F7 to F9     | Waiting, see "Needs first"                   |
 
 ## Decided by the owner on 2026-12-29
 

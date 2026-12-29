@@ -23,6 +23,7 @@ import {
 import { hashPassword, passwordMatches } from '../security/passwords.ts';
 import type { Row, TableDefinition } from '../schema/types.ts';
 
+const ROLES = 'sys_roles';
 const MAX_FAILURES = 10;
 const LOCK_MS = 15 * 60 * 1000;
 const DAY_MS = 24 * 60 * 60 * 1000;
@@ -33,6 +34,7 @@ export interface User {
   readonly id: number;
   readonly email: string;
   readonly disabled: boolean;
+  readonly administrator: boolean;
   /** The fields a developer added; absent while there are none. */
   readonly fields?: Row;
 }
@@ -101,7 +103,21 @@ export class AuthService {
     const userId = Number(found['user_id']);
     const user = await this.#findOne(USERS, equals('id', userId));
     if (user === undefined || user['disabled'] === true) return undefined;
-    return { userId, ...(session === undefined ? {} : { sessionId: Number(session['id']) }) };
+    // A machine token never carries it: a long-lived secret would hold every right.
+    if (session === undefined) return { userId };
+    const administrates = await this.#administrates(user);
+    return {
+      userId,
+      sessionId: Number(session['id']),
+      ...(administrates ? { administrator: true as const } : {}),
+    };
+  }
+
+  async #administrates(user: Row): Promise<boolean> {
+    const roleId = user['role_id'];
+    if (typeof roleId !== 'number') return false;
+    const role = await this.#findOne(ROLES, equals('id', roleId));
+    return role?.['administrator'] === true;
   }
 
   async signOut(caller: Caller): Promise<void> {
@@ -122,6 +138,8 @@ export class AuthService {
       id: Number(row['id']),
       email: String(row['email']),
       disabled: row['disabled'] === true,
+      // From the role, so a machine token also sees what its user is.
+      administrator: await this.#administrates(row),
       ...(own.length === 0
         ? {}
         : { fields: Object.fromEntries(own.map((c) => [c.name, row[c.name]])) }),

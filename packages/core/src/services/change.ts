@@ -58,7 +58,7 @@ export class ChangeService {
     requireAdministrator(caller);
     const changes = parseChanges(plan.steps.map((step) => step.change));
     const startedAt = new Date().toISOString();
-    const actor = actorId ?? null;
+    const actor = actorId ?? (typeof caller === 'string' ? null : caller.userId);
     let running: number | undefined;
     let checked: Plan | undefined;
     try {

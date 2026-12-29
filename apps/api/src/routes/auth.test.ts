@@ -67,7 +67,7 @@ describe.skipIf(url === undefined)('users and authentication', () => {
     const token = await session();
     await expect(me(token)).resolves.toEqual({
       status: 200,
-      answer: { id: 1, email, disabled: false },
+      answer: { id: 1, email, disabled: false, administrator: false },
     });
     await expect(call('POST', '/auth/sign-out', undefined, token)).resolves.toMatchObject({
       status: 204,
