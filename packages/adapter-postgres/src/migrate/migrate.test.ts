@@ -65,6 +65,7 @@ describe.skipIf(url === undefined)('migrate', () => {
       '002-users',
       '003-roles',
       '004-field-bounds',
+      '005-float',
     ]);
     for (const { name, columns, constraints, indexes, relations, rows } of model) {
       const definition = { name, columns, constraints, indexes, relations };
@@ -96,7 +97,12 @@ describe.skipIf(url === undefined)('migrate', () => {
     // And an id of a column, so no new record gets the one it was described with.
     await trx.raw(`select nextval(pg_get_serial_sequence('sys_fields', 'id'))
       from generate_series(1, 20)`);
-    await expect(migrate(trx)).resolves.toEqual(['002-users', '003-roles', '004-field-bounds']);
+    await expect(migrate(trx)).resolves.toEqual([
+      '002-users',
+      '003-roles',
+      '004-field-bounds',
+      '005-float',
+    ]);
     const added = ['sys_roles', 'sys_users', 'sys_sessions', 'sys_tokens'];
     for (const name of [...added, 'sys_permissions', 'sys_permission_fields']) {
       const expected = model.find((table) => table.name === name);
@@ -146,6 +152,7 @@ describe('the migration files', () => {
       '002-users',
       '003-roles',
       '004-field-bounds',
+      '005-float',
     ]);
   });
 });

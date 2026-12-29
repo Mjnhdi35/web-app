@@ -26,7 +26,7 @@ const size = {
 };
 
 const description = z.string().max(1000);
-const NUMBERS = new Set(['integer', 'bigint', 'decimal']);
+const NUMBERS = new Set(['integer', 'bigint', 'decimal', 'float']);
 
 const columnSpec = z.strictObject({
   name: columnName,
@@ -228,7 +228,7 @@ function checkBounds(column: ColumnModel): void {
   const bounds = [min, max].filter((bound) => bound !== undefined);
   if (bounds.length === 0) return;
   if (!NUMBERS.has(type)) throw new SchemaError(`${name}: min and max are for numbers`);
-  if (type !== 'decimal' && !bounds.every((bound) => Number.isInteger(bound))) {
+  if (type !== 'decimal' && type !== 'float' && !bounds.every((bound) => Number.isInteger(bound))) {
     throw new SchemaError(`${name}: min and max of a whole number must be whole`);
   }
   if (min !== undefined && max !== undefined && min > max) {

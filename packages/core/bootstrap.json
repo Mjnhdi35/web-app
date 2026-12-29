@@ -1376,6 +1376,7 @@
           "integer",
           "bigint",
           "decimal",
+          "float",
           "string",
           "text",
           "boolean",

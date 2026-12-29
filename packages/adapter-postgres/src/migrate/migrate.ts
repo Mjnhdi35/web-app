@@ -2,6 +2,7 @@ import { readFile } from 'node:fs/promises';
 import { FIELDS, parseSchema, TABLES } from '@web-app/core';
 import type { Knex } from 'knex';
 import { addBounds } from './add-bounds.ts';
+import { addFloat } from './add-float.ts';
 import { addSystemTables, type Records } from './add-system-tables.ts';
 import { createSystemTables } from '../schema/create-tables.ts';
 
@@ -57,6 +58,7 @@ export const migrations: readonly Migration[] = [
     },
   },
   { name: '004-field-bounds', up: addBounds },
+  { name: '005-float', up: addFloat },
 ];
 
 const HISTORY = 'sys_migrations';

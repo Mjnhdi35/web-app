@@ -38,6 +38,7 @@ export const columnTypes = [
   'integer',
   'bigint',
   'decimal',
+  'float',
   'string',
   'text',
   'boolean',
@@ -386,6 +387,8 @@ export function valueSchema(column: Pick<ColumnModel, 'type' | 'length'>): z.Zod
     case 'bigint':
       return z.int();
     case 'decimal':
+    case 'float':
+      // Zod refuses infinity and NaN, which JSON cannot carry.
       return z.number();
     case 'date':
       return z.iso.date().refine(hasYear);
