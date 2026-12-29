@@ -5,6 +5,7 @@ The admin application: Next.js 16, App Router (design 0008, section 4). So far a
 - `pnpm run dev` at the root serves this app on port 3001 with the API on 3000, and rebuilds the packages it imports. `pnpm --filter @web-app/admin dev` serves the app alone.
 - `dev` first builds the packages the app depends on, because `sdk`, `fields` and `validation` are read from `dist/`; the app alone does not rebuild them after a change. `ui` is read from source.
 - `typecheck` runs `next typegen` first, for the types Next generates.
+- Sign-in is `app/session/route.ts`; the browser reaches the API only through `/api/*` (`lib/forward.ts`). The token stays in the `__Host-session` cookie: never put it in a body, a prop or a client component. A page behind sign-in goes under `app/(app)/` and asks `currentAdministrator()`.
 - It reaches data through the API only; lint refuses `core`, adapters, `knex` and `pg`.
 - Components come from `@web-app/ui`. Tailwind for layout, `*.module.css` for what utilities express badly.
 - `next-env.d.ts` is generated and ignored; `types.d.ts` gives the Next types to lint and typecheck.

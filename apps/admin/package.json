@@ -12,7 +12,9 @@
     "watch": "next dev --port 3001"
   },
   "dependencies": {
+    "@web-app/sdk": "workspace:*",
     "@web-app/ui": "workspace:*",
+    "@web-app/validation": "workspace:*",
     "next": "^16.5.3",
     "react": "catalog:",
     "react-dom": "catalog:"

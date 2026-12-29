@@ -82,6 +82,19 @@ A new table has its `/data` endpoints at once. System tables (`sys_*`) can be re
 
 A signed-in user can do nothing else until a role grants it or makes them an administrator. A session lasts `SESSION_DAYS` days, 7 by default.
 
+## Admin
+
+`pnpm run dev` serves the admin at http://localhost:3001. Only a user whose role has `administrator` can sign in. Make the first one with the administrator token (ids are 1 in a new database):
+
+```sh
+TOKEN=<the value of ADMIN_TOKEN>
+curl -H "Authorization: Bearer $TOKEN" -H "Content-Type: application/json" -d '{"email":"you@example.test","password":"<at least 8 characters>"}' http://127.0.0.1:3000/users
+curl -H "Authorization: Bearer $TOKEN" -H "Content-Type: application/json" -d '{"name":"owner","administrator":true}' http://127.0.0.1:3000/roles
+curl -H "Authorization: Bearer $TOKEN" -H "Content-Type: application/json" -X PUT -d '{"roleId":1}' http://127.0.0.1:3000/users/1/role
+```
+
+A production server of the admin needs `API_URL` and `ADMIN_URL`.
+
 ## Roles and permissions
 
 A user has at most one role. A role has one permission per table and action (`read`, `create`, `update`, `delete`); what is not granted is refused with 403. A role made with `"administrator": true` lets a signed-in user do everything the administrator token does; a machine token of that user gets none of it (ADR 0020). Only an administrator manages them:

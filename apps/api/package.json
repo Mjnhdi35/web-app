@@ -27,6 +27,7 @@
     "@web-app/sdk": "workspace:*",
     "@web-app/tsconfig": "workspace:*",
     "eslint": "catalog:",
+    "playwright-core": "^1.66.1",
     "typescript": "catalog:"
   }
 }

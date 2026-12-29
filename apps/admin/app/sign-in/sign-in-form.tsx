@@ -1,0 +1,62 @@
+'use client';
+
+import { Button } from '@web-app/ui/components/button';
+import { Input } from '@web-app/ui/components/input';
+import { Label } from '@web-app/ui/components/label';
+import { useState, type SyntheticEvent } from 'react';
+import { problemOf } from '../../lib/problem';
+
+export function SignInForm() {
+  const [problem, setProblem] = useState<string>();
+  const [busy, setBusy] = useState(false);
+
+  async function signIn(event: SyntheticEvent<HTMLFormElement>) {
+    event.preventDefault();
+    setBusy(true);
+    const given = new FormData(event.currentTarget);
+    try {
+      const response = await fetch('/session', {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ email: given.get('email'), password: given.get('password') }),
+      });
+      if (response.ok) {
+        // A full load, so nothing of an earlier session stays in memory.
+        window.location.assign('/');
+        return;
+      }
+      setProblem(await problemOf(response));
+    } catch {
+      setProblem('the admin server did not answer');
+    }
+    setBusy(false);
+  }
+
+  return (
+    // `post` keeps the password out of the address if the script has not loaded.
+    <form method="post" onSubmit={(event) => void signIn(event)} className="grid gap-4">
+      <div className="grid gap-2">
+        <Label htmlFor="email">Email</Label>
+        <Input id="email" name="email" type="email" autoComplete="username" required />
+      </div>
+      <div className="grid gap-2">
+        <Label htmlFor="password">Password</Label>
+        <Input
+          id="password"
+          name="password"
+          type="password"
+          autoComplete="current-password"
+          required
+        />
+      </div>
+      {problem !== undefined && (
+        <p role="alert" className="text-sm text-destructive">
+          {problem}
+        </p>
+      )}
+      <Button type="submit" disabled={busy}>
+        Sign in
+      </Button>
+    </form>
+  );
+}

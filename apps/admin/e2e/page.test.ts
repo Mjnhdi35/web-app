@@ -33,6 +33,8 @@ describe('the admin', () => {
     baseUrl = `http://127.0.0.1:${String(port)}`;
     server = spawn(process.execPath, [next, 'start', '--port', String(port)], {
       cwd: app,
+      // Required by a production server; no page of this test reaches the API.
+      env: { ...process.env, API_URL: 'http://127.0.0.1:1', ADMIN_URL: baseUrl },
       stdio: ['ignore', 'ignore', 'inherit'],
     });
     for (let attempt = 0; ; attempt += 1) {
@@ -55,7 +57,7 @@ describe('the admin', () => {
     }
   });
 
-  it('shows its page without an error', async () => {
+  it('sends a visitor to sign in, without an error', async () => {
     if (browser === undefined) throw new Error('no browser');
     const page = await browser.newPage();
     const errors: string[] = [];
@@ -72,7 +74,8 @@ describe('the admin', () => {
     const response = await page.goto(baseUrl, { waitUntil: 'networkidle' });
 
     expect(response?.status()).toBe(200);
-    await page.getByText('There is no sign-in yet').waitFor({ timeout: 5000 });
+    await page.getByLabel('Password').waitFor({ timeout: 5000 });
+    expect(new URL(page.url()).pathname).toBe('/sign-in');
     expect(errors).toEqual([]);
   });
 });
