@@ -2,7 +2,7 @@ import { once } from 'node:events';
 import type { Server } from 'node:http';
 import { createSandbox } from '@web-app/adapter-postgres/testing';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import * as z from '@web-app/zod';
+import { z } from '@web-app/validation';
 import { createApp } from '../http/app.ts';
 import { createServices } from '../services.ts';
 import { addApiRoutes } from './api.ts';

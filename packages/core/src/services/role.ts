@@ -1,5 +1,5 @@
 /** Roles and their permissions (ADR 0011). */
-import * as z from '@web-app/zod';
+import { check, z } from '@web-app/validation';
 import { actions, requireAdministrator, type Caller } from '../security/access.ts';
 import { columnsOf, forUser } from '../security/access-check.ts';
 import type { Adapter } from '../database/adapter.ts';
@@ -45,17 +45,17 @@ function byColumnId(value: unknown, idOf: (name: unknown) => unknown): unknown {
 
 /** A filter on the columns of the table, with values they can hold. */
 function checkedFilter(table: TableDefinition, input: unknown): Filter {
-  const result = condition.safeParse(forUser(input, 1));
-  if (!result.success) throw new ValidationError([], 'the filter is not valid');
-  if (countConditions(result.data) > MAX_CONDITIONS) {
+  const result = check(condition, forUser(input, 1));
+  if (!result.ok) throw new ValidationError([], 'the filter is not valid');
+  if (countConditions(result.value) > MAX_CONDITIONS) {
     throw new ValidationError([], tooManyConditions);
   }
-  checkValues(result.data, (name) => {
+  checkValues(result.value, (name) => {
     const column = table.columns.find((c) => c.name === name);
     if (column === undefined) throw new ValidationError([], `${table.name}: no field ${name}`);
     return column;
   });
-  return result.data;
+  return result.value;
 }
 
 export class RoleService {

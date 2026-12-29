@@ -1,5 +1,5 @@
 /** The users and machine tokens the administrator manages (ADR 0006). */
-import * as z from '@web-app/zod';
+import { z } from '@web-app/validation';
 import type { Adapter } from '../database/adapter.ts';
 import type { DefinitionCache } from '../schema/cache.ts';
 import { SchemaError, ValidationError } from '../errors.ts';

@@ -3,12 +3,29 @@ import prettier from 'eslint-config-prettier';
 import { defineConfig, globalIgnores } from 'eslint/config';
 import tseslint from 'typescript-eslint';
 
+// A library only its one package may import.
+const owned = {
+  database: ['knex', 'knex/*', 'pg', 'pg/*'],
+  zod: ['zod', 'zod/*'],
+};
+
 /**
  * Shared lint rules. Each package passes its own directory, so type-aware rules read its tsconfig.
  *
  * @param {string} tsconfigRootDir
+ * @param {{ owns?: keyof typeof owned }} [options]
  */
-export function createConfig(tsconfigRootDir) {
+export function createConfig(tsconfigRootDir, { owns } = {}) {
+  const refused = Object.entries(owned).flatMap(([name, list]) => (name === owns ? [] : list));
+  const unchecked =
+    owns === 'zod'
+      ? []
+      : [
+          {
+            selector: 'CallExpression[callee.property.name=/^safeParse(Async)?$/]',
+            message: 'Use check or parse from @web-app/validation.',
+          },
+        ];
   return defineConfig(
     globalIgnores(['**/dist/**', 'coverage/**', '**/.scratch/**']),
     js.configs.recommended,
@@ -21,11 +38,11 @@ export function createConfig(tsconfigRootDir) {
         // An assertion needs an eslint-disable comment that states why.
         '@typescript-eslint/consistent-type-assertions': ['error', { assertionStyle: 'never' }],
         '@typescript-eslint/switch-exhaustiveness-check': 'error',
-        // Only a database adapter may import these; its own config turns the rule off.
-        'no-restricted-imports': ['error', { patterns: ['knex', 'knex/*', 'pg', 'pg/*'] }],
+        'no-restricted-imports': ['error', { patterns: refused }],
         'no-warning-comments': ['error', { terms: ['todo', 'fixme', 'xxx'], location: 'anywhere' }],
         'no-restricted-syntax': [
           'error',
+          ...unchecked,
           {
             selector:
               'MemberExpression[object.name=/^(it|test|describe)$/][property.name=/^(only|skip|todo)$/]',

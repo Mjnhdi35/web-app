@@ -15,7 +15,7 @@
     "lint": "eslint . --max-warnings 0"
   },
   "dependencies": {
-    "@web-app/zod": "workspace:*"
+    "@web-app/validation": "workspace:*"
   },
   "devDependencies": {
     "@web-app/eslint-config": "workspace:*",

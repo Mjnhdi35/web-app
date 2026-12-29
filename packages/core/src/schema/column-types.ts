@@ -1,3 +1,4 @@
+import { check } from '@web-app/validation';
 import { SchemaError } from '../errors.ts';
 import type { Filter } from '../records/filter.ts';
 import { valueSchema, type ColumnModel } from './types.ts';
@@ -34,7 +35,7 @@ export function fits(column: ColumnModel, value: unknown): boolean {
       return /^-?\d+$/.test(value) && BigInt(value) >= -MAX_BIGINT && BigInt(value) < MAX_BIGINT;
     }
   }
-  return valueSchema(column).safeParse(value).success;
+  return check(valueSchema(column), value).ok;
 }
 
 /** The database reads the text compared with a `json` column as JSON. */

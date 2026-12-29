@@ -1,5 +1,5 @@
 {
-  "name": "@web-app/zod",
+  "name": "@web-app/validation",
   "version": "0.0.0",
   "private": true,
   "type": "module",

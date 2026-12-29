@@ -1,4 +1,4 @@
-import * as z from '@web-app/zod';
+import { scalar, z } from '@web-app/validation';
 
 export type Scalar = string | number | boolean;
 
@@ -30,8 +30,6 @@ export type Condition =
         readonly where?: Condition | undefined;
       };
     };
-
-const scalar = z.union([z.string(), z.number(), z.boolean()]);
 
 /** The stored form names a column by id, so renaming the column does not change it. */
 export function storedFilter(columnName: (id: number) => string): z.ZodType<Filter> {

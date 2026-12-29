@@ -1,5 +1,5 @@
 import { Router } from 'express';
-import * as z from '@web-app/zod';
+import { z } from '@web-app/validation';
 import { bodyOf } from '../http/body.ts';
 import { idOf } from '../http/id.ts';
 import type { Services } from '../services.ts';

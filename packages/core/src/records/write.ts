@@ -1,5 +1,5 @@
 /** Checks records against their definitions and writes them completely or not at all. */
-import * as z from '@web-app/zod';
+import { check, z } from '@web-app/validation';
 import { narrowed, type Access, type Grant } from '../security/access.ts';
 import type { Adapter, RecordWriter } from '../database/adapter.ts';
 import { condition } from '../changes/requests.ts';
@@ -186,14 +186,14 @@ export function createWriter(
     if (budget.left-- <= 0) {
       throw new ValidationError([], `more than ${String(MAX_RECORDS)} records in one write`);
     }
-    const parsed = object.safeParse(input);
-    if (!parsed.success) {
+    const parsed = check(object, input);
+    if (!parsed.ok) {
       found.push({ path, message: 'must be a record' });
       return undefined;
     }
     const values: Record<string, unknown> = {};
     const children: Draft[] = [];
-    for (const [field, value] of Object.entries(parsed.data)) {
+    for (const [field, value] of Object.entries(parsed.value)) {
       const relation = definition.relations.find((r) => r.name === field);
       if (relation === undefined) {
         values[field] = value;
@@ -288,21 +288,21 @@ export function createWriter(
   };
 
   const filterOf = (definition: TableDefinition, target: Target): Filter => {
-    const parsed = targetSchema.safeParse(target);
-    if (!parsed.success) {
+    const parsed = check(targetSchema, target);
+    if (!parsed.ok) {
       throw new ValidationError([], 'give the ids of the records, or a filter');
     }
-    if ('ids' in parsed.data) return { column: 'id', op: 'in', value: parsed.data.ids };
-    if (countConditions(parsed.data.filter) > MAX_CONDITIONS) {
+    if ('ids' in parsed.value) return { column: 'id', op: 'in', value: parsed.value.ids };
+    if (countConditions(parsed.value.filter) > MAX_CONDITIONS) {
       throw new ValidationError([], tooManyConditions);
     }
-    checkValues(parsed.data.filter, (name) => {
+    checkValues(parsed.value.filter, (name) => {
       const column = definition.columns.find((c) => c.name === name);
       if (column === undefined)
         throw new ValidationError([{ path: name, message: 'no such field' }]);
       return column;
     });
-    return parsed.data.filter;
+    return parsed.value.filter;
   };
 
   return {
@@ -338,18 +338,18 @@ export function createWriter(
       const definition = await definitionOf(table);
       const grant = await access(definition, 'update');
       const filter = await targeted(definition, target, grant, access);
-      const parsed = object.safeParse(input);
-      if (!parsed.success || Object.keys(parsed.data).length === 0) {
+      const parsed = check(object, input);
+      if (!parsed.ok || Object.keys(parsed.value).length === 0) {
         throw new ValidationError([], 'give the fields to change');
       }
       const field = (name: string) => name;
       const found = [
-        ...forbidden(definition, grant, parsed.data, field),
-        ...problems(definition, parsed.data, field, { partial: true }),
+        ...forbidden(definition, grant, parsed.value, field),
+        ...problems(definition, parsed.value, field, { partial: true }),
       ];
       if (found.length > 0) throw new ValidationError(found);
       return adapter.writeRecords(async (writer) => {
-        const event = { table, action: 'update', values: parsed.data } as const;
+        const event = { table, action: 'update', values: parsed.value } as const;
         const values = await before(event, definition, field, { partial: true });
         let ids: number[];
         try {

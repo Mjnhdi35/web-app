@@ -6,13 +6,14 @@ Headless backend for developers, inspired by Directus and Strapi: open source, s
 
 ## Apps
 
-| App                | Path                        | Work here for                                |
-| ------------------ | --------------------------- | -------------------------------------------- |
-| `api`              | `apps/api`                  | HTTP server (Express 5)                      |
-| `core`             | `packages/core`             | Database-neutral model and adapter interface |
-| `adapter-postgres` | `packages/adapter-postgres` | The only code that uses Knex and SQL         |
-| repo tools         | `scripts/`                  | CI checks and code shared with hooks         |
-| tooling            | `tooling/`                  | Shared TypeScript and ESLint config          |
+| App                | Path                        | Work here for                                   |
+| ------------------ | --------------------------- | ----------------------------------------------- |
+| `api`              | `apps/api`                  | HTTP server (Express 5)                         |
+| `core`             | `packages/core`             | Database-neutral model and adapter interface    |
+| `validation`       | `packages/validation`       | The only way into zod: parsing and shared rules |
+| `adapter-postgres` | `packages/adapter-postgres` | The only code that uses Knex and SQL            |
+| repo tools         | `scripts/`                  | CI checks and code shared with hooks            |
+| tooling            | `tooling/`                  | Shared TypeScript and ESLint config             |
 
 The boundary between `core` and adapters is ADR 0005; lint refuses a `knex` or `pg` import outside an adapter.
 Before working in an app or package, read its `CLAUDE.md` with the Read tool; a shell command does not load it.

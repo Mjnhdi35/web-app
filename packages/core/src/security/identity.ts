@@ -1,6 +1,6 @@
 /** What signing in and managing users both need. */
 import { createHash, randomBytes } from 'node:crypto';
-import * as z from '@web-app/zod';
+import { parse as parseOr, z } from '@web-app/validation';
 import type { Adapter } from '../database/adapter.ts';
 import type { DefinitionCache } from '../schema/cache.ts';
 import { SchemaError, ValidationError } from '../errors.ts';
@@ -21,9 +21,7 @@ export interface Issued {
 }
 
 export function parse<T>(schema: z.ZodType<T>, input: unknown, expected: string): T {
-  const result = schema.safeParse(input);
-  if (result.success) return result.data;
-  throw new ValidationError([], `give ${expected}`);
+  return parseOr(schema, input, () => new ValidationError([], `give ${expected}`));
 }
 
 export const newToken = () => randomBytes(32).toString('base64url');

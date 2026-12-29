@@ -34,7 +34,7 @@ A backend in the agreed structure and model that runs the whole first-run flow o
 
 | Need                 | Use                                                                 | Where                                | Reference                   |
 | -------------------- | ------------------------------------------------------------------- | ------------------------------------ | --------------------------- |
-| Input validation     | `@web-app/zod`: `safeParse`, `z.infer`                              | routes, services, config, JSON files | [zod][zod]                  |
+| Input validation     | `@web-app/validation`: `check`, `parse`, `z.infer`                  | routes, services, config, JSON files | [zod][zod]                  |
 | Internal variants    | Discriminated unions, exhaustive `switch`, `value is T` when needed | logic                                | [Narrowing][ts-narrow]      |
 | Dependency injection | `awilix` ^14, `PROXY` mode, `strict: true`, singletons              | `apps/api/src/services.ts` only      | [awilix][awilix]            |
 | Classes              | One constructor object, `#private` fields                           | services, cache, adapter             | [Node TypeScript][node-ts]  |
