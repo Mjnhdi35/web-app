@@ -15,3 +15,5 @@ The admin application: Next.js 16, App Router (design 0008, section 4). So far a
 This Next.js version may differ from what you remember. Before writing code, read the guide for it in `node_modules/next/dist/docs/` (in this folder; `llms.txt` there is the index).
 
 The `next-dev-loop` skill checks a change in a running app. It needs the `agent-browser` command, which is not installed; ask the owner first.
+
+- `e2e/` opens the built app in the installed Chrome, or Edge on Windows (`BROWSER_CHANNEL` picks another).

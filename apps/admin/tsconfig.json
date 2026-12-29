@@ -15,6 +15,7 @@
     "next-env.d.ts",
     "types.d.ts",
     "app",
+    "e2e",
     "components",
     ".next/types/**/*.ts",
     ".next/dev/types/**/*.ts",

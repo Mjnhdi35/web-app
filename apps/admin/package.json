@@ -22,10 +22,11 @@
     "@types/node": "^26.6.12",
     "@types/react": "catalog:",
     "@types/react-dom": "catalog:",
-    "tailwindcss": "catalog:",
     "@web-app/eslint-config": "workspace:*",
     "@web-app/tsconfig": "workspace:*",
     "eslint": "catalog:",
+    "playwright-core": "^1.66.1",
+    "tailwindcss": "catalog:",
     "typescript": "catalog:"
   }
 }
