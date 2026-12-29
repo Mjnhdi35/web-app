@@ -20,10 +20,10 @@ Before working in an app or package, read its `CLAUDE.md` with the Read tool; a 
 
 ## Commands (run at the root)
 
-`pnpm install`, then `pnpm run verify`: every check with short output, full logs in `.logs/`. Single steps: `format:check`, `lint`, `typecheck`, `test`, `build`, `smoke` (runs the built API). `pnpm run format` rewrites files.
+`pnpm install`, then `pnpm run verify`: every check with short output, full logs in `.logs/`. Single steps: `format:check`, `lint`, `typecheck`, `build`, `test:built`, `smoke` (runs the built API), `e2e`. Tests run on the compiled `dist/`; `build` empties it first (`pnpm run clean` only empties). `pnpm run format` rewrites files.
 `verify` fails on any skipped test. Database tests need `DATABASE_URL`: after `docker compose up -d --wait`, run `DATABASE_URL=postgres://app:app@127.0.0.1:55432/app pnpm run verify` (PowerShell: `$env:DATABASE_URL='postgres://app:app@127.0.0.1:55432/app'; pnpm run verify`).
-Database: `docker compose up -d --wait`, then `pnpm --filter @web-app/api db:migrate` creates or upgrades the system tables.
-One test file: `pnpm test apps/api/src/config.test.ts`. One test by name: `pnpm test -t "PORT"`.
+Development: `pnpm run dev` starts the database container and the API, which migrates and restarts on change (`--random-token` makes an administrator token for that run). Run it, `verify` and other long commands in a terminal tab. `pnpm --filter @web-app/api db:migrate` only creates or upgrades the system tables.
+One test file: `pnpm test config.test` (builds first; the filter matches the compiled file). One test by name: `pnpm test -t "PORT"`. While writing code, `pnpm run test:source` skips the build and does not count as a check. `pnpm run benchmark` times reads at 1 million rows.
 
 ## Roles
 

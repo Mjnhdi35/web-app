@@ -4,10 +4,12 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "dev": "node --conditions=source --env-file=../../.env.example --env-file-if-exists=../../.env --watch src/main.ts",
     "typecheck": "tsc -p tsconfig.json",
-    "build": "tsc -p tsconfig.build.json",
+    "clean": "node ../../scripts/clean-dist.ts",
+    "dev": "node --conditions=source --env-file=../../.env.example --env-file-if-exists=../../.env --watch src/main.ts",
+    "build": "pnpm run clean && tsc -p tsconfig.build.json",
     "start": "node dist/main.js",
+    "benchmark": "node --env-file=../../.env.example --env-file-if-exists=../../.env dist/commands/benchmark.js",
     "lint": "eslint . --max-warnings 0",
     "db:migrate": "node --conditions=source --env-file=../../.env.example --env-file-if-exists=../../.env src/commands/migrate.ts"
   },

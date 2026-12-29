@@ -11,7 +11,7 @@ Run at the root:
 pnpm run verify
 ```
 
-It runs `format-check`, `lint`, `typecheck`, `test`, `build`, `smoke` and stops at the first failure. Exit 0 means all six ran and passed, with no test skipped.
+It runs `format-check`, `lint`, `typecheck`, `build`, `test-built`, `smoke`, `e2e` and stops at the first failure. Exit 0 means all seven ran and passed, with no test skipped. The tests are the compiled JavaScript in `dist/`. It takes some minutes, so run it in a terminal tab.
 
 The database tests are skipped without `DATABASE_URL`, and a skipped test fails the run. Start the database and pass the URL:
 
@@ -27,10 +27,10 @@ In PowerShell the second line is `$env:DATABASE_URL='postgres://app:app@127.0.0.
 The output ends with the last lines of the failing step and its log path. Search that one log instead of reading it whole:
 
 ```sh
-rg -n "FAIL|Error|error" .logs/test.log
+rg -n "FAIL|Error|error" .logs/test-built.log
 ```
 
-Only the logs up to the failing step are from this run. Later files in `.logs/` are left over from an earlier run, so a `test.log` full of passes says nothing when `lint` failed. Report the later steps as not run.
+Only the logs up to the failing step are from this run. Later files in `.logs/` are left over from an earlier run, so a `test-built.log` full of passes says nothing when `lint` failed. Report the later steps as not run.
 
 While fixing, run the narrow command, then `verify` again:
 
@@ -39,9 +39,10 @@ While fixing, run the narrow command, then `verify` again:
 | `format-check` | `pnpm exec prettier --write <files>`                              |
 | `lint`         | `pnpm run lint`                                                   |
 | `typecheck`    | `pnpm run typecheck`                                              |
-| `test`         | `pnpm test <file>` or `pnpm test -t "<name>"`                     |
 | `build`        | `pnpm run build`                                                  |
+| `test-built`   | `pnpm test <name>` or `pnpm test -t "<name>"` (both build first)  |
 | `smoke`        | `pnpm run build`, then `pnpm run smoke` (it runs the built files) |
+| `e2e`          | `pnpm run build`, then `pnpm run e2e`                             |
 
 `pnpm run format` rewrites every file in the repository; name the files unless that is wanted.
 
@@ -74,7 +75,7 @@ cat .logs/run.log
 The answers are `200`, then `401` without the token and `404` with it. The database must be running (`docker compose up -d --wait`); a route that reads data also needs `pnpm --filter @web-app/api db:migrate`.
 
 - `run.log` must show `API listening on port 3917`. If it does not, the answers came from some other process on that port.
-- On Windows `kill` ends the process without running the signal handlers, so this cannot show that shutdown works. `apps/api/src/shutdown.test.ts` covers closing the server; say that signal handling was not run.
+- On Windows `kill` ends the process without running the signal handlers, so this cannot show that shutdown works. `apps/api/src/http/shutdown.test.ts` covers closing the server; say that signal handling was not run.
 
 ## Report
 

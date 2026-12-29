@@ -11,7 +11,8 @@
   },
   "scripts": {
     "typecheck": "tsc -p tsconfig.json",
-    "build": "tsc -p tsconfig.build.json",
+    "clean": "node ../../scripts/clean-dist.ts",
+    "build": "pnpm run clean && tsc -p tsconfig.build.json",
     "lint": "eslint . --max-warnings 0"
   },
   "devDependencies": {

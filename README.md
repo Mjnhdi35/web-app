@@ -103,13 +103,19 @@ A record outside the filter is answered like one that does not exist. Every tabl
 pnpm run format:check
 pnpm run lint
 pnpm run typecheck
-pnpm run test
 pnpm run build
+pnpm run test:built
 pnpm run smoke
 pnpm run e2e
 ```
 
-`e2e` runs the built programs against a database it creates and drops, so it follows `build`.
+`build` empties each `dist/` first (`pnpm run clean` does only that) and compiles the tests with the code, so `test:built` and `e2e` run the JavaScript that ships. `pnpm test <name>` builds and then tests; `pnpm run test:source` is a quick run on the TypeScript while writing code, and is not a check.
+
+`e2e` runs the built programs against a database it creates and drops.
+
+`pnpm run dev` starts the database container and then the API, which restarts on change; `Ctrl+C` stops the API. It needs an administrator token; `pnpm run dev --random-token` makes one up for that run.
+
+`pnpm run benchmark` times the reads of one million records in a database of its own (needs `DATABASE_URL`); it is not part of `verify`.
 
 `verify` fails when a test is skipped, and the database tests are skipped without `DATABASE_URL`. Run it with the database:
 

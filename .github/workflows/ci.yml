@@ -44,8 +44,8 @@ jobs:
           report=$(pnpm --silent run duplicates)
           echo "$report"
           if echo "$report" | grep -q '^Clone found'; then echo "::warning::Duplicated code, see the log of this step."; fi
-      - run: pnpm run test
       - run: pnpm run build
+      - run: pnpm run test:built
       - run: pnpm run e2e
 
   commit-messages:

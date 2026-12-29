@@ -10,6 +10,7 @@
     "tooling/**/*.js",
     "eslint.config.js",
     "vitest.config.ts",
+    "vitest.source.config.ts",
     "vitest.e2e.config.ts"
   ]
 }

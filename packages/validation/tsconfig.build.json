@@ -8,6 +8,5 @@
     "sourceMap": true,
     "customConditions": []
   },
-  "include": ["src"],
-  "exclude": ["src/**/*.test.ts"]
+  "include": ["src"]
 }
