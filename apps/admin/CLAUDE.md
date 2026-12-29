@@ -1,0 +1,17 @@
+# apps/admin
+
+The admin application: Next.js 16, App Router (design 0008, section 4). So far a shell with one page, laid out as the Next.js and shadcn documentation do (`app/`, `components/`, the alias `@/*`, Cache Components on); sign-in waits for ADR 0020.
+
+- `pnpm --filter @web-app/admin dev` serves port 3001; the API keeps 3000.
+- `dev` first builds the packages the app depends on, because `sdk`, `fields` and `validation` are read from `dist/`; after a change to one, build it again. `ui` is read from source.
+- `typecheck` runs `next typegen` first, for the types Next generates.
+- It reaches data through the API only; lint refuses `core`, adapters, `knex` and `pg`.
+- Components come from `@web-app/ui`. Tailwind for layout, `*.module.css` for what utilities express badly.
+- `next-env.d.ts` is generated and ignored; `types.d.ts` gives the Next types to lint and typecheck.
+- `images.unoptimized` stays while `sharp` is left out.
+
+## Next.js knowledge
+
+This Next.js version may differ from what you remember. Before writing code, read the guide for it in `node_modules/next/dist/docs/` (in this folder; `llms.txt` there is the index).
+
+The `next-dev-loop` skill checks a change in a running app. It needs the `agent-browser` command, which is not installed; ask the owner first.

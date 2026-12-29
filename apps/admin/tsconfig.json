@@ -1,0 +1,26 @@
+{
+  "extends": "@web-app/tsconfig/react.json",
+  "compilerOptions": {
+    "incremental": true,
+    "plugins": [
+      {
+        "name": "next"
+      }
+    ],
+    "paths": {
+      "@/*": ["./*"]
+    }
+  },
+  "include": [
+    "next-env.d.ts",
+    "types.d.ts",
+    "app",
+    "components",
+    ".next/types/**/*.ts",
+    ".next/dev/types/**/*.ts",
+    "next.config.ts",
+    "postcss.config.mjs",
+    "eslint.config.js"
+  ],
+  "exclude": ["node_modules"]
+}
