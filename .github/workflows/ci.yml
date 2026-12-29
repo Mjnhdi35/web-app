@@ -46,6 +46,8 @@ jobs:
           if echo "$report" | grep -q '^Clone found'; then echo "::warning::Duplicated code, see the log of this step."; fi
       - run: pnpm run build
       - run: pnpm run test:built
+      # The built API reads its system tables before it listens.
+      - run: pnpm --filter @web-app/api db:migrate
       - run: pnpm run smoke
       - run: pnpm run e2e
 
