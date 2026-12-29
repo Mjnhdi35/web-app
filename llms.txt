@@ -25,4 +25,5 @@
 - [Frontend requirements](docs/requirements/frontend.md)
 - [Frontend design](docs/design/0008-frontend.md)
 - [Frontend plan](docs/plans/0013-frontend.md)
+- [Headless CMS plan](docs/plans/0014-headless-cms.md)
 - [Decisions](docs/adr)
