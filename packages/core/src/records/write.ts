@@ -1,10 +1,10 @@
 /** Checks records against their definitions and writes them completely or not at all. */
-import { check, z } from '@web-app/validation';
+import { check, fits, ruleProblem, z } from '@web-app/validation';
 import { narrowed, type Access, type Grant } from '../security/access.ts';
 import { namesOf } from '../schema/names.ts';
 import type { Adapter, RecordWriter } from '../database/adapter.ts';
 import { condition } from '../changes/requests.ts';
-import { checkValues, fits } from '../schema/column-types.ts';
+import { checkValues } from '../schema/column-types.ts';
 import type { DefinitionCache } from '../schema/cache.ts';
 import {
   AdapterError,
@@ -20,7 +20,6 @@ import {
   tooManyConditions,
   type Filter,
 } from './filter.ts';
-import { ruleProblem } from '../schema/bounds.ts';
 import type { Row, TableDefinition } from '../schema/types.ts';
 
 const MAX_RECORDS = 1000;

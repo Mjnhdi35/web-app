@@ -1,4 +1,17 @@
-import { describeProblems, parse as parseOr, z } from '@web-app/validation';
+import {
+  autoValues,
+  columnTypes,
+  describeProblems,
+  formats,
+  parse as parseOr,
+  valueSchema,
+  widgets,
+  z,
+  type Auto,
+  type ColumnType,
+  type Format,
+  type Widget,
+} from '@web-app/validation';
 import { matches, storedFilter, type Filter } from '../records/filter.ts';
 
 /**
@@ -38,31 +51,8 @@ export const names = {
   index: (indexId: number) => `sys_x${String(indexId)}`,
 };
 
-export const columnTypes = [
-  'integer',
-  'bigint',
-  'decimal',
-  'float',
-  'string',
-  'text',
-  'boolean',
-  'date',
-  'datetime',
-  'time',
-  'uuid',
-  'json',
-] as const;
-export type ColumnType = (typeof columnTypes)[number];
-
-export const formats = ['email', 'slug'] as const;
-export type Format = (typeof formats)[number];
-
-export const widgets = ['text', 'textarea'] as const;
-export type Widget = (typeof widgets)[number];
-
-/** Who or when, set by the server on every write (ADR 0021). */
-export const autoValues = ['created_at', 'updated_at', 'created_by', 'updated_by'] as const;
-export type Auto = (typeof autoValues)[number];
+export { autoValues, columnTypes, formats, valueSchema, widgets };
+export type { Auto, ColumnType, Format, Widget };
 
 export type Row = Readonly<Record<string, unknown>>;
 
@@ -401,39 +391,6 @@ export function buildTable(source: TableRecords): TableDefinition {
   }
 
   return { name, columns: [idColumn, ...columns], constraints, indexes, relations };
-}
-
-// PostgreSQL has no year 0000, which ISO 8601 allows.
-const hasYear = (text: string) => !text.startsWith('0000');
-
-/** What a value of this column may be, apart from being missing. */
-export function valueSchema(column: Pick<ColumnModel, 'type' | 'length'>): z.ZodType {
-  switch (column.type) {
-    case 'integer':
-      return z.int32();
-    case 'bigint':
-      return z.int();
-    case 'decimal':
-    case 'float':
-      // Zod refuses infinity and NaN, which JSON cannot carry.
-      return z.number();
-    case 'date':
-      return z.iso.date().refine(hasYear);
-    case 'time':
-      return z.iso.time();
-    case 'uuid':
-      return z.uuid();
-    case 'string':
-      return column.length === null ? z.string() : z.string().max(column.length);
-    case 'text':
-      return z.string();
-    case 'boolean':
-      return z.boolean();
-    case 'json':
-      return z.json();
-    case 'datetime':
-      return z.iso.datetime({ offset: true }).refine(hasYear);
-  }
 }
 
 /** The shape a record of this table must have: its columns and nothing else. */

@@ -45,6 +45,7 @@ describe('one value', () => {
     ['float', ' '],
     ['float', 'Infinity'],
     ['date', '2026-02-30'],
+    ['date', '0000-01-01'],
     ['datetime', '2026-12-29T10:00'],
     ['uuid', 'x'],
     ['json', '{'],

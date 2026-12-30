@@ -2,7 +2,7 @@
  * The answers of the API. Written here and not taken from the core, which a browser
  * build must not pull in; `apps/api/e2e/sdk.test.ts` compares them with the real API.
  */
-import { z } from '@web-app/validation';
+import { autoValues, columnTypes, formats, widgets, z } from '@web-app/validation';
 
 export const row = z.record(z.string(), z.unknown());
 export type Row = z.infer<typeof row>;
@@ -34,20 +34,7 @@ export type User = z.infer<typeof user>;
 
 const field = z.object({
   name: z.string(),
-  type: z.enum([
-    'integer',
-    'bigint',
-    'decimal',
-    'float',
-    'string',
-    'text',
-    'boolean',
-    'date',
-    'datetime',
-    'time',
-    'uuid',
-    'json',
-  ]),
+  type: z.enum(columnTypes),
   length: z.number().nullable(),
   precision: z.number().nullable(),
   scale: z.number().nullable(),
@@ -59,11 +46,11 @@ const field = z.object({
   system: z.boolean().optional(),
   min: z.number().optional(),
   max: z.number().optional(),
-  format: z.enum(['email', 'slug']).optional(),
+  format: z.enum(formats).optional(),
   choices: z.array(z.string()).optional(),
   label: z.string().optional(),
-  widget: z.enum(['text', 'textarea']).optional(),
-  auto: z.enum(['created_at', 'updated_at', 'created_by', 'updated_by']).optional(),
+  widget: z.enum(widgets).optional(),
+  auto: z.enum(autoValues).optional(),
   description: z.string().optional(),
 });
 export type Field = z.infer<typeof field>;
