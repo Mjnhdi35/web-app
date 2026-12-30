@@ -25,6 +25,8 @@ export function sqlType(column: ColumnModel): string {
       return 'date';
     case 'uuid':
       return 'uuid';
+    case 'time':
+      return 'time';
     case 'string':
       return column.length === null ? 'varchar' : `varchar(${String(column.length)})`;
     case 'text':

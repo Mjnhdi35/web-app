@@ -2,6 +2,8 @@ export {
   createClient,
   type Client,
   type ClientOptions,
+  type EndpointMethod,
+  type MethodInput,
   type GrantInput,
   type PageOptions,
   type Target,

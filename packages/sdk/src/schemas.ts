@@ -44,6 +44,7 @@ const field = z.object({
     'boolean',
     'date',
     'datetime',
+    'time',
     'uuid',
     'json',
   ]),
@@ -58,6 +59,11 @@ const field = z.object({
   system: z.boolean().optional(),
   min: z.number().optional(),
   max: z.number().optional(),
+  format: z.enum(['email', 'slug']).optional(),
+  choices: z.array(z.string()).optional(),
+  label: z.string().optional(),
+  widget: z.enum(['text', 'textarea']).optional(),
+  auto: z.enum(['created_at', 'updated_at', 'created_by', 'updated_by']).optional(),
   description: z.string().optional(),
 });
 export type Field = z.infer<typeof field>;

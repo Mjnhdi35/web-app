@@ -1,6 +1,12 @@
 import { createPostgresAdapter } from '@web-app/adapter-postgres';
 import { createApp } from './http/app.ts';
-import { readAutoMigrate, readConfig, readDatabaseUrl, readSessionDays } from './config.ts';
+import {
+  readAutoMigrate,
+  readConfig,
+  readCorsOrigins,
+  readDatabaseUrl,
+  readSessionDays,
+} from './config.ts';
 import { addApiRoutes } from './routes/api.ts';
 import { createServices } from './services.ts';
 import { shutdown } from './http/shutdown.ts';
@@ -17,7 +23,15 @@ const services = createServices(adapter, {
   autoMigrate: readAutoMigrate(process.env),
   log: console.log,
 });
-const app = createApp({ adminToken, auth: services.auth }, addApiRoutes(services));
+const app = createApp(
+  {
+    adminToken,
+    auth: services.auth,
+    endpoints: services.endpoints,
+    corsOrigins: readCorsOrigins(process.env),
+  },
+  addApiRoutes(services),
+);
 
 // A failed start has already closed the adapter; the process manager decides about a retry.
 await services.start().catch((error: unknown) => {

@@ -6,7 +6,17 @@ import type { Field, FieldProblem, Table } from '@web-app/sdk';
 import { check, z } from '@web-app/validation';
 
 export type InputKind =
-  'text' | 'textarea' | 'number' | 'switch' | 'date' | 'datetime' | 'json' | 'reference';
+  | 'text'
+  | 'email'
+  | 'textarea'
+  | 'number'
+  | 'switch'
+  | 'select'
+  | 'date'
+  | 'datetime'
+  | 'time'
+  | 'json'
+  | 'reference';
 
 /** What a form holds for one field; `null` is an emptied value. */
 export type Input = string | boolean | null;
@@ -14,12 +24,18 @@ export type Input = string | boolean | null;
 export type Read =
   { readonly ok: true; readonly value: unknown } | { readonly ok: false; readonly message: string };
 
+/** Without the fields that only the server writes. */
 export const editableFields = (table: Table): Field[] =>
-  table.columns.filter((field) => !field.identity && field.hidden !== true);
+  table.columns.filter(
+    (field) => !field.identity && field.hidden !== true && field.auto === undefined,
+  );
 
 export function inputKind(field: Field, table: Table): InputKind {
   const refers = table.relations.some((r) => r.kind === 'many_to_one' && r.column === field.name);
   if (refers) return 'reference';
+  if (field.choices !== undefined) return 'select';
+  if (field.format === 'email') return 'email';
+  if (field.widget !== undefined) return field.widget;
   switch (field.type) {
     case 'integer':
     case 'bigint':
@@ -36,6 +52,8 @@ export function inputKind(field: Field, table: Table): InputKind {
       return 'datetime';
     case 'json':
       return 'json';
+    case 'time':
+      return 'time';
     case 'string':
     case 'uuid':
       return 'text';
@@ -95,6 +113,15 @@ export function readInput(field: Field, input: Input): Read {
       if (field.length !== null && input.length > field.length) {
         return refused(`must be of type string of at most ${String(field.length)} characters`);
       }
+      if (field.choices !== undefined && !field.choices.includes(input)) {
+        return refused(`must be one of ${field.choices.join(', ')}`);
+      }
+      if (field.format === 'email' && !check(z.email().max(254), input).ok) {
+        return refused('must be an email address');
+      }
+      if (field.format === 'slug' && !/^[a-z0-9]+(-[a-z0-9]+)*$/.test(input)) {
+        return refused('must be a slug: a-z, 0-9 and -');
+      }
       return accepted(input);
     case 'text':
       return accepted(input);
@@ -104,6 +131,8 @@ export function readInput(field: Field, input: Input): Read {
       return formatted(field, input, z.iso.date());
     case 'datetime':
       return formatted(field, input, z.iso.datetime({ offset: true }));
+    case 'time':
+      return formatted(field, input, z.iso.time());
     case 'uuid':
       return formatted(field, input, z.uuid());
     case 'json':

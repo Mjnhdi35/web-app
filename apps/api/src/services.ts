@@ -6,6 +6,7 @@ import {
   createDefinitionCache,
   databaseModule,
   DefinitionService,
+  EndpointService,
   Kernel,
   modelsModule,
   RecordService,
@@ -34,6 +35,7 @@ interface Cradle {
   readonly usersModel: UsersModel;
   readonly registry: Registry;
   readonly roleService: RoleService;
+  readonly endpointService: EndpointService;
 }
 
 export interface Services {
@@ -43,6 +45,7 @@ export interface Services {
   readonly auth: AuthService;
   readonly users: UsersModel;
   readonly roles: RoleService;
+  readonly endpoints: EndpointService;
   /** Refuses a database that is away or lags behind. */
   start(): Promise<void>;
   /** Closes the adapter. */
@@ -73,6 +76,7 @@ export function createServices(
     usersModel: asClass(UsersModel).singleton(),
     registry: asValue(kernel.registry),
     roleService: asClass(RoleService).singleton(),
+    endpointService: asClass(EndpointService).singleton(),
   });
   // Resolved now, so that a missing registration stops the start and not a later request.
   const { cradle } = container;
@@ -85,6 +89,7 @@ export function createServices(
     auth: cradle.authService,
     users: cradle.usersModel,
     roles: cradle.roleService,
+    endpoints: cradle.endpointService,
     start: () => kernel.start(),
     close: () => kernel.stop(),
   };

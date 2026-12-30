@@ -64,6 +64,20 @@ A query to `POST /data/:table/query` filters with `eq`, `ne`, `gt`, `gte`, `lt`,
 { "filter": { "column": "title", "op": "contains", "value": "tea" }, "limit": 20, "total": true }
 ```
 
+## Endpoints and public content
+
+An endpoint is a stored name over one table, with the methods, fields and filter the administrator gives it. It is called under `/api/:name`, and a public `get` or `post` needs no token. `patch` and `delete` cannot be public, and nothing limits how often a public method is called.
+
+| Path                                         | What it does                                        | Who                |
+| -------------------------------------------- | --------------------------------------------------- | ------------------ |
+| `POST /endpoints`, `DELETE /endpoints/:name` | Creates or removes an endpoint                      | Administrator      |
+| `PUT`, `DELETE /endpoints/:name/:method`     | Sets or removes a method: fields, filter, who calls | Administrator      |
+| `GET`, `POST /api/:name`                     | Lists or creates records                            | As the method says |
+| `GET`, `PATCH`, `DELETE /api/:name/:id`      | Reads, changes or deletes one record                | As the method says |
+| `GET /openapi.json`                          | OpenAPI 3.1 of the endpoints the caller may use     | Anyone             |
+
+A browser on another origin needs it listed in `CORS_ORIGINS`. The public pages at http://localhost:3001/site show the records of the endpoint named by `CONTENT_ENDPOINT`, `posts` by default.
+
 A new table has its `/data` endpoints at once. System tables (`sys_*`) can be read, not written.
 
 ## Users
@@ -148,7 +162,7 @@ In PowerShell the second line is `$env:DATABASE_URL='postgres://app:app@127.0.0.
 ## Layout
 
 - `apps/api`: the HTTP API
-- `apps/admin`: the admin application (Next.js), so far a shell
+- `apps/web`: the Next.js app: the admin, and the public pages under `/site`
 - `packages/ui`: shared React components
 - `packages/core`: table definitions, change plans, queries and writes, with no SQL
 - `packages/adapter-postgres`: the PostgreSQL adapter

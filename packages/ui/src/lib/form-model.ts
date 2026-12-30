@@ -11,6 +11,7 @@ export type Control =
   | 'textarea'
   | 'date'
   | 'datetime'
+  | 'time'
   | 'boolean'
   | 'checkbox'
   | 'select';

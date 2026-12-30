@@ -1,9 +1,16 @@
 /** The changes a developer can ask for, checked once where they enter the core. */
 import { describeProblems, parse, scalar, z } from '@web-app/validation';
 import type { Filter } from '../records/filter.ts';
-import { outsideBounds } from '../schema/bounds.ts';
+import { outsideBounds, ruleProblem } from '../schema/bounds.ts';
 import { fits } from '../schema/column-types.ts';
-import { columnTypes, type ColumnModel } from '../schema/types.ts';
+import {
+  autoValues,
+  columnTypes,
+  formats,
+  widgets,
+  type Auto,
+  type ColumnModel,
+} from '../schema/types.ts';
 import { SchemaError } from '../errors.ts';
 
 const name = z
@@ -28,6 +35,16 @@ const size = {
 const description = z.string().max(1000);
 const NUMBERS = new Set(['integer', 'bigint', 'decimal', 'float']);
 
+const MAX_CHOICES = 100;
+const format = z.enum(formats);
+const choices = z
+  .array(z.string().min(1).max(255))
+  .min(1)
+  .max(MAX_CHOICES)
+  .refine((values) => new Set(values).size === values.length, { error: 'choices repeat' });
+const label = z.string().min(1).max(100);
+const widget = z.enum(widgets);
+
 const columnSpec = z.strictObject({
   name: columnName,
   description: description.optional(),
@@ -38,6 +55,11 @@ const columnSpec = z.strictObject({
   default: z.json().optional(),
   min: z.number().optional(),
   max: z.number().optional(),
+  format: format.optional(),
+  choices: choices.optional(),
+  label: label.optional(),
+  widget: widget.optional(),
+  auto: z.enum(autoValues).optional(),
 });
 
 export const condition: z.ZodType<Filter> = z.lazy(() =>
@@ -85,6 +107,10 @@ const requestedChange = z.discriminatedUnion('kind', [
     // `null` removes the bound.
     min: z.number().nullable().optional(),
     max: z.number().nullable().optional(),
+    format: format.nullable().optional(),
+    choices: choices.nullable().optional(),
+    label: label.nullable().optional(),
+    widget: widget.nullable().optional(),
   }),
   z.strictObject({
     kind: z.literal('add_constraint'),
@@ -220,7 +246,44 @@ function checked(column: ColumnModel): ColumnModel {
     throw new SchemaError(`${column.name}: the default has the wrong type`);
   }
   checkBounds(column);
+  checkContent(column);
   return column;
+}
+
+const autoTypes: Readonly<Record<Auto, ColumnModel['type']>> = {
+  created_at: 'datetime',
+  updated_at: 'datetime',
+  created_by: 'integer',
+  updated_by: 'integer',
+};
+
+/** The settings of ADR 0021. */
+function checkContent(column: ColumnModel): void {
+  const { name, type, length, auto } = column;
+  const refuse = (message: string) => new SchemaError(`${name}: ${message}`);
+  if ((column.format !== undefined || column.choices !== undefined) && type !== 'string') {
+    throw refuse('format and choices are for string fields');
+  }
+  if (column.format !== undefined && column.choices !== undefined) {
+    throw refuse('give a format or choices, not both');
+  }
+  if (length !== null && column.choices?.some((choice) => choice.length > length) === true) {
+    throw refuse('a choice is longer than the field');
+  }
+  if (column.widget !== undefined) {
+    if (!['string', 'text'].includes(type) || column.choices !== undefined) {
+      throw refuse('a widget is for text without choices');
+    }
+  }
+  if (auto !== undefined) {
+    if (type !== autoTypes[auto]) throw refuse(`${auto} needs the type ${autoTypes[auto]}`);
+    if (!column.nullable || column.default !== null) {
+      throw refuse(`${auto} must be nullable and have no default`);
+    }
+  }
+  if (column.default !== null && ruleProblem(column, column.default) !== undefined) {
+    throw refuse('the default is refused by the rules of the field');
+  }
 }
 
 function checkBounds(column: ColumnModel): void {
@@ -239,14 +302,20 @@ function checkBounds(column: ColumnModel): void {
   }
 }
 
-/** Left out keeps the old bound, null removes it. */
-function bounds(
-  old: Pick<ColumnModel, 'min' | 'max'>,
-  wanted: { min?: number | null | undefined; max?: number | null | undefined },
-): Pick<ColumnModel, 'min' | 'max'> {
-  const min = wanted.min === undefined ? old.min : (wanted.min ?? undefined);
-  const max = wanted.max === undefined ? old.max : (wanted.max ?? undefined);
-  return { ...(min === undefined ? {} : { min }), ...(max === undefined ? {} : { max }) };
+const settings = ['min', 'max', 'format', 'choices', 'label', 'widget'] as const;
+type Settings = Pick<ColumnModel, (typeof settings)[number]>;
+
+/** Left out keeps the old setting, null removes it. */
+function merged(
+  old: Settings,
+  wanted: { [K in keyof Settings]?: Settings[K] | null | undefined },
+): Settings {
+  const entries = settings.flatMap((key) => {
+    const value = wanted[key] === undefined ? old[key] : wanted[key];
+    return value === undefined || value === null ? [] : [[key, value]];
+  });
+  // eslint-disable-next-line @typescript-eslint/consistent-type-assertions -- keys and values come from `Settings`
+  return Object.fromEntries(entries) as Settings;
 }
 
 export function modelOf(spec: ColumnSpec): ColumnModel {
@@ -259,7 +328,8 @@ export function modelOf(spec: ColumnSpec): ColumnModel {
     nullable: spec.nullable,
     default: spec.default ?? null,
     identity: false,
-    ...bounds({}, spec),
+    ...merged({}, spec),
+    ...(spec.auto === undefined ? {} : { auto: spec.auto }),
     ...(spec.description === undefined ? {} : { description: spec.description }),
   });
 }
@@ -269,13 +339,11 @@ export function altered(
   change: Extract<Change, { kind: 'alter_column' }>,
 ): ColumnModel {
   const type = change.type ?? old.type;
-  const { min, max, ...rest } = old;
+  const { min, max, format: f, choices: c, label: l, widget: w, ...rest } = old;
+  const kept = merged({}, { min, max, format: f, choices: c, label: l, widget: w });
   return checked({
     ...rest,
-    ...bounds(
-      { ...(min === undefined ? {} : { min }), ...(max === undefined ? {} : { max }) },
-      change,
-    ),
+    ...merged(kept, change),
     name: old.name,
     type,
     length: type === 'string' ? (change.length ?? old.length ?? 255) : null,

@@ -12,7 +12,7 @@ import { chromium, type Browser, type BrowserContext, type Page } from 'playwrig
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 
 const main = fileURLToPath(new URL('../dist/main.js', import.meta.url));
-const app = fileURLToPath(new URL('../../admin', import.meta.url));
+const app = fileURLToPath(new URL('../../web', import.meta.url));
 const next = createRequire(`${app}/package.json`).resolve('next/dist/bin/next');
 const channel =
   process.env['BROWSER_CHANNEL'] ?? (process.platform === 'win32' ? 'msedge' : 'chrome');
@@ -230,6 +230,31 @@ describe.skipIf(url === undefined)('signing in to the admin', () => {
     page.on('dialog', (dialog) => void dialog.accept());
     await page.getByRole('button', { name: 'Delete' }).click();
     await page.getByText('0 records, page 1 of 1').waitFor();
+  });
+
+  it('makes a public endpoint that a stranger can then call', async () => {
+    const operator = createClient({ baseUrl: apiUrl, token: adminToken });
+    const made = await operator.records.create('product', [{ title: 'Oolong', price: '7.00' }]);
+    await signIn('ann@example.test', password);
+    await page.getByRole('link', { name: 'Endpoints' }).click();
+    // The form is made anew once the tables arrive, so the table is chosen first.
+    await input('Table').selectOption('product');
+    await input('Endpoint name').fill('catalog');
+    await page.getByRole('button', { name: 'Create endpoint' }).click();
+    await page.getByRole('link', { name: 'catalog' }).click();
+
+    await page.getByLabel('Method', { exact: true }).selectOption('get');
+    await input('Public').check();
+    await input('Fields').fill('title');
+    await page.getByRole('button', { name: 'Save method' }).click();
+    await page.getByRole('cell', { name: 'get', exact: true }).waitFor();
+
+    const found = await createClient({ baseUrl: apiUrl }).endpoint('catalog').list();
+    expect(found).toContainEqual(expect.objectContaining({ title: 'Oolong' }));
+    expect(found.every((row) => !('price' in row))).toBe(true);
+    await operator.endpoints.remove('catalog');
+    // The tests share the table.
+    await operator.records.remove('product', { ids: made });
   });
 
   it('shows the error on the field and keeps the form', async () => {

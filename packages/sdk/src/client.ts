@@ -24,6 +24,16 @@ export interface GrantInput {
   readonly fields?: readonly string[];
 }
 
+export type EndpointMethod = 'get' | 'post' | 'patch' | 'delete';
+
+export interface MethodInput {
+  /** Without a token; only `get` and `post` may be. */
+  readonly public: boolean;
+  readonly roles?: readonly number[];
+  readonly fields?: readonly string[];
+  readonly filter?: unknown;
+}
+
 const failure = z.object({
   error: z.object({
     message: z.string(),
@@ -107,6 +117,8 @@ export function createClient({ baseUrl, token, fetch: send = fetch }: ClientOpti
     await call(method, path, body);
   }
 
+  const methodPath = (name: string, method: EndpointMethod) =>
+    `/endpoints/${segment(name)}/methods/${segment(method)}`;
   const data = (table: string) => `/data/${segment(table)}`;
   const grantPath = (role: number, table: string, action: string) =>
     `/roles/${segment(role)}/permissions/${segment(table)}/${segment(action)}`;
@@ -166,6 +178,33 @@ export function createClient({ baseUrl, token, fetch: send = fetch }: ClientOpti
         input: { readonly name: string; readonly expiresAt?: string },
       ) => read(answers.machineToken, 'POST', `/users/${segment(id)}/tokens`, input),
       revokeToken: async (tokenId: number) => run('DELETE', `/tokens/${segment(tokenId)}`),
+    },
+    /** Defining endpoints, which only an administrator may. */
+    endpoints: {
+      create: async (input: {
+        readonly name: string;
+        readonly table: string;
+        readonly description?: string;
+      }) => (await read(answers.createdId, 'POST', '/endpoints', input)).id,
+      remove: async (name: string) => run('DELETE', `/endpoints/${segment(name)}`),
+      setMethod: async (name: string, method: EndpointMethod, input: MethodInput) =>
+        run('PUT', methodPath(name, method), input),
+      removeMethod: async (name: string, method: EndpointMethod) =>
+        run('DELETE', methodPath(name, method)),
+    },
+    /** Calling one endpoint; public methods need no token. */
+    endpoint: (name: string) => {
+      const path = () => `/api/${segment(name)}`;
+      return {
+        list: async (options: PageOptions = {}) =>
+          (await read(answers.rows, 'GET', `${path()}${search({ ...options })}`)).data,
+        get: async (id: number) => read(answers.row, 'GET', `${path()}/${segment(id)}`),
+        create: async (record: unknown) =>
+          (await read(answers.createdId, 'POST', path(), record)).id,
+        update: async (id: number, values: unknown) =>
+          run('PATCH', `${path()}/${segment(id)}`, values),
+        remove: async (id: number) => run('DELETE', `${path()}/${segment(id)}`),
+      };
     },
     roles: {
       create: async (input: {

@@ -1,6 +1,6 @@
 # Endpoints defined at run time
 
-- Status: Proposed. Nothing here is approved.
+- Status: Built. ADR 0014 was accepted on 2026-12-29. Two points differ from the text below: the migration is `008`, and only `get` and `post` can be public.
 - Date: 2026-12-29
 - Decision record: [ADR 0014](../adr/0014-dynamic-endpoints.md)
 

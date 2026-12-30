@@ -1,6 +1,6 @@
 # 0014. Endpoints defined at run time
 
-- Status: Proposed
+- Status: Accepted by the owner on 2026-12-29
 - Date: 2026-12-29
 
 ## Context
@@ -14,7 +14,9 @@ The owner wants APIs created at run time, with their HTTP methods stored in the 
 - Each method lists its fields and may have a filter. That is the whole grant: calling an endpoint needs no permission on the table.
 - Endpoints are called under `/api/:name`, the only path besides `/health` and signing in that accepts a request without a token.
 - The core turns a method into the access of ADR 0011, so records are enforced in one place.
-- Four new system tables, added by migration `004`.
+- Four new system tables, added by migration `008`.
+
+- Added on acceptance, the owner's choice: a public method is `get` or `post` only. `patch` and `delete` always need a role or the administrator, because nothing limits how often a stranger calls.
 
 ## Not chosen
 

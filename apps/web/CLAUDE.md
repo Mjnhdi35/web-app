@@ -1,11 +1,12 @@
-# apps/admin
+# apps/web
 
-The admin application: Next.js 16, App Router (design 0008, section 4). It manages records, tables, users, roles and tokens. Laid out as the Next.js and shadcn documentation do (`app/`, `components/`, the alias `@/*`, Cache Components on).
+The one frontend app (ADR 0019): Next.js 16, App Router (design 0008, section 4). The admin manages records, tables, endpoints, users, roles and tokens; the public pages are under `/site`. Laid out as the Next.js and shadcn documentation do (`app/`, `components/`, the alias `@/*`, Cache Components on).
 
-- `pnpm run dev` at the root serves this app on port 3001 with the API on 3000, and rebuilds the packages it imports. `pnpm --filter @web-app/admin dev` serves the app alone.
+- `pnpm run dev` at the root serves this app on port 3001 with the API on 3000, and rebuilds the packages it imports. `pnpm --filter @web-app/web dev` serves the app alone.
 - `dev` first builds the packages the app depends on, because `sdk`, `fields` and `validation` are read from `dist/`; the app alone does not rebuild them after a change. `ui` is read from source.
 - `typecheck` runs `next typegen` first, for the types Next generates.
 - Sign-in is `app/session/route.ts`; the browser reaches the API only through `/api/*` (`lib/forward.ts`). The token stays in the `__Host-session` cookie: never put it in a body, a prop or a client component. A page behind sign-in goes under `app/(app)/` and asks `currentAdministrator()`.
+- `app/site/` needs no session (`proxy.ts` leaves it out): it reads the public endpoint `CONTENT_ENDPOINT` without a token (`lib/site-content.ts`, `lib/site-config.ts`), cached with `use cache`. Never send it the session.
 - It reaches data through the API only; lint refuses `core`, adapters, `knex` and `pg`.
 - Components come from `@web-app/ui`. Tailwind for layout, `*.module.css` for what utilities express badly.
 - `next-env.d.ts` is generated and ignored; `types.d.ts` gives the Next types to lint and typecheck.

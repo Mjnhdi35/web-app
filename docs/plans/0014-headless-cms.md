@@ -1,6 +1,6 @@
 # Plan: a headless CMS the owner can operate, built across the whole repository
 
-- Status: Approved by the owner on 2026-12-29. M0 is being built; each later milestone starts on the owner's request.
+- Status: Approved by the owner on 2026-12-29. M0 is being built; each later milestone starts on the owner's request. M3 and M4 are built (2026-12-30), with the public pages in the same app as the admin (ADR 0019). Not built: search and SSR pages (FW3), a rate limit on public endpoints, and editing a field in the admin.
 - Date: 2026-12-29
 - Sources: [research 0003](../research/0003-headless-cms.md), [frontend plan](0013-frontend.md), [frontend requirements](../requirements/frontend.md), [data engine requirements](../requirements/v1.md)
 - It replaces the order of [plan 0007](0007-directus-like-roadmap.md) and [plan 0010](0010-mvp.md). The principles of plan 0007 stay.

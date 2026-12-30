@@ -16,6 +16,7 @@ async function Frame({ children }: { readonly children: ReactNode }) {
               Admin
             </Link>
             <Link href="/model">Data model</Link>
+            <Link href="/endpoints">Endpoints</Link>
             <Link href="/users">Users</Link>
             <Link href="/roles">Roles</Link>
           </nav>

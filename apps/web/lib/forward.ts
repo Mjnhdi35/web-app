@@ -5,7 +5,7 @@ import { clearSession, fromOwnOrigin, refused, SESSION_COOKIE } from './session'
 
 const MAX_BODY = 1024 * 1024;
 // Never `auth/sign-in`: it would answer the browser with a token.
-const open = new Set(['data', 'schema', 'users', 'roles', 'tokens']);
+const open = new Set(['data', 'schema', 'users', 'roles', 'tokens', 'endpoints']);
 
 /** The path for the API, or undefined when the browser may not ask for it. */
 function target(pathname: string): string | undefined {

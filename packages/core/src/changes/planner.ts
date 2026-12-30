@@ -6,6 +6,8 @@ import { SchemaError } from '../errors.ts';
 import { filterColumns, renameColumns, storedColumnIds } from '../records/filter.ts';
 import {
   CHANGES,
+  ENDPOINT_METHODS,
+  ENDPOINTS,
   FIELDS,
   names,
   PERMISSIONS,
@@ -229,6 +231,42 @@ export async function buildPlan(reader: SchemaReader, changes: readonly Change[]
     if (permissions.some((p) => storedColumnIds(p['filter']).includes(record?.['id']))) {
       throw new SchemaError(`${where}: a permission filters on the column; change it first`);
     }
+    for (const endpoint of await reader.find(ENDPOINTS, { table_id: tableId })) {
+      const id = Number(endpoint['id']);
+      const methods = await reader.find(ENDPOINT_METHODS, { endpoint_id: id });
+      if (methods.some((m) => storedColumnIds(m['filter']).includes(record?.['id']))) {
+        throw new SchemaError(`${where}: an endpoint filters on the column; change it first`);
+      }
+    }
+  };
+
+  /** The record writer sets these, and users are not written through it. */
+  const noAuto = (table: string, model: ColumnModel) => {
+    if (table === USERS && model.auto !== undefined) {
+      throw new SchemaError(`${table}.${model.name}: users take no automatic field`);
+    }
+  };
+  /** Stored values must pass what the field will ask of them. */
+  const keptByRules = async (
+    data: { readonly table: string; readonly column: string },
+    from: ColumnModel,
+    to: ColumnModel,
+    where: string,
+  ): Promise<void> => {
+    if (to.format !== undefined && to.format !== from.format) {
+      // The database cannot check a format as the core does.
+      const held = await reader.countRows(data.table, data.column);
+      if (held > 0) {
+        throw new SchemaError(`${where}: a format needs an empty field; ${records(held)} hold one`);
+      }
+    }
+    if (to.choices !== undefined) {
+      const condition = { column: data.column, op: 'in', value: to.choices } as const;
+      const failing = await reader.countFailing(data.table, condition);
+      if (failing > 0) {
+        throw new SchemaError(`${where}: ${records(failing)} hold none of the choices`);
+      }
+    }
   };
 
   /** Of the system tables only the users take columns, and only their own are changed. */
@@ -320,6 +358,7 @@ export async function buildPlan(reader: SchemaReader, changes: readonly Change[]
         const model = modelOf(change.column);
         freeName(table, change.table, model.name);
         fillable(change.table, model);
+        noAuto(change.table, model);
         const holdsRecords = table.origin !== null && (await reader.countRows(table.origin)) > 0;
         if (holdsRecords && !model.nullable && model.default === null) {
           throw new SchemaError(
@@ -404,6 +443,7 @@ export async function buildPlan(reader: SchemaReader, changes: readonly Change[]
           lost = lossy;
         }
         if (data) {
+          await keptByRules(data, from, to, where);
           for (const [bound, op, side] of [
             [to.min, 'gte', 'below'],
             [to.max, 'lte', 'above'],

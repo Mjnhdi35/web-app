@@ -2,6 +2,7 @@
 
 - Status: Proposed
 - Date: 2026-12-29
+- Changed on 2026-12-29: one app, `apps/web`, in place of `apps/admin` and `apps/web` (ADR 0019).
 - Serves: [frontend requirements](../requirements/frontend.md). Decisions: [ADR 0019](../adr/0019-frontend.md), [ADR 0020](../adr/0020-administrator-role.md).
 
 ## 1. Layout

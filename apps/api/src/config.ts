@@ -40,6 +40,18 @@ export function readSessionDays(env: NodeJS.ProcessEnv): number {
   return result.value;
 }
 
+const origin = z.url({ protocol: /^https?$/ });
+
+/** A comma-separated list of origins, such as `http://localhost:3002`; none when unset. */
+export function readCorsOrigins(env: NodeJS.ProcessEnv): string[] {
+  const given = (env['CORS_ORIGINS'] ?? '').split(',').filter((part) => part !== '');
+  // A path or a trailing slash would never match what a browser sends.
+  if (!given.every((part) => check(origin, part).ok && new URL(part).origin === part)) {
+    throw new Error('CORS_ORIGINS must be origins separated by commas, such as http://host:3002');
+  }
+  return given;
+}
+
 export function readAutoMigrate(env: NodeJS.ProcessEnv): boolean {
   const result = check(flag, env['AUTO_MIGRATE']);
   if (!result.ok) throw new Error('AUTO_MIGRATE must be true or false');
