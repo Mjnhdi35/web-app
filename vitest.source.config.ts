@@ -1,4 +1,7 @@
 import { defineConfig } from 'vitest/config';
+import { loadTestEnv } from './scripts/test-env.ts';
+
+loadTestEnv();
 
 // A quick run on the sources while writing code. Only `vitest.config.ts` counts as a check.
 export default defineConfig({

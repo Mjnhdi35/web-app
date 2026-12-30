@@ -20,7 +20,7 @@ pnpm --filter @web-app/api dev
 curl http://localhost:3000/health
 ```
 
-The server does not start without `ADMIN_TOKEN` (at least 32 characters); put one in `.env`, as `.env.example` shows. It also exits when the database cannot be reached, or lacks a migration and `AUTO_MIGRATE` is not `true`. Every path except `/health` and `/auth/sign-in` needs it, or a user's token, as `Authorization: Bearer <token>`. The administrator token grants everything; give programs and people a user with a role instead.
+The server does not start without `ADMIN_TOKEN` (at least 32 characters); put one in `apps/api/.env`, as `apps/api/.env.example` shows. It also exits when the database cannot be reached, or lacks a migration and `AUTO_MIGRATE` is not `true`. Every path except `/health` and `/auth/sign-in` needs it, or a user's token, as `Authorization: Bearer <token>`. The administrator token grants everything; give programs and people a user with a role instead.
 
 ## Database
 
@@ -29,9 +29,9 @@ docker compose up -d --wait
 pnpm --filter @web-app/api db:migrate
 ```
 
-`db:migrate` creates the system tables, or upgrades them to this version. It changes nothing when they are current. With `AUTO_MIGRATE=true`, as `dev` has it from `.env.example`, the API does the same itself at start; instances that start together take turns. Unset, the API refuses a database that lags. Back up a production database before either.
+`db:migrate` creates the system tables, or upgrades them to this version. It changes nothing when they are current. With `AUTO_MIGRATE=true`, as `dev` has it from `apps/api/.env.example`, the API does the same itself at start; instances that start together take turns. Unset, the API refuses a database that lags. Back up a production database before either.
 
-Development defaults come from `.env.example`. To override one, put it in a `.env` file at the root; for example `PORT=8080`.
+Each app and package has its own `.env.example`; there is none at the root. The API loads `apps/api/.env.example`, then `apps/api/.env`, for example with `PORT=8080`. The web app's `dev` loads `apps/web/.env.example`, then `apps/web/.env`. Database tests read `DATABASE_URL` from the shell or `packages/adapter-postgres/.env`. The other packages read no variable.
 
 ## API
 

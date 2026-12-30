@@ -1,4 +1,7 @@
 import { defineConfig } from 'vitest/config';
+import { loadTestEnv } from './scripts/test-env.ts';
+
+loadTestEnv();
 
 // Runs the compiled JavaScript with Node's own loader, so `pnpm run build` comes first.
 // The repository's tools are never compiled: Node runs their TypeScript, as CI and hooks do.

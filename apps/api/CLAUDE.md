@@ -28,6 +28,6 @@ TypeScript and ESLint rules come from `tooling/`; change them there, not here.
 
 ## Invariants
 
-- A new environment variable is added to the root `.env.example`, with a safe development default, in the same change. `dev` loads that file, then `.env`; `start` loads neither.
+- A new environment variable is added to `apps/api/.env.example`, with a safe development default, in the same change. `dev` loads that file, then `.env`; `start` loads neither.
 - Relative imports end in `.ts`; the compiler rewrites them to `.js`.
 - Only erasable TypeScript syntax (no `enum`, no parameter properties), because Node strips types without compiling.
