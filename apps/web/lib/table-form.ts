@@ -1,7 +1,7 @@
 /** A form made from the description of a table that the API gives. */
-import { displayText, editableFields, inputKind, readInput, type InputKind } from '@web-app/fields';
 import type { Field, Table } from '@web-app/sdk';
-import type { Control, FormField, Texts } from './form-model.ts';
+import type { Control, FormField, Texts } from '@web-app/ui/lib/form-model';
+import { displayText, editableFields, inputKind, readInput, type InputKind } from './fields';
 
 const controls: Readonly<Record<InputKind, Control>> = {
   text: 'text',

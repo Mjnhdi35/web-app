@@ -4,7 +4,7 @@ import { useQueryClient } from '@tanstack/react-query';
 import type { Table } from '@web-app/sdk';
 import { Button } from '@web-app/ui/components/button';
 import { ModelForm } from '@web-app/ui/components/model-form';
-import { tableFields, tableTexts } from '@web-app/ui/lib/table-form';
+import { tableFields, tableTexts } from '../lib/table-form';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { api } from '../lib/client';

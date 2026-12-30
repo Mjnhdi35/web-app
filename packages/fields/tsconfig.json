@@ -1,8 +1,0 @@
-{
-  "extends": "@web-app/tsconfig/base.json",
-  "compilerOptions": {
-    "noEmit": true,
-    "customConditions": ["source"]
-  },
-  "include": ["src", "eslint.config.js"]
-}

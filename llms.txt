@@ -17,7 +17,6 @@
 - [Core](packages/core/CLAUDE.md): database-neutral model and rules
 - [PostgreSQL adapter](packages/adapter-postgres/CLAUDE.md)
 - [SDK](packages/sdk/CLAUDE.md): typed client of the API
-- [Fields](packages/fields/CLAUDE.md): form rules from field definitions
 
 ## Requirements and design
 

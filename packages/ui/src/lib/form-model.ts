@@ -1,6 +1,6 @@
 /**
  * One description of a form, whatever it comes from: a table of the database
- * (`table-form.ts`) or a list written in the frontend.
+ * (by the web app) or a list written in the frontend.
  */
 
 export type Control =

@@ -18,7 +18,7 @@ describe('devEnvironment', () => {
 });
 
 describe('the watched packages', () => {
-  it.each(['packages/sdk', 'packages/fields', 'packages/validation'])(
+  it.each(['packages/sdk', 'packages/validation'])(
     '%s rebuilds with the configuration it is built with',
     (folder) => {
       expect(readFileSync(`${folder}/package.json`, 'utf8')).toContain(

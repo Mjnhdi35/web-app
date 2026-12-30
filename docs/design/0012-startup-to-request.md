@@ -119,3 +119,31 @@ The HTTP layer (typed caller, rate limit) comes after S4.
 
 - No statement was counted or timed; section 2 is from reading the code.
 - Whether every use of a system table definition needs only its columns.
+
+## 8. One flow end to end: the record form
+
+The owner, 2026-12-30: the dynamic form is a description read from the API that the frontend turns into a form, so the flow goes from the frontend to the API, to the database and back. That whole round trip is what is optimised.
+
+Editing a record today, counted from the code:
+
+| Step           | Call                                                       | In the API                                                                       |
+| -------------- | ---------------------------------------------------------- | -------------------------------------------------------------------------------- |
+| Layout         | `GET /auth/me`                                             | Session, user, role; then user and role again                                    |
+| Page           | `GET /auth/me`, the same again                             | the same                                                                         |
+| Page, after it | `GET /schema/tables/:name`                                 | Session, user, role; loads the table, loads `sys_tables` to find the description |
+| Page, after it | `GET /data/:table/:id`                                     | Session, user, role; one read                                                    |
+| Browser        | builds the form from the description (`lib/table-form.ts`) | none                                                                             |
+| Save           | `PATCH /data/:table` through `lib/forward.ts`              | Session, user, role; checks; one write                                           |
+
+Four calls before the form shows, three of them one after the other, and some tens of statements.
+
+| Change                                                                   | Where | Needs   |
+| ------------------------------------------------------------------------ | ----- | ------- |
+| `currentAdministrator` runs once per rendered request (`cache` of React) | `web` | nothing |
+| Description and record are asked for together                            | `web` | nothing |
+| `identify` in one statement                                              | `api` | S3      |
+| Description answered from the snapshot                                   | `api` | S2, S3  |
+
+Target: three calls, about five statements. The description stays data (`GET /schema/tables/:name`); how it looks stays in the frontend, and the value rules are shared in `@web-app/validation`.
+
+Not covered: the description is for administrators only, so a role user or a frontend of someone else cannot build a form from it, except for public endpoints through `/openapi.json`.

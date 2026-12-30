@@ -168,7 +168,6 @@ In PowerShell the second line is `$env:DATABASE_URL='postgres://app:app@127.0.0.
 - `packages/adapter-postgres`: the PostgreSQL adapter
 - `packages/validation`: parsing and shared rules
 - `packages/sdk`: typed client of the API
-- `packages/fields`: form rules from field definitions
 - `tooling/typescript`, `tooling/eslint`: configuration shared by the root, the apps and the packages
 
 ## Stack

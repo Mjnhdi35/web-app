@@ -1,6 +1,6 @@
 import type { Field, Table } from '@web-app/sdk';
 import { describe, expect, it } from 'vitest';
-import { displayText, editableFields, inputKind, readInput, readRecord } from './index.ts';
+import { displayText, editableFields, inputKind, readInput, readRecord } from './fields.ts';
 
 const field = (type: Field['type'], extra: Partial<Field> = {}): Field => ({
   name: 'f',
