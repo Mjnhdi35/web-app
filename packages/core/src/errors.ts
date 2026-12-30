@@ -16,17 +16,24 @@ export class AdapterError extends Error {
   /** The constraint or column the database named, to turn into field names. */
   readonly constraint: string | undefined;
   readonly column: string | undefined;
+  /** The index of the refused record, when several were written together. */
+  readonly row: number | undefined;
 
   constructor(
     kind: AdapterErrorKind,
     message: string,
-    where: { constraint?: string | undefined; column?: string | undefined } = {},
+    where: {
+      constraint?: string | undefined;
+      column?: string | undefined;
+      row?: number | undefined;
+    } = {},
   ) {
     super(message);
     this.name = 'AdapterError';
     this.kind = kind;
     this.constraint = where.constraint;
     this.column = where.column;
+    this.row = where.row;
   }
 }
 

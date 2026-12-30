@@ -4,6 +4,7 @@ import { narrowed, type Access } from '../security/access.ts';
 import type { Adapter, RecordReader } from '../database/adapter.ts';
 import { checkValues } from '../schema/column-types.ts';
 import type { DefinitionCache } from '../schema/cache.ts';
+import { namesOf } from '../schema/names.ts';
 import { SchemaError, ValidationError } from '../errors.ts';
 import { MAX_CONDITIONS, tooManyConditions, type Condition } from './filter.ts';
 import { condition as leafCondition } from '../changes/requests.ts';
@@ -84,13 +85,13 @@ function both(first: Condition | undefined, second: Condition | undefined): Cond
 }
 
 function columnOf(table: TableDefinition, name: string) {
-  const column = table.columns.find((c) => c.name === name);
+  const column = namesOf(table).columns.get(name);
   if (column === undefined) throw refuse(`${table.name}: no field ${name}`);
   return column;
 }
 
 function relationOf(table: TableDefinition, name: string): RelationModel {
-  const relation = table.relations.find((r) => r.name === name);
+  const relation = namesOf(table).relations.get(name);
   if (relation === undefined) throw refuse(`${table.name}: no relation ${name}`);
   return relation;
 }
@@ -286,12 +287,15 @@ export function createQueries(adapter: Adapter, definitions: DefinitionCache): Q
           through.filter,
         );
         const found = await load('id', idsIn(links, targetColumn), []);
-        const byId = new Map(found.map((f) => [f.row['id'], f.shaped]));
+        // `found` is in the order of the ids, which the related records keep.
+        const byId = new Map(found.map((f, at) => [f.row['id'], { at, record: f.shaped }]));
+        const linked = Map.groupBy(links, (link) => link[column]);
         for (const { row, shaped } of result) {
-          const ids = new Set(
-            links.filter((l) => l[column] === row['id']).map((l) => l[targetColumn]),
-          );
-          const own = [...byId].filter(([id]) => ids.has(id)).map(([, record]) => record);
+          const ids = new Set((linked.get(row['id']) ?? []).map((link) => link[targetColumn]));
+          const own = [...ids]
+            .flatMap((id) => byId.get(id) ?? [])
+            .sort((a, b) => a.at - b.at)
+            .map(({ record }) => record);
           Object.assign(shaped, { [name]: own });
         }
       }

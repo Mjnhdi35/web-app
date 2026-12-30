@@ -184,6 +184,18 @@ describe.skipIf(url === undefined)('queries', () => {
     ]);
   });
 
+  it('gives every record its own related records when they share some', async () => {
+    const products = await queries.find('product', {
+      fields: [],
+      include: { orders: { fields: [] } },
+    });
+    expect(products).toEqual([
+      { id: 1, orders: [{ id: 1 }] },
+      { id: 2, orders: [{ id: 1 }, { id: 3 }] },
+      { id: 3, orders: [{ id: 2 }] },
+    ]);
+  });
+
   it('treats a value as a value', async () => {
     await expect(
       queries.find('product', {

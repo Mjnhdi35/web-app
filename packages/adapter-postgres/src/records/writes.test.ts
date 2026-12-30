@@ -170,6 +170,65 @@ describe.skipIf(url === undefined)('writes', () => {
     await expect(count('order')).resolves.toBe(1);
   });
 
+  it('names the refused record in the middle of a batch and saves nothing', async () => {
+    const writer = writerWith();
+    await writer.create('product', [{ title: 'tea' }]);
+    await writer.create('order', [{}]);
+    const item = (quantity: number) => ({ order_id: 1, product_id: 1, quantity });
+    await expect(writer.create('order_item', [item(1), item(0), item(2)])).rejects.toMatchObject({
+      fields: [{ path: '1.quantity' }],
+    });
+    await expect(count('order_item')).resolves.toBe(0);
+  });
+
+  it('gives each record of a batch its own values and defaults', async () => {
+    const writer = writerWith();
+    await expect(
+      writer.create('order', [{ status: 'paid' }, {}, { status: 'open' }]),
+    ).resolves.toEqual([1, 2, 3]);
+    await expect(writer.create('order', [{}, {}])).resolves.toEqual([4, 5]);
+    await expect(trx('order').pluck('status').orderBy('id')).resolves.toEqual([
+      'paid',
+      'new',
+      'open',
+      'new',
+      'new',
+    ]);
+  });
+
+  it('links nested records to the record around them and tells the hooks each id', async () => {
+    const made: [string, readonly number[] | undefined][] = [];
+    const writer = writerWith({ after: (event) => void made.push([event.table, event.ids]) });
+    await writer.create('product', [{ title: 'tea' }]);
+    made.length = 0;
+    const item = (quantity: number) => ({ product_id: 1, quantity });
+    await expect(
+      writer.create('order', [{ items: [item(1), item(2)] }, { items: [item(3)] }]),
+    ).resolves.toEqual([1, 2]);
+    await expect(trx('order_item').select('order_id', 'quantity').orderBy('id')).resolves.toEqual([
+      { order_id: 1, quantity: 1 },
+      { order_id: 1, quantity: 2 },
+      { order_id: 2, quantity: 3 },
+    ]);
+    // A whole level is inserted before the level nested in it.
+    expect(made).toEqual([
+      ['order', [1]],
+      ['order', [2]],
+      ['order_item', [1]],
+      ['order_item', [2]],
+      ['order_item', [3]],
+    ]);
+  });
+
+  it('splits a batch that needs more parameters than one statement carries', async () => {
+    const adapter = adapterFor(trx);
+    const loaded = await adapter.loadTable('order');
+    if (loaded === undefined) throw new Error('no order table');
+    const rows = Array.from({ length: 70_000 }, () => ({ status: 'paid' }));
+    const ids = await adapter.writeRecords((writer) => writer.insertMany(loaded.definition, rows));
+    expect([ids.length, ids[0], ids.at(-1)]).toEqual([70_000, 1, 70_000]);
+  });
+
   it('turns a broken rule of the database into the fields it covers', async () => {
     const writer = writerWith();
     await writer.create('product', [{ title: 'tea' }]);

@@ -27,6 +27,18 @@ export function keepsStorage(from: ColumnModel, to: ColumnModel): boolean {
 
 const MAX_BIGINT = 2n ** 63n;
 
+// Building a schema costs far more than one check, and a write checks every value.
+const schemas = new WeakMap<ColumnModel, ReturnType<typeof valueSchema>>();
+
+function schemaOf(column: ColumnModel): ReturnType<typeof valueSchema> {
+  let schema = schemas.get(column);
+  if (schema === undefined) {
+    schema = valueSchema(column);
+    schemas.set(column, schema);
+  }
+  return schema;
+}
+
 /** Whether the column could hold the value. A large number may arrive as text, which loses no digit. */
 export function fits(column: ColumnModel, value: unknown): boolean {
   if (typeof value === 'string') {
@@ -35,7 +47,7 @@ export function fits(column: ColumnModel, value: unknown): boolean {
       return /^-?\d+$/.test(value) && BigInt(value) >= -MAX_BIGINT && BigInt(value) < MAX_BIGINT;
     }
   }
-  return check(valueSchema(column), value).ok;
+  return check(schemaOf(column), value).ok;
 }
 
 /** The database reads the text compared with a `json` column as JSON. */
