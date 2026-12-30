@@ -15,6 +15,10 @@ The owner asked for a frontend in this repository with React 19, Next.js 16, sha
 - The browser holds an `HttpOnly` cookie on the admin's origin; the admin server adds the `Bearer` header. The API gets no cookies and no CORS for this.
 - The admin needs a Node.js server; it is not a static export.
 
+## Changed on 2026-12-29
+
+The owner asked for one frontend app. There is no `apps/admin`: `apps/web` holds the admin at its old addresses and the public pages under `/site`. Where this record and the design say two apps, this replaces them. The public pages read an endpoint without a token, so they need no session and no CORS.
+
 ## Not chosen
 
 See section 6 of the design.

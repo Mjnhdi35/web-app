@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { readAutoMigrate, readConfig } from './config.ts';
+import { readAutoMigrate, readConfig, readCorsOrigins } from './config.ts';
 
 const ADMIN_TOKEN = 'a'.repeat(32);
 
@@ -33,4 +33,21 @@ describe('readAutoMigrate', () => {
   it.each(['', '1', 'yes', 'TRUE'])('rejects AUTO_MIGRATE=%j', (value) => {
     expect(() => readAutoMigrate({ AUTO_MIGRATE: value })).toThrow('AUTO_MIGRATE');
   });
+});
+
+describe('CORS_ORIGINS', () => {
+  it('is empty when unset, and otherwise a list of origins', () => {
+    expect(readCorsOrigins({})).toEqual([]);
+    expect(readCorsOrigins({ CORS_ORIGINS: 'http://a.test:3002,https://b.test' })).toEqual([
+      'http://a.test:3002',
+      'https://b.test',
+    ]);
+  });
+
+  it.each(['*', 'http://a.test/', 'http://a.test/path', 'ftp://a.test', 'a.test'])(
+    'refuses %s',
+    (value) => {
+      expect(() => readCorsOrigins({ CORS_ORIGINS: value })).toThrow('CORS_ORIGINS');
+    },
+  );
 });

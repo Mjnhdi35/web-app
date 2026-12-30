@@ -101,6 +101,17 @@ describe.skipIf(url === undefined)('the SDK', () => {
     await user.auth.signOut();
     await expect(user.auth.me()).rejects.toMatchObject({ status: 401 });
 
+    await admin.endpoints.create({ name: 'products', table: 'product' });
+    await admin.endpoints.setMethod('products', 'get', { public: true, fields: ['title'] });
+    await admin.endpoints.setMethod('products', 'post', { public: true, fields: ['title'] });
+    const stranger = createClient({ baseUrl }).endpoint('products');
+    const made = await stranger.create({ title: 'open' });
+    await expect(stranger.get(made)).resolves.toEqual({ id: made, title: 'open' });
+    expect(await stranger.list({ limit: 1 })).toHaveLength(1);
+    await expect(stranger.remove(made)).rejects.toMatchObject({ status: 401 });
+    await admin.endpoints.removeMethod('products', 'post');
+    await admin.endpoints.remove('products');
+
     await admin.roles.revoke(roleId, 'product', 'read');
     await admin.users.removeRole(userId);
     await admin.users.update(userId, { disabled: true });

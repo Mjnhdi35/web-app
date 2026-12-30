@@ -9,7 +9,7 @@ Headless backend for developers, inspired by Directus and Strapi: open source, s
 | App                | Path                        | Work here for                                   |
 | ------------------ | --------------------------- | ----------------------------------------------- |
 | `api`              | `apps/api`                  | HTTP server (Express 5)                         |
-| `admin`            | `apps/admin`                | Admin application (Next.js)                     |
+| `web`              | `apps/web`                  | Admin and the public pages `/site` (Next.js)    |
 | `ui`               | `packages/ui`               | Shared React components and theme               |
 | `core`             | `packages/core`             | Database-neutral model and adapter interface    |
 | `validation`       | `packages/validation`       | The only way into zod: parsing and shared rules |
@@ -28,7 +28,7 @@ The work is editing files and code. Run `verify`, tests or a review only when th
 
 `pnpm install`, then `pnpm run verify`: every check with short output, full logs in `.logs/`. Single steps: `format:check`, `lint`, `typecheck`, `build`, `test:built`, `smoke` (runs the built API), `e2e`. Tests run on the compiled `dist/`; `build` empties it first (`pnpm run clean` only empties). `pnpm run format` rewrites files.
 `verify` fails on any skipped test. Database tests need `DATABASE_URL`: after `docker compose up -d --wait`, run `DATABASE_URL=postgres://app:app@127.0.0.1:55432/app pnpm run verify` (PowerShell: `$env:DATABASE_URL='postgres://app:app@127.0.0.1:55432/app'; pnpm run verify`).
-Development: `pnpm run dev` starts the database container, the API (port 3000), which migrates and restarts on change, and the admin (port 3001), rebuilding the packages it imports (`--random-token` makes an administrator token for that run). Run it, `verify` and other long commands in a terminal tab. `pnpm --filter @web-app/api db:migrate` only creates or upgrades the system tables.
+Development: `pnpm run dev` starts the database container, the API (port 3000), which migrates and restarts on change, and the web app (port 3001), rebuilding the packages it imports (`--random-token` makes an administrator token for that run). Run it, `verify` and other long commands in a terminal tab. `pnpm --filter @web-app/api db:migrate` only creates or upgrades the system tables.
 One test file: `pnpm test config.test` (builds first; the filter matches the compiled file). One test by name: `pnpm test -t "PORT"`. While writing code, `pnpm run test:source` skips the build and does not count as a check. `pnpm run benchmark` times reads at 1 million rows.
 
 ## Running programs

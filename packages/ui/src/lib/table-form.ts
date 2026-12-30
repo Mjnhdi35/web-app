@@ -5,6 +5,9 @@ import type { Control, FormField, Texts } from './form-model.ts';
 
 const controls: Readonly<Record<InputKind, Control>> = {
   text: 'text',
+  email: 'email',
+  select: 'select',
+  time: 'time',
   textarea: 'textarea',
   number: 'number',
   switch: 'boolean',
@@ -39,6 +42,10 @@ export function tableFields(table: Table, { creating = false } = {}): FormField[
   return editableFields(table).map((field) => ({
     name: field.name,
     control: controls[inputKind(field, table)],
+    ...(field.label === undefined ? {} : { label: field.label }),
+    ...(field.choices === undefined
+      ? {}
+      : { options: field.choices.map((value) => ({ value, label: value })) }),
     required: creating && !field.nullable && field.default === null,
     ...(field.description === undefined ? {} : { help: field.description }),
     read: (text) => read(field, table, text),

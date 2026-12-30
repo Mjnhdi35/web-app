@@ -1,7 +1,9 @@
-import type { AuthService } from '@web-app/core';
+import type { AuthService, EndpointService } from '@web-app/core';
 import express, { type Express } from 'express';
 import { onlyAdministrator, ownRoutes, signInRoute } from '../routes/auth.ts';
-import { requireToken } from './auth.ts';
+import { publicRoutes } from '../routes/public.ts';
+import { identifier, requireToken } from './auth.ts';
+import { cors } from './cors.ts';
 import { refuseBadInput } from './body.ts';
 import { handleError, notFound } from './errors.ts';
 import { logRequests } from './request-log.ts';
@@ -11,24 +13,31 @@ export interface AppOptions {
   readonly log?: (line: string) => void;
   /** Without it only the administrator token is accepted. */
   readonly auth?: AuthService;
+  /** Without it there is no `/api` and no `/openapi.json`. */
+  readonly endpoints?: EndpointService;
+  /** Origins whose pages may read the answers; none by default. */
+  readonly corsOrigins?: readonly string[];
 }
 
 /**
  * Routes added by `addRoutes` need the administrator and come before the 404 and error
- * handlers. Only `/health` and signing in are open.
+ * handlers. Open without a token: `/health`, signing in, and what endpoints make public.
  */
 export function createApp(
-  { adminToken, log = console.log, auth }: AppOptions,
+  { adminToken, log = console.log, auth, endpoints, corsOrigins = [] }: AppOptions,
   addRoutes?: (app: Express) => void,
 ): Express {
   const app = express();
   app.disable('x-powered-by');
   app.use(logRequests(log));
+  app.use(cors(corsOrigins));
   app.get('/health', (_request, response) => {
     response.json({ status: 'ok' });
   });
   if (auth !== undefined) app.use(signInRoute(auth));
-  app.use(requireToken(adminToken, auth));
+  const identify = identifier(adminToken, auth);
+  if (endpoints !== undefined) app.use(publicRoutes(endpoints, identify));
+  app.use(requireToken(identify));
   // After the token, so that a stranger's body is never read.
   app.use(express.json({ limit: '1mb' }));
   app.use(refuseBadInput);

@@ -34,7 +34,7 @@ const newGrant = z.strictObject({
 const action = z.enum(actions);
 
 /** The filter as it is stored: columns by id, and `$user` left in place. */
-function byColumnId(value: unknown, idOf: (name: unknown) => unknown): unknown {
+export function byColumnId(value: unknown, idOf: (name: unknown) => unknown): unknown {
   if (Array.isArray(value)) return value.map((item) => byColumnId(item, idOf));
   if (typeof value !== 'object' || value === null) return value;
   return Object.fromEntries(
@@ -45,7 +45,7 @@ function byColumnId(value: unknown, idOf: (name: unknown) => unknown): unknown {
 }
 
 /** A filter on the columns of the table, with values they can hold. */
-function checkedFilter(table: TableDefinition, input: unknown): Filter {
+export function checkedFilter(table: TableDefinition, input: unknown): Filter {
   const result = check(condition, forUser(input, 1));
   if (!result.ok) throw new ValidationError([], 'the filter is not valid');
   if (countConditions(result.value) > MAX_CONDITIONS) {

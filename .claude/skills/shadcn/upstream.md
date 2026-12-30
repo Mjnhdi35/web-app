@@ -10,7 +10,7 @@ Copied from shadcn-ui/ui (MIT, see `LICENSE`), Markdown only, so links to assets
 
 ## Current Project Context
 
-Run `pnpm dlx shadcn@4.24.1 info --json` in `apps/admin` or `packages/ui` when the project configuration is needed.
+Run `pnpm dlx shadcn@4.24.1 info --json` in `apps/web` or `packages/ui` when the project configuration is needed.
 
 The JSON above contains the project config and installed components. Use `npx shadcn@latest docs <component>` to get documentation and example URLs for any component.
 

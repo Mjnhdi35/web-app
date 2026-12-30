@@ -67,6 +67,8 @@ describe.skipIf(url === undefined)('migrate', () => {
       '004-field-bounds',
       '005-float',
       '006-administrator-role',
+      '007-content-fields',
+      '008-endpoints',
     ]);
     for (const { name, columns, constraints, indexes, relations, rows } of model) {
       const definition = { name, columns, constraints, indexes, relations };
@@ -104,9 +106,12 @@ describe.skipIf(url === undefined)('migrate', () => {
       '004-field-bounds',
       '005-float',
       '006-administrator-role',
+      '007-content-fields',
+      '008-endpoints',
     ]);
     const added = ['sys_roles', 'sys_users', 'sys_sessions', 'sys_tokens'];
-    for (const name of [...added, 'sys_permissions', 'sys_permission_fields']) {
+    const endpoints = model.map((table) => table.name).filter((n) => n.startsWith('sys_endpoint'));
+    for (const name of [...added, 'sys_permissions', 'sys_permission_fields', ...endpoints]) {
       const expected = model.find((table) => table.name === name);
       const loaded = await loadTable(trx, name);
       expect(loaded?.columns).toEqual(expected?.columns);
@@ -142,6 +147,7 @@ describe('the migration files', () => {
     ['001-system-tables', 'b7d9ad2457b122ce422fd5369a71cdeee22dbccbf100cc4fa27db46aa5f0600d'],
     ['002-users', 'a974684499b42bb373bd9b8029064c9d1c67846badf1c3ef202ac43e94b5c07e'],
     ['003-roles', 'db58a986f78e2ed083a733ca01c96e4dc7f9e25ea7ac92741adcc75441d9305b'],
+    ['008-endpoints', '2cede54651b272eadb007fa2c300f4ed8d6d26afc2e7c7a02a8d812b49ee4924'],
   ])('%s is as it was released; add a new migration instead', async (name, digest) => {
     const file = new URL(`../../migrations/${name}.json`, import.meta.url);
     const content = (await readFile(file, 'utf8')).replaceAll('\r\n', '\n');
@@ -156,6 +162,8 @@ describe('the migration files', () => {
       '004-field-bounds',
       '005-float',
       '006-administrator-role',
+      '007-content-fields',
+      '008-endpoints',
     ]);
   });
 });

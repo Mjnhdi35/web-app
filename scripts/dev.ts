@@ -1,14 +1,14 @@
-// `pnpm run dev`: the database, then the API and the admin, which restart or reload on change.
+// `pnpm run dev`: the database, then the API and the web app, which restart or reload on change.
 // Ctrl+C stops them; the database container stays up.
 import { spawnSync } from 'node:child_process';
 import { randomBytes } from 'node:crypto';
 
-// The packages the admin imports are read from `dist/`: built once, then watched. A package
+// The packages the web app imports are read from `dist/`: built once, then watched. A package
 // takes part by having a `watch` script.
 export const commands = [
   'docker compose up -d --wait',
-  'pnpm --filter "@web-app/admin^..." run --if-present build',
-  'pnpm --parallel --filter @web-app/api --filter "@web-app/admin..." run --if-present watch',
+  'pnpm --filter "@web-app/web^..." run --if-present build',
+  'pnpm --parallel --filter @web-app/api --filter "@web-app/web..." run --if-present watch',
 ];
 
 export function devEnvironment(env: NodeJS.ProcessEnv, args: readonly string[]): NodeJS.ProcessEnv {

@@ -42,6 +42,14 @@ export type { Issued } from './security/identity.ts';
 export { AuthService, type AuthOptions, type User } from './services/auth.ts';
 export { ChangeService, type ApplyOptions, type PlanToApply } from './services/change.ts';
 export { DefinitionService, type TableDescription } from './services/definition.ts';
+export {
+  EndpointService,
+  endpointMethods,
+  type Call,
+  type EndpointMethod,
+  type Published,
+  type PublishedEndpoint,
+} from './services/endpoint.ts';
 export { RecordService } from './services/record.ts';
 export { RoleService } from './services/role.ts';
 export { UsersModel } from './services/user.ts';

@@ -19,11 +19,19 @@ const types: readonly Field['type'][] = [
   'boolean',
   'date',
   'datetime',
+  'time',
   'uuid',
   'json',
 ];
 
-const columns = ['name', 'type', 'nullable', 'unique', 'description'].map(textColumn);
+const columns = ['name', 'label', 'type', 'nullable', 'unique', 'description'].map(textColumn);
+
+const options = (values: readonly string[]) => values.map((value) => ({ value, label: value }));
+
+const list = (text: string) => ({
+  ok: true as const,
+  value: text.split(',').map((item) => item.trim()),
+});
 
 export function TableModel({ name }: { readonly name: string }) {
   const found = useQuery({ queryKey: ['table', name], queryFn: () => api.schema.table(name) });
@@ -82,12 +90,41 @@ export function TableModel({ name }: { readonly name: string }) {
           },
           { name: 'nullable', label: 'May be empty', control: 'checkbox' },
           { name: 'unique', label: 'Unique', control: 'checkbox' },
+          { name: 'label', label: 'Label', control: 'text' },
+          {
+            name: 'format',
+            label: 'Format',
+            control: 'select',
+            options: options(['email', 'slug']),
+            help: 'For string fields.',
+          },
+          {
+            name: 'choices',
+            label: 'Choices',
+            control: 'text',
+            help: 'For string fields: the only values, separated by commas.',
+            read: list,
+          },
+          {
+            name: 'widget',
+            label: 'Input',
+            control: 'select',
+            options: options(['text', 'textarea']),
+          },
+          {
+            name: 'auto',
+            label: 'Set by the server',
+            control: 'select',
+            options: options(['created_at', 'updated_at', 'created_by', 'updated_by']),
+            help: 'A datetime for _at, an integer for _by; may then always be empty.',
+          },
         ]}
-        onSubmit={(column) =>
-          plan.propose([
-            { kind: 'add_column', table: name, column: { nullable: false, ...column } },
-          ])
-        }
+        onSubmit={(column) => {
+          const nullable = column['auto'] !== undefined || column['nullable'] === true;
+          return plan.propose([
+            { kind: 'add_column', table: name, column: { ...column, nullable } },
+          ]);
+        }}
       />
     </div>
   );

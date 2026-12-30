@@ -1,10 +1,10 @@
 {
-  "name": "@web-app/admin",
+  "name": "@web-app/web",
   "version": "0.0.0",
   "private": true,
   "type": "module",
   "scripts": {
-    "dev": "pnpm --filter \"@web-app/admin^...\" run --if-present build && next dev --port 3001",
+    "dev": "pnpm --filter \"@web-app/web^...\" run --if-present build && next dev --port 3001",
     "build": "next build",
     "start": "next start --port 3001",
     "typecheck": "next typegen && tsc -p tsconfig.json",

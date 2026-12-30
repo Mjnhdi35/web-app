@@ -126,3 +126,29 @@ describe('a record', () => {
     expect(displayText(field('string'), null)).toBe('');
   });
 });
+
+describe('the settings of a content field', () => {
+  it('refuses a text outside the choices or the format', () => {
+    const status = field('string', { choices: ['draft', 'live'] });
+    expect(readInput(status, 'live')).toEqual({ ok: true, value: 'live' });
+    expect(readInput(status, 'gone')).toEqual({ ok: false, message: 'must be one of draft, live' });
+    expect(readInput(field('string', { format: 'slug' }), 'A b').ok).toBe(false);
+    expect(readInput(field('string', { format: 'email' }), 'ann@example.test').ok).toBe(true);
+    expect(readInput(field('time'), '25:00').ok).toBe(false);
+  });
+
+  it('offers no field the server sets, and picks the input', () => {
+    const columns = [
+      field('string', { name: 'status', choices: ['a'] }),
+      field('time', { name: 'at' }),
+      field('string', { name: 'body', widget: 'textarea' }),
+      field('datetime', { name: 'created_at', auto: 'created_at', nullable: true }),
+    ];
+    const post = table(columns);
+    expect(editableFields(post).map((f) => inputKind(f, post))).toEqual([
+      'select',
+      'time',
+      'textarea',
+    ]);
+  });
+});

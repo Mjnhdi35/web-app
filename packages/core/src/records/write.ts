@@ -19,7 +19,7 @@ import {
   tooManyConditions,
   type Filter,
 } from './filter.ts';
-import { outsideBounds } from '../schema/bounds.ts';
+import { ruleProblem } from '../schema/bounds.ts';
 import type { Row, TableDefinition } from '../schema/types.ts';
 
 const MAX_RECORDS = 1000;
@@ -42,8 +42,20 @@ export interface WriteHooks {
 }
 
 export interface Writer {
-  create(table: string, records: readonly unknown[], access: Access): Promise<number[]>;
-  update(table: string, target: Target, values: unknown, access: Access): Promise<number[]>;
+  /** `actor` is the id of the user who writes; null when it is no user. */
+  create(
+    table: string,
+    records: readonly unknown[],
+    access: Access,
+    actor?: number | null,
+  ): Promise<number[]>;
+  update(
+    table: string,
+    target: Target,
+    values: unknown,
+    access: Access,
+    actor?: number | null,
+  ): Promise<number[]>;
   delete(table: string, target: Target, access: Access): Promise<number[]>;
 }
 
@@ -90,6 +102,7 @@ export function problems(
     const column = definition.columns.find((c) => c.name === field);
     if (column === undefined) report(field, 'no such field');
     else if (column.identity) report(field, 'is set by the database');
+    else if (column.auto !== undefined) report(field, 'is set by the server');
     else if (field === parentColumn) report(field, 'is set by the relation');
     else if (value === null) {
       if (!column.nullable) report(field, 'may not be empty');
@@ -97,8 +110,8 @@ export function problems(
       const limit = column.length === null ? '' : ` of at most ${String(column.length)} characters`;
       report(field, `must be of type ${column.type}${limit}`);
     } else {
-      const outside = outsideBounds(column, value);
-      if (outside !== undefined) report(field, outside);
+      const refusal = ruleProblem(column, value);
+      if (refusal !== undefined) report(field, refusal);
     }
   }
   if (!partial) {
@@ -139,6 +152,21 @@ const causedByValues = new Set<AdapterErrorKind>([
   'check_failed',
   'invalid_value',
 ]);
+
+/** The values the server sets itself (ADR 0021); an update leaves the creation alone. */
+function automatic(
+  definition: TableDefinition,
+  action: 'create' | 'update',
+  actor: number | null,
+  now: string,
+): Row {
+  return Object.fromEntries(
+    definition.columns.flatMap(({ name, auto }) => {
+      if (auto === undefined || (action === 'update' && auto.startsWith('created'))) return [];
+      return [[name, auto.endsWith('_at') ? now : actor]];
+    }),
+  );
+}
 
 /** Database rules are only known to the database; say which fields they cover. */
 function inFields(
@@ -250,6 +278,7 @@ export function createWriter(
     writer: RecordWriter,
     record: Draft,
     created: Created[],
+    stamp: { readonly actor: number | null; readonly now: string },
     parentId?: number,
   ) => {
     const { definition, path, parentColumn } = record;
@@ -265,13 +294,14 @@ export function createWriter(
     let id: number;
     try {
       const link = parentColumn === undefined ? {} : { [parentColumn]: parentId };
-      id = await writer.insert(definition, { ...values, ...link });
+      const own = automatic(definition, 'create', stamp.actor, stamp.now);
+      id = await writer.insert(definition, { ...values, ...own, ...link });
     } catch (error) {
       throw inFields(error, definition, field);
     }
     await hooks.after?.({ table, action: 'create', values, ids: [id] });
     created.push({ draft: record, id });
-    for (const child of record.children) await insert(writer, child, created, id);
+    for (const child of record.children) await insert(writer, child, created, stamp, id);
     return id;
   };
 
@@ -310,7 +340,7 @@ export function createWriter(
   };
 
   return {
-    async create(table, records, access) {
+    async create(table, records, access, actor = null) {
       const definition = await definitionOf(table);
       if (records.length === 0 || records.length > MAX_RECORDS) {
         throw new ValidationError([], `give 1 to ${String(MAX_RECORDS)} records`);
@@ -326,7 +356,8 @@ export function createWriter(
       return adapter.writeRecords(async (writer) => {
         const ids: number[] = [];
         const created: Created[] = [];
-        for (const record of drafts) ids.push(await insert(writer, record, created));
+        const stamp = { actor, now: new Date().toISOString() };
+        for (const record of drafts) ids.push(await insert(writer, record, created, stamp));
         // Checked last, on what the database and the hooks have made of the records.
         for (const [, own] of Map.groupBy(created, (c) => c.draft.definition.name)) {
           const [first] = own;
@@ -338,7 +369,7 @@ export function createWriter(
       });
     },
 
-    async update(table, target, input, access) {
+    async update(table, target, input, access, actor = null) {
       const definition = await definitionOf(table);
       const grant = await access(definition, 'update');
       const filter = await targeted(definition, target, grant, access);
@@ -357,7 +388,8 @@ export function createWriter(
         const values = await before(event, definition, field, { partial: true });
         let ids: number[];
         try {
-          ids = await writer.update(definition, filter, values);
+          const own = automatic(definition, 'update', actor, new Date().toISOString());
+          ids = await writer.update(definition, filter, { ...values, ...own });
         } catch (error) {
           throw inFields(error, definition, field);
         }

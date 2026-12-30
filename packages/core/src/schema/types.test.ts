@@ -30,7 +30,7 @@ describe('parseSchema', () => {
   const columnsOf = (name: string) =>
     tables.find((table) => table.name === name)?.columns.map((column) => column.name);
 
-  it('describes every system table and column of ADR 0013', () => {
+  it('describes every system table and column', () => {
     expect(Object.fromEntries(tables.map((table) => [table.name, columnsOf(table.name)]))).toEqual({
       sys_tables: ['id', 'name', 'description', 'version', 'is_system'],
       sys_fields: [
@@ -86,6 +86,10 @@ describe('parseSchema', () => {
       sys_tokens: ['id', 'user_id', 'name', 'token_digest', 'expires_at'],
       sys_permissions: ['id', 'role_id', 'table_id', 'action', 'filter', 'all_fields'],
       sys_permission_fields: ['id', 'permission_id', 'field_id'],
+      sys_endpoints: ['id', 'name', 'table_id', 'description'],
+      sys_endpoint_methods: ['id', 'endpoint_id', 'method', 'is_public', 'filter'],
+      sys_endpoint_fields: ['id', 'endpoint_method_id', 'field_id'],
+      sys_endpoint_roles: ['id', 'endpoint_method_id', 'role_id'],
     });
   });
 

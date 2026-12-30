@@ -17,6 +17,10 @@ export const CHANGES = 'sys_changes';
 export const CHANGE_STEPS = 'sys_change_steps';
 export const PERMISSIONS = 'sys_permissions';
 export const PERMISSION_FIELDS = 'sys_permission_fields';
+export const ENDPOINTS = 'sys_endpoints';
+export const ENDPOINT_METHODS = 'sys_endpoint_methods';
+export const ENDPOINT_FIELDS = 'sys_endpoint_fields';
+export const ENDPOINT_ROLES = 'sys_endpoint_roles';
 
 /** The `id` column has no field record; a stored filter names it by this id. */
 export const ID_FIELD = 0;
@@ -44,10 +48,21 @@ export const columnTypes = [
   'boolean',
   'date',
   'datetime',
+  'time',
   'uuid',
   'json',
 ] as const;
 export type ColumnType = (typeof columnTypes)[number];
+
+export const formats = ['email', 'slug'] as const;
+export type Format = (typeof formats)[number];
+
+export const widgets = ['text', 'textarea'] as const;
+export type Widget = (typeof widgets)[number];
+
+/** Who or when, set by the server on every write (ADR 0021). */
+export const autoValues = ['created_at', 'updated_at', 'created_by', 'updated_by'] as const;
+export type Auto = (typeof autoValues)[number];
 
 export type Row = Readonly<Record<string, unknown>>;
 
@@ -66,6 +81,14 @@ export interface ColumnModel {
   readonly hidden?: boolean;
   readonly min?: number;
   readonly max?: number;
+  readonly format?: Format;
+  /** The only texts the column takes. */
+  readonly choices?: readonly string[];
+  /** The name people see. */
+  readonly label?: string;
+  /** How a form asks for the text. */
+  readonly widget?: Widget;
+  readonly auto?: Auto;
   /** Made by a migration, so it changes only through one. */
   readonly system?: boolean;
   readonly description?: string;
@@ -174,6 +197,11 @@ const optionRecord = z.discriminatedUnion('key', [
   z.object({ field_id: z.int(), key: z.enum(['length', 'precision', 'scale']), value: size }),
   z.object({ field_id: z.int(), key: z.literal('default'), value: z.unknown() }),
   z.object({ field_id: z.int(), key: z.enum(['min', 'max']), value: z.number() }),
+  z.object({ field_id: z.int(), key: z.literal('format'), value: z.enum(formats) }),
+  z.object({ field_id: z.int(), key: z.literal('choices'), value: z.array(z.string()).min(1) }),
+  z.object({ field_id: z.int(), key: z.literal('label'), value: z.string() }),
+  z.object({ field_id: z.int(), key: z.literal('widget'), value: z.enum(widgets) }),
+  z.object({ field_id: z.int(), key: z.literal('auto'), value: z.enum(autoValues) }),
 ]);
 const relationRecord = z.object({
   id: z.int(),
@@ -240,15 +268,14 @@ export function buildTable(source: TableRecords): TableDefinition {
       const found = settings.find((option) => option.key === key);
       return found === undefined ? null : parse(size, found.value, `${name}.${own.name}.${key}`);
     };
-    const bound = (key: 'min' | 'max') => {
-      const found = settings.find((option) => option.key === key);
-      return found === undefined
-        ? {}
-        : { [key]: parse(z.number(), found.value, `${name}.${own.name}.${key}`) };
-    };
+    // eslint-disable-next-line @typescript-eslint/consistent-type-assertions -- each value was checked against its key
+    const extras = Object.fromEntries(
+      settings
+        .filter((option) => !['length', 'precision', 'scale', 'default'].includes(option.key))
+        .map((option) => [option.key, option.value]),
+    ) as Pick<ColumnModel, 'min' | 'max' | 'format' | 'choices' | 'label' | 'widget' | 'auto'>;
     return {
-      ...bound('min'),
-      ...bound('max'),
+      ...extras,
       name: own.name,
       type: own.type,
       length: sizeOf('length'),
@@ -392,6 +419,8 @@ export function valueSchema(column: Pick<ColumnModel, 'type' | 'length'>): z.Zod
       return z.number();
     case 'date':
       return z.iso.date().refine(hasYear);
+    case 'time':
+      return z.iso.time();
     case 'uuid':
       return z.uuid();
     case 'string':

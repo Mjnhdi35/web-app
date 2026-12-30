@@ -111,6 +111,34 @@
       "description": "The fields of a permission that does not reach all",
       "version": 0,
       "is_system": true
+    },
+    {
+      "id": 17,
+      "name": "sys_endpoints",
+      "description": "Addresses defined at run time, each over one table",
+      "version": 0,
+      "is_system": true
+    },
+    {
+      "id": 18,
+      "name": "sys_endpoint_methods",
+      "description": "The methods of an endpoint and who may call them",
+      "version": 0,
+      "is_system": true
+    },
+    {
+      "id": 19,
+      "name": "sys_endpoint_fields",
+      "description": "The fields a method reaches",
+      "version": 0,
+      "is_system": true
+    },
+    {
+      "id": 20,
+      "name": "sys_endpoint_roles",
+      "description": "The roles that may call a method",
+      "version": 0,
+      "is_system": true
     }
   ],
   "sys_fields": [
@@ -953,6 +981,138 @@
       "is_indexed": false,
       "is_system": true,
       "hidden": false
+    },
+    {
+      "id": 71,
+      "table_id": 17,
+      "name": "name",
+      "position": 1,
+      "type": "string",
+      "nullable": false,
+      "is_unique": true,
+      "is_indexed": false,
+      "is_system": true,
+      "hidden": false
+    },
+    {
+      "id": 72,
+      "table_id": 17,
+      "name": "table_id",
+      "position": 2,
+      "type": "integer",
+      "nullable": false,
+      "is_unique": false,
+      "is_indexed": true,
+      "is_system": true,
+      "hidden": false
+    },
+    {
+      "id": 73,
+      "table_id": 17,
+      "name": "description",
+      "position": 3,
+      "type": "text",
+      "nullable": true,
+      "is_unique": false,
+      "is_indexed": false,
+      "is_system": true,
+      "hidden": false
+    },
+    {
+      "id": 74,
+      "table_id": 18,
+      "name": "endpoint_id",
+      "position": 1,
+      "type": "integer",
+      "nullable": false,
+      "is_unique": false,
+      "is_indexed": false,
+      "is_system": true,
+      "hidden": false
+    },
+    {
+      "id": 75,
+      "table_id": 18,
+      "name": "method",
+      "position": 2,
+      "type": "string",
+      "nullable": false,
+      "is_unique": false,
+      "is_indexed": false,
+      "is_system": true,
+      "hidden": false
+    },
+    {
+      "id": 76,
+      "table_id": 18,
+      "name": "is_public",
+      "position": 3,
+      "type": "boolean",
+      "nullable": false,
+      "is_unique": false,
+      "is_indexed": false,
+      "is_system": true,
+      "hidden": false
+    },
+    {
+      "id": 77,
+      "table_id": 18,
+      "name": "filter",
+      "position": 4,
+      "type": "json",
+      "nullable": true,
+      "is_unique": false,
+      "is_indexed": false,
+      "is_system": true,
+      "hidden": false
+    },
+    {
+      "id": 78,
+      "table_id": 19,
+      "name": "endpoint_method_id",
+      "position": 1,
+      "type": "integer",
+      "nullable": false,
+      "is_unique": false,
+      "is_indexed": false,
+      "is_system": true,
+      "hidden": false
+    },
+    {
+      "id": 79,
+      "table_id": 19,
+      "name": "field_id",
+      "position": 2,
+      "type": "integer",
+      "nullable": false,
+      "is_unique": false,
+      "is_indexed": true,
+      "is_system": true,
+      "hidden": false
+    },
+    {
+      "id": 80,
+      "table_id": 20,
+      "name": "endpoint_method_id",
+      "position": 1,
+      "type": "integer",
+      "nullable": false,
+      "is_unique": false,
+      "is_indexed": false,
+      "is_system": true,
+      "hidden": false
+    },
+    {
+      "id": 81,
+      "table_id": 20,
+      "name": "role_id",
+      "position": 2,
+      "type": "integer",
+      "nullable": false,
+      "is_unique": false,
+      "is_indexed": true,
+      "is_system": true,
+      "hidden": false
     }
   ],
   "sys_field_options": [
@@ -1069,6 +1229,18 @@
       "field_id": 70,
       "key": "default",
       "value": false
+    },
+    {
+      "id": 20,
+      "field_id": 71,
+      "key": "length",
+      "value": 63
+    },
+    {
+      "id": 21,
+      "field_id": 75,
+      "key": "length",
+      "value": 6
     }
   ],
   "sys_relations": [
@@ -1179,6 +1351,42 @@
       "field_id": 69,
       "target_table_id": 2,
       "on_delete": "cascade"
+    },
+    {
+      "id": 19,
+      "field_id": 72,
+      "target_table_id": 1,
+      "on_delete": "cascade"
+    },
+    {
+      "id": 20,
+      "field_id": 74,
+      "target_table_id": 17,
+      "on_delete": "cascade"
+    },
+    {
+      "id": 21,
+      "field_id": 78,
+      "target_table_id": 18,
+      "on_delete": "cascade"
+    },
+    {
+      "id": 22,
+      "field_id": 79,
+      "target_table_id": 2,
+      "on_delete": "cascade"
+    },
+    {
+      "id": 23,
+      "field_id": 80,
+      "target_table_id": 18,
+      "on_delete": "cascade"
+    },
+    {
+      "id": 24,
+      "field_id": 81,
+      "target_table_id": 11,
+      "on_delete": "cascade"
     }
   ],
   "sys_links": [],
@@ -1231,6 +1439,21 @@
     {
       "id": 10,
       "table_id": 16,
+      "is_unique": true
+    },
+    {
+      "id": 11,
+      "table_id": 18,
+      "is_unique": true
+    },
+    {
+      "id": 12,
+      "table_id": 19,
+      "is_unique": true
+    },
+    {
+      "id": 13,
+      "table_id": 20,
       "is_unique": true
     }
   ],
@@ -1381,6 +1604,48 @@
       "field_id": 69,
       "position": 2,
       "descending": false
+    },
+    {
+      "id": 22,
+      "index_id": 11,
+      "field_id": 74,
+      "position": 1,
+      "descending": false
+    },
+    {
+      "id": 23,
+      "index_id": 11,
+      "field_id": 75,
+      "position": 2,
+      "descending": false
+    },
+    {
+      "id": 24,
+      "index_id": 12,
+      "field_id": 78,
+      "position": 1,
+      "descending": false
+    },
+    {
+      "id": 25,
+      "index_id": 12,
+      "field_id": 79,
+      "position": 2,
+      "descending": false
+    },
+    {
+      "id": 26,
+      "index_id": 13,
+      "field_id": 80,
+      "position": 1,
+      "descending": false
+    },
+    {
+      "id": 27,
+      "index_id": 13,
+      "field_id": 81,
+      "position": 2,
+      "descending": false
     }
   ],
   "sys_checks": [
@@ -1400,6 +1665,7 @@
           "boolean",
           "date",
           "datetime",
+          "time",
           "uuid",
           "json"
         ]
@@ -1420,7 +1686,19 @@
       "condition": {
         "column_id": 16,
         "op": "in",
-        "value": ["length", "precision", "scale", "default", "min", "max"]
+        "value": [
+          "length",
+          "precision",
+          "scale",
+          "default",
+          "min",
+          "max",
+          "format",
+          "choices",
+          "label",
+          "widget",
+          "auto"
+        ]
       }
     },
     {
@@ -1485,6 +1763,15 @@
         "op": "in",
         "value": ["read", "create", "update", "delete"]
       }
+    },
+    {
+      "id": 11,
+      "table_id": 18,
+      "condition": {
+        "column_id": 75,
+        "op": "in",
+        "value": ["get", "post", "patch", "delete"]
+      }
     }
   ],
   "sys_changes": [],
@@ -1494,5 +1781,9 @@
   "sys_sessions": [],
   "sys_tokens": [],
   "sys_permissions": [],
-  "sys_permission_fields": []
+  "sys_permission_fields": [],
+  "sys_endpoints": [],
+  "sys_endpoint_methods": [],
+  "sys_endpoint_fields": [],
+  "sys_endpoint_roles": []
 }

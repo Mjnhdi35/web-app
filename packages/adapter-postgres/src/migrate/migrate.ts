@@ -3,6 +3,7 @@ import { FIELDS, parseSchema, TABLES } from '@web-app/core';
 import type { Knex } from 'knex';
 import { addAdministratorRole } from './add-administrator-role.ts';
 import { addBounds } from './add-bounds.ts';
+import { addContentFields } from './add-content-fields.ts';
 import { addFloat } from './add-float.ts';
 import { addSystemTables, type Records } from './add-system-tables.ts';
 import { createSystemTables } from '../schema/create-tables.ts';
@@ -61,6 +62,17 @@ export const migrations: readonly Migration[] = [
   { name: '004-field-bounds', up: addBounds },
   { name: '005-float', up: addFloat },
   { name: '006-administrator-role', up: addAdministratorRole },
+  { name: '007-content-fields', up: addContentFields },
+  {
+    name: '008-endpoints',
+    up: async (db) => {
+      let existing = await recordsOf('001-system-tables');
+      for (const earlier of ['002-users', '003-roles']) {
+        existing = merge(existing, await recordsOf(earlier));
+      }
+      await addSystemTables(db, existing, await recordsOf('008-endpoints'));
+    },
+  },
 ];
 
 const HISTORY = 'sys_migrations';

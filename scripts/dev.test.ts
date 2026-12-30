@@ -27,7 +27,7 @@ describe('the watched packages', () => {
     },
   );
 
-  it.each(['apps/api', 'apps/admin'])('%s starts with the others', (folder) => {
+  it.each(['apps/api', 'apps/web'])('%s starts with the others', (folder) => {
     expect(readFileSync(`${folder}/package.json`, 'utf8')).toContain('"watch":');
   });
 });

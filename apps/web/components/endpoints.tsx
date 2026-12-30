@@ -1,0 +1,99 @@
+'use client';
+
+import { useQueryClient } from '@tanstack/react-query';
+import { Button } from '@web-app/ui/components/button';
+import { DataTable, textColumn, type Row } from '@web-app/ui/components/data-table';
+import { ModelForm } from '@web-app/ui/components/model-form';
+import Link from 'next/link';
+import { useAction } from '../hooks/use-action';
+import { useRows, useTableNames } from '../hooks/use-rows';
+import { api } from '../lib/client';
+
+export function Endpoints() {
+  const endpoints = useRows('sys_endpoints');
+  const tables = useRows('sys_tables');
+  const { names } = useTableNames();
+  const action = useAction();
+  const cache = useQueryClient();
+
+  const columns = [
+    {
+      id: 'name',
+      cell: (row: Row) => (
+        <Link className="underline" href={`/endpoints/${encodeURIComponent(String(row['name']))}`}>
+          {String(row['name'])}
+        </Link>
+      ),
+    },
+    {
+      id: 'table',
+      cell: (row: Row) => {
+        const name = tables.data?.find((table) => table['id'] === row['table_id'])?.['name'];
+        return typeof name === 'string' ? name : '';
+      },
+    },
+    textColumn('description'),
+  ];
+
+  return (
+    <div className="grid gap-6">
+      <h1 className="text-lg font-semibold">Endpoints</h1>
+      {action.failure !== undefined && (
+        <p role="alert" className="text-sm text-destructive">
+          {action.failure}
+        </p>
+      )}
+      <DataTable
+        columns={columns}
+        rows={endpoints.data}
+        actions={(row) => (
+          <Button
+            variant="ghost"
+            disabled={action.busy}
+            onClick={() => {
+              if (window.confirm(`Delete endpoint ${String(row['name'])}?`)) {
+                action.run(() => api.endpoints.remove(String(row['name'])));
+              }
+            }}
+          >
+            Delete
+          </Button>
+        )}
+      />
+      <h2 className="font-medium">New endpoint</h2>
+      <ModelForm
+        // The list of tables arrives after the first render.
+        key={names.join()}
+        title="New endpoint"
+        submitLabel="Create endpoint"
+        fields={[
+          {
+            name: 'name',
+            label: 'Endpoint name',
+            control: 'text',
+            required: true,
+            help: 'It is called at /api/<name>.',
+          },
+          {
+            name: 'table',
+            label: 'Table',
+            control: 'select',
+            required: true,
+            options: names.map((value) => ({ value, label: value })),
+          },
+          { name: 'description', label: 'Description', control: 'text' },
+        ]}
+        onSubmit={async (values) => {
+          await api.endpoints.create({
+            name: String(values['name']),
+            table: String(values['table']),
+            ...(typeof values['description'] === 'string'
+              ? { description: values['description'] }
+              : {}),
+          });
+          await cache.invalidateQueries();
+        }}
+      />
+    </div>
+  );
+}

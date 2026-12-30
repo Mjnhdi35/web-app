@@ -237,7 +237,47 @@ importers:
         specifier: ^5.1.2
         version: 5.1.2(@types/node@26.6.12)(vite@8.4.5(@types/node@26.6.12)(jiti@2.7.0))
 
-  apps/admin:
+  apps/api:
+    dependencies:
+      '@web-app/adapter-postgres':
+        specifier: workspace:*
+        version: link:../../packages/adapter-postgres
+      '@web-app/core':
+        specifier: workspace:*
+        version: link:../../packages/core
+      '@web-app/validation':
+        specifier: workspace:*
+        version: link:../../packages/validation
+      awilix:
+        specifier: ^14.0.2
+        version: 14.0.2
+      express:
+        specifier: ^5.3.0
+        version: 5.3.0
+    devDependencies:
+      '@types/express':
+        specifier: ^5.0.6
+        version: 5.0.6
+      '@web-app/eslint-config':
+        specifier: workspace:*
+        version: link:../../tooling/eslint
+      '@web-app/sdk':
+        specifier: workspace:*
+        version: link:../../packages/sdk
+      '@web-app/tsconfig':
+        specifier: workspace:*
+        version: link:../../tooling/typescript
+      eslint:
+        specifier: 'catalog:'
+        version: 10.17.0(jiti@2.7.0)
+      playwright-core:
+        specifier: ^1.66.1
+        version: 1.66.1
+      typescript:
+        specifier: 'catalog:'
+        version: 6.0.3
+
+  apps/web:
     dependencies:
       '@tanstack/react-query':
         specifier: ^5.109.0
@@ -291,46 +331,6 @@ importers:
       tailwindcss:
         specifier: 'catalog:'
         version: 4.3.5
-      typescript:
-        specifier: 'catalog:'
-        version: 6.0.3
-
-  apps/api:
-    dependencies:
-      '@web-app/adapter-postgres':
-        specifier: workspace:*
-        version: link:../../packages/adapter-postgres
-      '@web-app/core':
-        specifier: workspace:*
-        version: link:../../packages/core
-      '@web-app/validation':
-        specifier: workspace:*
-        version: link:../../packages/validation
-      awilix:
-        specifier: ^14.0.2
-        version: 14.0.2
-      express:
-        specifier: ^5.3.0
-        version: 5.3.0
-    devDependencies:
-      '@types/express':
-        specifier: ^5.0.6
-        version: 5.0.6
-      '@web-app/eslint-config':
-        specifier: workspace:*
-        version: link:../../tooling/eslint
-      '@web-app/sdk':
-        specifier: workspace:*
-        version: link:../../packages/sdk
-      '@web-app/tsconfig':
-        specifier: workspace:*
-        version: link:../../tooling/typescript
-      eslint:
-        specifier: 'catalog:'
-        version: 10.17.0(jiti@2.7.0)
-      playwright-core:
-        specifier: ^1.66.1
-        version: 1.66.1
       typescript:
         specifier: 'catalog:'
         version: 6.0.3

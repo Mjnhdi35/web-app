@@ -14,6 +14,7 @@ const inputTypes: Partial<Record<Control, string>> = {
   password: 'password',
   date: 'date',
   datetime: 'datetime-local',
+  time: 'time',
 };
 
 interface Shared {
@@ -78,12 +79,15 @@ function Widget({
     case 'number':
     case 'date':
     case 'datetime':
+    case 'time':
       return (
         <Input
           {...shared}
           value={value}
           onChange={onChange}
           type={inputTypes[field.control] ?? 'text'}
+          // Without it a time input refuses the seconds a stored value has.
+          step={field.control === 'time' ? 1 : undefined}
           inputMode={field.control === 'number' ? 'decimal' : undefined}
           autoComplete={field.control === 'password' ? 'new-password' : 'off'}
         />

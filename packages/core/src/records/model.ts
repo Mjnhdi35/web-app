@@ -8,10 +8,14 @@ import type { Caller } from '../security/access.ts';
 import { createQueries, type Page, type Queries } from './query.ts';
 import { createWriter, type Target, type WriteHooks, type Writer } from './write.ts';
 
+/** The environment token is no user. */
+const userOf = (caller: Caller) => (typeof caller === 'string' ? null : caller.userId);
+
 export interface ModelDependencies {
   readonly adapter: Adapter;
   readonly definitions: DefinitionCache;
-  readonly access: AccessCheck;
+  /** An endpoint brings its own grant, so only this much is asked for. */
+  readonly access: Pick<AccessCheck, 'for'>;
   readonly hooks?: WriteHooks;
 }
 
@@ -23,7 +27,7 @@ export class ModelService {
   readonly table: string;
   readonly #queries: Queries;
   readonly #writer: Writer;
-  readonly #access: AccessCheck;
+  readonly #access: Pick<AccessCheck, 'for'>;
 
   constructor({ table, adapter, definitions, access, hooks = {} }: ModelParts) {
     this.table = table;
@@ -51,11 +55,12 @@ export class ModelService {
   }
 
   async create(caller: Caller, records: readonly unknown[]): Promise<number[]> {
-    return this.#writer.create(this.table, records, this.#access.for(caller));
+    return this.#writer.create(this.table, records, this.#access.for(caller), userOf(caller));
   }
 
   async update(caller: Caller, target: Target, values: unknown): Promise<number[]> {
-    return this.#writer.update(this.table, target, values, this.#access.for(caller));
+    const access = this.#access.for(caller);
+    return this.#writer.update(this.table, target, values, access, userOf(caller));
   }
 
   async delete(caller: Caller, target: Target): Promise<number[]> {
