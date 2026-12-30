@@ -16,8 +16,6 @@ The one frontend app (ADR 0019): Next.js 16, App Router (design 0008, section 4)
 
 This Next.js version may differ from what you remember. Before writing code, read the guide for it in `node_modules/next/dist/docs/` (in this folder; `llms.txt` there is the index).
 
-The `next-dev-loop` skill checks a change in a running app. It needs the `agent-browser` command, which is not installed; ask the owner first.
-
 - `e2e/` opens the built app in the installed Chrome, or Edge on Windows (`BROWSER_CHANNEL` picks another).
 - A form is `ModelForm` and a list is `DataTable`, both from `@web-app/ui`; do not write another. They call the API through `lib/client.ts`. Page and sort live in the address, filter values never do.
 - `hooks/`: `useRows` reads a system table, `useAction` writes from a button, `usePlan` proposes and applies a schema change.
