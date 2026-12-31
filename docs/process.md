@@ -12,21 +12,20 @@ Configuration cannot block these.
 - Starts a new session for a new task.
 - Reads a permission prompt before allowing it.
 
-## Open tasks for the owner
-
-- Make `scripts/guard.ts` ask before a recursive delete instead of refusing it, and move the three folder delete cases in `scripts/guard.test.ts` from refused to asked. The rules only require approval for a delete, so refusing is stricter than they are. Refuse stays for the other commands. The agent does not loosen its own guard, so the owner makes this edit (noted 2026-12-26).
-
 ## Changing agent configuration
 
-- The owner approves every change to `.claude/` and any `CLAUDE.md`, through a pull request.
+- The owner approves every change to `.claude/` and any `CLAUDE.md`, through a pull request. Each pull request has one reason.
 - A mistake is logged in `docs/agent-issues.md`. When it happens twice, add a control. A mistake that destroys data or leaks a secret gets one at once.
-- Prefer lint or CI, then a permission rule, then a hook, then a rule in text.
+- Prefer lint or CI, then a permission rule, then a hook, then `disallowed-tools` of a skill, and only then a rule in text.
 - Each week, at most 30 minutes: new log rows, broken commands, then rules that are no longer used.
+- A new or changed role is tried on three real requests, one of which it should refuse, before it is merged. The same three are run again after a Claude Code or model update.
 
 ## Permissions, hooks and their limits
 
-- `.claude/settings.json` denies reading and editing `.env` files and the `Agent` tool, and asks before deletes, resets and package changes.
-- `.claude/hooks/guard.ts` refuses force pushes, hard resets, recursive deletes, destructive SQL, publishing and deploying, and asks before data is uploaded or a test is weakened. It reads command text, so a script or an alias gets past it.
+- `.claude/settings.json` denies reading and editing `.env` files, the `Agent` tool and the tools that set the model or the effort of a session. It asks before deletes, `git clean`, `git restore`, Docker removals and running downloaded packages.
+- `.claude/hooks/guard.ts` draws the line at this machine. It refuses what reaches further (force pushes, publishing, releasing, deploying, infrastructure changes, destroying data on another database host) and `.env` files. It asks before what only changes this machine (hard resets, recursive deletes, destroying local data, discarding uncommitted work), before data is uploaded or a test is weakened. It reads Bash, PowerShell and commands typed into a terminal tab. It reads command text, so a script, an alias or a connection string held in a variable gets past it.
+- `.claude/hooks/format.ts` runs Prettier on each file the agent edits or writes. A file changed by a shell command is not formatted.
+- The owner chooses the model and the effort; no role or skill sets them. `reviewer` cannot use the edit tools for the turn that loads it.
 - Claude Code's Bash sandbox runs on macOS, Linux and WSL2, not on native Windows ([sandboxing](https://code.claude.com/docs/en/sandboxing)). Proposal: run the agent in WSL2 or a container with the sandbox on. Not decided.
 
 ## Connectors (MCP servers)

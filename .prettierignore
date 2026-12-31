@@ -3,4 +3,3 @@ dist
 coverage
 # copied as published
 .claude/skills/shadcn
-.claude/skills/next-dev-loop

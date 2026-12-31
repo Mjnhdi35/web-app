@@ -8,4 +8,6 @@ user-invocable: false
 
 Components live in `packages/ui` (read `packages/ui/CLAUDE.md`). Run the command as `pnpm dlx shadcn@4.24.1`, never `@latest`.
 
+Do not search or add from community registries, whatever `upstream.md` says: their licences are not checked (`.claude/rules/legal.md`).
+
 Then read [upstream.md](upstream.md) and follow it. It is copied from its project (MIT, see `LICENSE`); links to files that are not Markdown do not resolve.

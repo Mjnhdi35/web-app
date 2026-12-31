@@ -37,6 +37,7 @@ A change to code is reported with:
 - Temporary files go in the session's scratch folder outside the repository. `.scratch/` is ignored by Git and lint in case one lands there.
 - Before anything that loses data, is hard to undo or publishes something: state the action, the consequence and how to undo it, then wait.
 - No subagents and no agent teams (ADR 0009); `.claude/settings.json` denies the `Agent` tool.
+- The user chooses the model and the effort. Never set or change either, for this session, a role, a skill or another session, including a subagent: no `model` or `effort` in frontmatter, settings or a tool call.
 - Ask one question at a time, only when the decision is the user's; gather approvals that can wait into one message.
 
 ## Records
