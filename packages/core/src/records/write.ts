@@ -1,9 +1,10 @@
 /** Checks records against their definitions and writes them completely or not at all. */
-import { check, z } from '@web-app/validation';
+import { check, fits, ruleProblem, z } from '@web-app/validation';
 import { narrowed, type Access, type Grant } from '../security/access.ts';
+import { namesOf } from '../schema/names.ts';
 import type { Adapter, RecordWriter } from '../database/adapter.ts';
 import { condition } from '../changes/requests.ts';
-import { checkValues, fits } from '../schema/column-types.ts';
+import { checkValues } from '../schema/column-types.ts';
 import type { DefinitionCache } from '../schema/cache.ts';
 import {
   AdapterError,
@@ -19,7 +20,6 @@ import {
   tooManyConditions,
   type Filter,
 } from './filter.ts';
-import { ruleProblem } from '../schema/bounds.ts';
 import type { Row, TableDefinition } from '../schema/types.ts';
 
 const MAX_RECORDS = 1000;
@@ -72,9 +72,10 @@ function forbidden(
   values: Row,
   path: (field: string) => string,
 ): FieldError[] {
-  const visible = new Set(narrowed(definition, grant).columns.map((c) => c.name));
+  const { fields } = grant;
+  if (fields === undefined) return [];
   return definition.columns
-    .filter((c) => Object.hasOwn(values, c.name) && !visible.has(c.name))
+    .filter((c) => Object.hasOwn(values, c.name) && c.name !== 'id' && !fields.has(c.name))
     .map((c) => ({ path: path(c.name), message: 'no such field' }));
 }
 
@@ -99,7 +100,7 @@ export function problems(
   const found: FieldError[] = [];
   const report = (field: string, message: string) => found.push({ path: path(field), message });
   for (const [field, value] of Object.entries(values)) {
-    const column = definition.columns.find((c) => c.name === field);
+    const column = namesOf(definition).columns.get(field);
     if (column === undefined) report(field, 'no such field');
     else if (column.identity) report(field, 'is set by the database');
     else if (column.auto !== undefined) report(field, 'is set by the server');
@@ -226,7 +227,7 @@ export function createWriter(
     const values: Record<string, unknown> = {};
     const children: Draft[] = [];
     for (const [field, value] of Object.entries(parsed.value)) {
-      const relation = definition.relations.find((r) => r.name === field);
+      const relation = namesOf(definition).relations.get(field);
       if (relation === undefined) {
         values[field] = value;
       } else if (relation.kind !== 'one_to_many' || !Array.isArray(value) || depth >= MAX_DEPTH) {
@@ -269,40 +270,90 @@ export function createWriter(
     return replaced;
   };
 
+  interface Pending {
+    readonly draft: Draft;
+    /** The record this one is nested in, once that has been inserted. */
+    readonly parentId?: number;
+  }
+
   interface Created {
     readonly draft: Draft;
     readonly id: number;
   }
 
-  const insert = async (
+  interface Stamp {
+    readonly actor: number | null;
+    readonly now: string;
+  }
+
+  const pathIn = (draft: Draft) => (name: string) => `${draft.path}.${name}`;
+
+  /** Records of one table in one statement, with their hooks before and after it. */
+  const insertTogether = async (
     writer: RecordWriter,
-    record: Draft,
-    created: Created[],
-    stamp: { readonly actor: number | null; readonly now: string },
-    parentId?: number,
-  ) => {
-    const { definition, path, parentColumn } = record;
+    definition: TableDefinition,
+    records: readonly Pending[],
+    stamp: Stamp,
+  ): Promise<Created[]> => {
     const table = definition.name;
-    const field = (name: string) => `${path}.${name}`;
-    const options = parentColumn === undefined ? {} : { parentColumn };
-    const values = await before(
-      { table, action: 'create', values: record.values },
-      definition,
-      field,
-      options,
-    );
-    let id: number;
-    try {
+    const prepared: { draft: Draft; values: Row; row: Row }[] = [];
+    for (const { draft: record, parentId } of records) {
+      const { parentColumn } = record;
+      const values = await before(
+        { table, action: 'create', values: record.values },
+        definition,
+        pathIn(record),
+        parentColumn === undefined ? {} : { parentColumn },
+      );
       const link = parentColumn === undefined ? {} : { [parentColumn]: parentId };
       const own = automatic(definition, 'create', stamp.actor, stamp.now);
-      id = await writer.insert(definition, { ...values, ...own, ...link });
-    } catch (error) {
-      throw inFields(error, definition, field);
+      prepared.push({ draft: record, values, row: { ...values, ...own, ...link } });
     }
-    await hooks.after?.({ table, action: 'create', values, ids: [id] });
-    created.push({ draft: record, id });
-    for (const child of record.children) await insert(writer, child, created, stamp, id);
-    return id;
+    let ids: readonly number[];
+    try {
+      ids = await writer.insertMany(
+        definition,
+        prepared.map(({ row }) => row),
+      );
+    } catch (error) {
+      const at = error instanceof AdapterError ? (error.row ?? 0) : 0;
+      const failed = prepared[at]?.draft;
+      throw failed === undefined ? error : inFields(error, definition, pathIn(failed));
+    }
+    const created: Created[] = [];
+    for (const [index, { draft: record, values }] of prepared.entries()) {
+      const id = ids[index];
+      if (id === undefined) throw new Error(`${table}: the database returned too few ids`);
+      await hooks.after?.({ table, action: 'create', values, ids: [id] });
+      created.push({ draft: record, id });
+    }
+    return created;
+  };
+
+  /**
+   * Inserts level by level, because a nested record needs the id of the one around it.
+   * The records given come first and in their order.
+   */
+  const insertAll = async (
+    writer: RecordWriter,
+    drafts: readonly Draft[],
+    stamp: Stamp,
+  ): Promise<Created[]> => {
+    const created: Created[] = [];
+    let level: Pending[] = drafts.map((record) => ({ draft: record }));
+    while (level.length > 0) {
+      const next: Pending[] = [];
+      for (const records of Map.groupBy(level, (p) => p.draft.definition.name).values()) {
+        const [first] = records;
+        if (first === undefined) continue;
+        for (const made of await insertTogether(writer, first.draft.definition, records, stamp)) {
+          created.push(made);
+          next.push(...made.draft.children.map((child) => ({ draft: child, parentId: made.id })));
+        }
+      }
+      level = next;
+    }
+    return created;
   };
 
   /**
@@ -354,10 +405,9 @@ export function createWriter(
       }
       if (found.length > 0) throw new ValidationError(found);
       return adapter.writeRecords(async (writer) => {
-        const ids: number[] = [];
-        const created: Created[] = [];
         const stamp = { actor, now: new Date().toISOString() };
-        for (const record of drafts) ids.push(await insert(writer, record, created, stamp));
+        const created = await insertAll(writer, drafts, stamp);
+        const ids = created.slice(0, drafts.length).map((c) => c.id);
         // Checked last, on what the database and the hooks have made of the records.
         for (const [, own] of Map.groupBy(created, (c) => c.draft.definition.name)) {
           const [first] = own;

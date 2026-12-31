@@ -15,7 +15,6 @@ Headless backend for developers, inspired by Directus and Strapi: open source, s
 | `validation`       | `packages/validation`       | The only way into zod: parsing and shared rules |
 | `adapter-postgres` | `packages/adapter-postgres` | The only code that uses Knex and SQL            |
 | `sdk`              | `packages/sdk`              | Typed client of the API, for frontends          |
-| `fields`           | `packages/fields`           | Field definition to form input and value        |
 | repo tools         | `scripts/`                  | CI checks and code shared with hooks            |
 | tooling            | `tooling/`                  | Shared TypeScript and ESLint config             |
 

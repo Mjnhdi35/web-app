@@ -1,8 +1,14 @@
 /** The changes a developer can ask for, checked once where they enter the core. */
-import { describeProblems, parse, scalar, z } from '@web-app/validation';
+import {
+  describeProblems,
+  fits,
+  outsideBounds,
+  parse,
+  ruleProblem,
+  scalar,
+  z,
+} from '@web-app/validation';
 import type { Filter } from '../records/filter.ts';
-import { outsideBounds, ruleProblem } from '../schema/bounds.ts';
-import { fits } from '../schema/column-types.ts';
 import {
   autoValues,
   columnTypes,

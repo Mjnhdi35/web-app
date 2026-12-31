@@ -282,9 +282,6 @@ importers:
       '@tanstack/react-query':
         specifier: ^5.109.0
         version: 5.109.0(@types/react@19.3.4)(react@19.3.1)
-      '@web-app/fields':
-        specifier: workspace:*
-        version: link:../../packages/fields
       '@web-app/sdk':
         specifier: workspace:*
         version: link:../../packages/sdk
@@ -379,28 +376,6 @@ importers:
         specifier: 'catalog:'
         version: 6.0.3
 
-  packages/fields:
-    dependencies:
-      '@web-app/sdk':
-        specifier: workspace:*
-        version: link:../sdk
-      '@web-app/validation':
-        specifier: workspace:*
-        version: link:../validation
-    devDependencies:
-      '@web-app/eslint-config':
-        specifier: workspace:*
-        version: link:../../tooling/eslint
-      '@web-app/tsconfig':
-        specifier: workspace:*
-        version: link:../../tooling/typescript
-      eslint:
-        specifier: 'catalog:'
-        version: 10.17.0(jiti@2.7.0)
-      typescript:
-        specifier: 'catalog:'
-        version: 6.0.3
-
   packages/sdk:
     dependencies:
       '@web-app/validation':
@@ -431,12 +406,6 @@ importers:
       '@tanstack/react-table':
         specifier: ^9.3.8
         version: 9.3.8(@types/react@19.3.4)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
-      '@web-app/fields':
-        specifier: workspace:*
-        version: link:../fields
-      '@web-app/sdk':
-        specifier: workspace:*
-        version: link:../sdk
       class-variance-authority:
         specifier: ^0.7.1
         version: 0.7.1

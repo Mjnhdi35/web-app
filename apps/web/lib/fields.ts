@@ -1,9 +1,9 @@
 /**
- * Turns what a person types into the value of a field. The rules mirror those of the core,
- * which stays the authority: a check here only gives an early message.
+ * Turns what a person types into the value of a field. The core stays the authority: a check
+ * here only gives an early message.
  */
 import type { Field, FieldProblem, Table } from '@web-app/sdk';
-import { check, z } from '@web-app/validation';
+import { fits, ruleProblem } from '@web-app/validation';
 
 export type InputKind =
   | 'text'
@@ -60,89 +60,61 @@ export function inputKind(field: Field, table: Table): InputKind {
   }
 }
 
-const INT32 = 2n ** 31n;
-const INT64 = 2n ** 63n;
-
 const refused = (message: string): Read => ({ ok: false, message });
-const accepted = (value: unknown): Read => ({ ok: true, value });
 const wrongType = (field: Field) => refused(`must be of type ${field.type}`);
 
-function bounded(field: Field, value: number | string): Read {
-  const number = Number(value);
-  if (field.min !== undefined && number < field.min) {
-    return refused(`must be at least ${String(field.min)}`);
+/** The value the text stands for, or `undefined` when it stands for none of this type. */
+function valueOf(field: Field, text: string): unknown {
+  switch (field.type) {
+    case 'integer':
+      return /^-?\d+$/.test(text) ? Number(text) : undefined;
+    case 'float':
+      return text.trim() === '' ? undefined : Number(text);
+    case 'boolean':
+      return undefined;
+    case 'json':
+      try {
+        const value: unknown = JSON.parse(text);
+        return value;
+      } catch {
+        return undefined;
+      }
+    // `bigint` and `decimal` stay text, which loses no digit.
+    case 'bigint':
+    case 'decimal':
+    case 'string':
+    case 'text':
+    case 'date':
+    case 'datetime':
+    case 'time':
+    case 'uuid':
+      return text;
   }
-  if (field.max !== undefined && number > field.max) {
-    return refused(`must be at most ${String(field.max)}`);
-  }
-  return accepted(value);
-}
-
-function whole(text: string, limit: bigint): boolean {
-  return /^-?\d+$/.test(text) && BigInt(text) >= -limit && BigInt(text) < limit;
-}
-
-function formatted(field: Field, text: string, schema: z.ZodType): Read {
-  return check(schema, text).ok ? accepted(text) : wrongType(field);
 }
 
 export function readInput(field: Field, input: Input): Read {
-  if (input === null) return field.nullable ? accepted(null) : refused('may not be empty');
+  if (input === null) {
+    return field.nullable ? { ok: true, value: null } : refused('may not be empty');
+  }
   if (typeof input === 'boolean') {
-    return field.type === 'boolean' ? accepted(input) : wrongType(field);
+    return field.type === 'boolean' ? { ok: true, value: input } : wrongType(field);
   }
   // Empty text is a value of a text field, and no value of any other.
   if (input === '' && field.type !== 'string' && field.type !== 'text') {
     return readInput(field, null);
   }
-  switch (field.type) {
-    case 'integer':
-      return whole(input, INT32) ? bounded(field, Number(input)) : wrongType(field);
-    // Kept as text, which loses no digit.
-    case 'bigint':
-      return whole(input, INT64) ? bounded(field, input) : wrongType(field);
-    case 'decimal':
-      return /^-?\d+(\.\d+)?$/.test(input) ? bounded(field, input) : wrongType(field);
-    case 'float': {
-      const number = Number(input);
-      return input.trim() !== '' && Number.isFinite(number)
-        ? bounded(field, number)
-        : wrongType(field);
-    }
-    case 'string':
-      if (field.length !== null && input.length > field.length) {
-        return refused(`must be of type string of at most ${String(field.length)} characters`);
-      }
-      if (field.choices !== undefined && !field.choices.includes(input)) {
-        return refused(`must be one of ${field.choices.join(', ')}`);
-      }
-      if (field.format === 'email' && !check(z.email().max(254), input).ok) {
-        return refused('must be an email address');
-      }
-      if (field.format === 'slug' && !/^[a-z0-9]+(-[a-z0-9]+)*$/.test(input)) {
-        return refused('must be a slug: a-z, 0-9 and -');
-      }
-      return accepted(input);
-    case 'text':
-      return accepted(input);
-    case 'boolean':
-      return wrongType(field);
-    case 'date':
-      return formatted(field, input, z.iso.date());
-    case 'datetime':
-      return formatted(field, input, z.iso.datetime({ offset: true }));
-    case 'time':
-      return formatted(field, input, z.iso.time());
-    case 'uuid':
-      return formatted(field, input, z.uuid());
-    case 'json':
-      try {
-        const value: unknown = JSON.parse(input);
-        return value === null ? readInput(field, null) : accepted(value);
-      } catch {
-        return wrongType(field);
-      }
+  const value = valueOf(field, input);
+  // The JSON text `null` means empty.
+  if (value === null) return readInput(field, null);
+  if (value === undefined) return wrongType(field);
+  if (!fits(field, value)) {
+    const long = field.type === 'string' && field.length !== null;
+    return long
+      ? refused(`must be of type string of at most ${String(field.length)} characters`)
+      : wrongType(field);
   }
+  const problem = ruleProblem(field, value);
+  return problem === undefined ? { ok: true, value } : refused(problem);
 }
 
 export type ReadRecord =

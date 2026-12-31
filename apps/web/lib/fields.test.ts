@@ -1,6 +1,6 @@
 import type { Field, Table } from '@web-app/sdk';
 import { describe, expect, it } from 'vitest';
-import { displayText, editableFields, inputKind, readInput, readRecord } from './index.ts';
+import { displayText, editableFields, inputKind, readInput, readRecord } from './fields.ts';
 
 const field = (type: Field['type'], extra: Partial<Field> = {}): Field => ({
   name: 'f',
@@ -45,6 +45,7 @@ describe('one value', () => {
     ['float', ' '],
     ['float', 'Infinity'],
     ['date', '2026-02-30'],
+    ['date', '0000-01-01'],
     ['datetime', '2026-12-29T10:00'],
     ['uuid', 'x'],
     ['json', '{'],

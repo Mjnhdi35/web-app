@@ -1,7 +1,7 @@
-import { check } from '@web-app/validation';
+import { fits } from '@web-app/validation';
 import { SchemaError } from '../errors.ts';
 import type { Filter } from '../records/filter.ts';
-import { valueSchema, type ColumnModel } from './types.ts';
+import type { ColumnModel } from './types.ts';
 
 export function sameType(a: ColumnModel, b: ColumnModel): boolean {
   return (
@@ -23,19 +23,6 @@ export function keepsStorage(from: ColumnModel, to: ColumnModel): boolean {
     );
   }
   return false;
-}
-
-const MAX_BIGINT = 2n ** 63n;
-
-/** Whether the column could hold the value. A large number may arrive as text, which loses no digit. */
-export function fits(column: ColumnModel, value: unknown): boolean {
-  if (typeof value === 'string') {
-    if (column.type === 'decimal') return /^-?\d+(\.\d+)?$/.test(value);
-    if (column.type === 'bigint') {
-      return /^-?\d+$/.test(value) && BigInt(value) >= -MAX_BIGINT && BigInt(value) < MAX_BIGINT;
-    }
-  }
-  return check(valueSchema(column), value).ok;
 }
 
 /** The database reads the text compared with a `json` column as JSON. */

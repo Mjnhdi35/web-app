@@ -1,9 +1,28 @@
-import type { Filter, RecordReader, RecordWriter } from '@web-app/core';
+import {
+  AdapterError,
+  type Filter,
+  type RecordReader,
+  type RecordWriter,
+  type Row,
+  type TableDefinition,
+} from '@web-app/core';
 import type { Knex } from 'knex';
 import { toDriver } from '../schema/create-tables.ts';
 import { toAdapterError } from '../errors.ts';
 import { selectRows } from '../schema/load-table.ts';
 import { applyCondition } from './where.ts';
+
+/** The most parameters one statement of the PostgreSQL protocol carries. */
+const MAX_PARAMETERS = 65_535;
+
+const atRow = (error: unknown, row: number): unknown =>
+  error instanceof AdapterError
+    ? new AdapterError(error.kind, error.message, {
+        constraint: error.constraint,
+        column: error.column,
+        row,
+      })
+    : error;
 
 export function recordWriter(db: Knex): RecordWriter {
   const ids = async (table: string, query: Knex.QueryBuilder): Promise<number[]> => {
@@ -14,18 +33,61 @@ export function recordWriter(db: Knex): RecordWriter {
       throw toAdapterError(error);
     }
   };
+  const insert = async (table: TableDefinition, record: Row): Promise<number> => {
+    const [id] = await ids(
+      table.name,
+      db(table.name).insert(toDriver(table, record)).returning('id'),
+    );
+    return Number(id);
+  };
+  /** `first` is the index of the first of these rows among all that were given. */
+  const insertPart = async (
+    table: TableDefinition,
+    rows: readonly Row[],
+    first: number,
+  ): Promise<number[]> => {
+    // A statement cannot insert several rows that all name no column.
+    if (rows.length > 1 && rows.some((row) => Object.keys(row).length > 0)) {
+      try {
+        // A savepoint, so that the rows can be tried again when one of them is refused.
+        return await db.transaction((savepoint) =>
+          // The identity numbers the rows as listed, so sorted ids are in the order of the rows.
+          ids(
+            table.name,
+            savepoint(table.name)
+              .insert(rows.map((row) => toDriver(table, row)))
+              .returning('id'),
+          ),
+        );
+      } catch (error) {
+        if (!(error instanceof AdapterError)) throw error;
+      }
+    }
+    // One by one, which finds the refused row: the statement above does not name it.
+    const made: number[] = [];
+    for (const [index, row] of rows.entries()) {
+      try {
+        made.push(await insert(table, row));
+      } catch (error) {
+        throw atRow(error, first + index);
+      }
+    }
+    return made;
+  };
   const matching = (table: string, filter: Filter) =>
     db(table).where((query) => {
       applyCondition(query, filter, table);
     });
 
   return {
-    insert: async (table, record) => {
-      const [id] = await ids(
-        table.name,
-        db(table.name).insert(toDriver(table, record)).returning('id'),
-      );
-      return Number(id);
+    insert,
+    insertMany: async (table, rows) => {
+      const size = Math.floor(MAX_PARAMETERS / Math.max(1, table.columns.length));
+      const made: number[] = [];
+      for (let start = 0; start < rows.length; start += size) {
+        made.push(...(await insertPart(table, rows.slice(start, start + size), start)));
+      }
+      return made;
     },
     update: (table, filter, values) =>
       ids(table.name, matching(table.name, filter).update(toDriver(table, values)).returning('id')),

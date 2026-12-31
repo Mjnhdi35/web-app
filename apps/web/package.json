@@ -13,7 +13,6 @@
   },
   "dependencies": {
     "@tanstack/react-query": "^5.109.0",
-    "@web-app/fields": "workspace:*",
     "@web-app/sdk": "workspace:*",
     "@web-app/ui": "workspace:*",
     "@web-app/validation": "workspace:*",

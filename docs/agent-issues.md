@@ -15,3 +15,4 @@ One row per occurrence: this repository only, no secrets or personal data. The o
 | 2026-12-26 | Ran `npx --no-install prettier` without asking                                       | None; nothing was downloaded          | Use `pnpm exec`                                 |
 | 2026-12-29 | Removed `apps/admin/app/page.tsx` while moving the page, without asking first        | None; kept in Git; third such delete  | Needs a control (`docs/process.md`)             |
 | 2026-12-29 | A failed `&&` chain skipped a `cd`, so a heredoc made `CLAUDE.md` above the repo     | Stray file, deleted on request        | Check `cd` before writing relative paths        |
+| 2026-12-30 | Waited for the log of a command that had been refused, without reading the reply     | About 7 minutes lost; no data touched | Confirm a command started before waiting        |

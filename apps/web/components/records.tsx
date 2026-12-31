@@ -1,17 +1,17 @@
 'use client';
 
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { editableFields, readInput } from '@web-app/fields';
 import type { Field, Table as Definition } from '@web-app/sdk';
 import { Button } from '@web-app/ui/components/button';
 import { DataTable } from '@web-app/ui/components/data-table';
 import { Input } from '@web-app/ui/components/input';
 import { Select } from '@web-app/ui/components/select';
-import { textOf } from '@web-app/ui/lib/table-form';
 import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { useMemo, useState, type SyntheticEvent } from 'react';
 import { api } from '../lib/client';
+import { editableFields, readInput } from '../lib/fields';
+import { textOf } from '../lib/table-form';
 
 const PAGE = 20;
 const operators = {

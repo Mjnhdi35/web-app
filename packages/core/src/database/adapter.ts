@@ -81,6 +81,11 @@ export interface RecordReader {
 /** Changes to the records of one table, inside one transaction. */
 export interface RecordWriter {
   insert(table: TableDefinition, record: Row): Promise<number>;
+  /**
+   * Returns the ids in the order of the rows. A column a row leaves out takes its default.
+   * An `AdapterError` thrown here names the refused row.
+   */
+  insertMany(table: TableDefinition, rows: readonly Row[]): Promise<readonly number[]>;
   /** Return the ids of the records touched. */
   update(table: TableDefinition, filter: Filter, values: Row): Promise<number[]>;
   delete(table: TableDefinition, filter: Filter): Promise<number[]>;

@@ -13,6 +13,8 @@ const LIMIT_MS = 50;
 const RUNS = 100;
 const BATCH = 1000;
 const GROUPS = 1000;
+const TAGS = 100;
+const WRITE_RUNS = 20;
 
 const rows = Number(process.argv[2] ?? 1_000_000);
 if (!Number.isInteger(rows) || rows < 1) throw new Error('the number of records must be positive');
@@ -60,22 +62,86 @@ try {
       (run) => ({ filter: { column: 'id', op: 'eq', value: (run % rows) + 1 } }),
     ],
   ];
-  for (const [name, query] of reads) {
+  const relations = await services.changes.plan(administrator, [
+    {
+      kind: 'create_table',
+      table: 'tag',
+      columns: [{ name: 'label', type: 'string', length: 40, nullable: false }],
+    },
+    {
+      kind: 'create_table',
+      table: 'item_tag',
+      columns: [
+        { name: 'item_id', type: 'integer', nullable: false },
+        { name: 'tag_id', type: 'integer', nullable: false },
+      ],
+    },
+    { kind: 'add_relation', table: 'item_tag', column: 'item_id', target: 'item', name: 'item' },
+    { kind: 'add_relation', table: 'item_tag', column: 'tag_id', target: 'tag', name: 'tag' },
+    {
+      kind: 'add_many_to_many',
+      table: 'item',
+      name: 'tags',
+      through: 'item_tag',
+      column: 'item_id',
+      targetColumn: 'tag_id',
+    },
+  ]);
+  await services.changes.apply(administrator, relations);
+  const tags = await services.records.create(
+    administrator,
+    'tag',
+    Array.from({ length: TAGS }, (_, index) => ({ label: `tag ${String(index)}` })),
+  );
+  const linked = Math.min(BATCH, rows);
+  await services.records.create(
+    administrator,
+    'item_tag',
+    Array.from({ length: linked }, (_, index) => ({
+      item_id: index + 1,
+      tag_id: tags[index % TAGS],
+    })),
+  );
+
+  /** Has no limit of its own: N7 is about reads of one page. */
+  const time = async (name: string, runs: number, work: (run: number) => Promise<unknown>) => {
     const times: number[] = [];
-    for (let run = 0; run < RUNS; run += 1) {
+    for (let run = 0; run < runs; run += 1) {
       const before = performance.now();
-      await services.records.list(administrator, 'item', query(run));
+      await work(run);
       times.push(performance.now() - before);
     }
     times.sort((a, b) => a - b);
-    const at = (share: number) => times[Math.ceil(share * RUNS) - 1] ?? Number.NaN;
-    const [median, high] = [at(0.5), at(0.95)];
-    console.log(`${name}: p50 ${median.toFixed(1)} ms, p95 ${high.toFixed(1)} ms`);
+    const at = (share: number) => times[Math.ceil(share * runs) - 1] ?? Number.NaN;
+    console.log(`${name}: p50 ${at(0.5).toFixed(1)} ms, p95 ${at(0.95).toFixed(1)} ms`);
+    return at(0.95);
+  };
+
+  await time(`${String(linked)} records with their many-to-many relation`, RUNS, () =>
+    services.records.list(administrator, 'item', { limit: linked, include: { tags: {} } }),
+  );
+
+  for (const [name, query] of reads) {
+    const high = await time(name, RUNS, (run) =>
+      services.records.list(administrator, 'item', query(run)),
+    );
     if (high > LIMIT_MS) {
       console.log(`  over the limit of ${String(LIMIT_MS)} ms`);
       process.exitCode = 1;
     }
   }
+
+  // Last, so that the reads above see the number of records asked for.
+  await time(`write of ${String(BATCH)} records`, WRITE_RUNS, (run) =>
+    services.records.create(
+      administrator,
+      'item',
+      Array.from({ length: BATCH }, (_, index) => ({
+        group_id: index % GROUPS,
+        label: `run ${String(run)} item ${String(index)}`,
+      })),
+    ),
+  );
 } finally {
   await services.close();
   await scratch.drop();

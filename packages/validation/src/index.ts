@@ -2,6 +2,7 @@
 import * as z from 'zod';
 
 export { z };
+export * from './field-values.ts';
 
 export interface Problem {
   /** For example `items.1.quantity`; empty for the value itself. */
