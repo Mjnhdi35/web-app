@@ -6,6 +6,10 @@ import { createServices } from './services.ts';
 
 const url = process.env['DATABASE_URL'];
 
+// Creating or dropping a database makes PostgreSQL checkpoint to disk, which on a busy machine
+// takes longer than the default 10 seconds of a hook.
+const DATABASE_HOOK_TIMEOUT = 30_000;
+
 // Needs a real PostgreSQL.
 describe.skipIf(url === undefined)('createServices', () => {
   let adapter: Adapter;
@@ -59,10 +63,10 @@ describe.skipIf(url === undefined)('start', () => {
 
   beforeAll(async () => {
     database = await createScratchDatabase(url ?? '');
-  });
+  }, DATABASE_HOOK_TIMEOUT);
   afterAll(async () => {
     await database.drop();
-  });
+  }, DATABASE_HOOK_TIMEOUT);
 
   it('refuses a database that lacks a migration, and creates nothing in it', async () => {
     const services = createServices(createPostgresAdapter(database.url));
@@ -91,10 +95,10 @@ describe.skipIf(url === undefined)('start with autoMigrate', () => {
 
   beforeEach(async () => {
     database = await createScratchDatabase(url ?? '');
-  });
+  }, DATABASE_HOOK_TIMEOUT);
   afterEach(async () => {
     await database.drop();
-  });
+  }, DATABASE_HOOK_TIMEOUT);
 
   const services = (log: (line: string) => void = () => undefined) =>
     createServices(createPostgresAdapter(database.url), {
