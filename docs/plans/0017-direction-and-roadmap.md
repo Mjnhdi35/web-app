@@ -270,14 +270,14 @@ Skill calls in 23 sessions (2026-12-24 to 2027-01-01): `senior` 18, `typescript`
 
 ## M1 progress
 
-Branch `fix/fail-closed-caller`. The queue is the owner's, 2027-01-01. Nothing is pushed.
+The queue is the owner's, 2027-01-01.
 
-| Queue item                                                          | State   | Proof                                                                            |
-| ------------------------------------------------------------------- | ------- | -------------------------------------------------------------------------------- |
-| Permissions: a missing caller is refused, a stranger is `anonymous` | Done    | `routes/caller.test.ts` failed 3 of 3 before; `verify` exit 0, 707 tests, 36 e2e |
-| Restore drill (1.1)                                                 | Next    |                                                                                  |
-| Concurrent overwrite (1.5)                                          | Waiting |                                                                                  |
-| Records added after the preview (1.2)                               | Waiting |                                                                                  |
-| Preview names removed permissions and endpoint parts (1.3)          | Waiting |                                                                                  |
+| Queue item                                                          | State                 | Proof                                                                                                       |
+| ------------------------------------------------------------------- | --------------------- | ----------------------------------------------------------------------------------------------------------- |
+| Permissions: a missing caller is refused, a stranger is `anonymous` | Done                  | `routes/caller.test.ts` failed 3 of 3 before; `verify` exit 0, 707 tests, 36 e2e                            |
+| Restore drill (1.1)                                                 | Done                  | `pnpm run restore-drill` on a development database: 39 tables and 312 rows match and the API reads the copy |
+| Concurrent overwrite (1.5)                                          | Blocked: needs an ADR |                                                                                                             |
+| Records added after the preview (1.2)                               | Waiting               |                                                                                                             |
+| Preview names removed permissions and endpoint parts (1.3)          | Waiting               |                                                                                                             |
 
 Nested creates: the server fills the parent column from the relation, outside the caller's field list; a chosen value is refused (`routes/nested-create.test.ts`). Whether that is wanted is for the owner.
