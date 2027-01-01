@@ -29,17 +29,19 @@ The model is one part; the rest is what it is given and what stops it.
 
 A role is a skill with one kind of output. It does not set a model or an effort: the owner chooses both.
 
-| Role           | Turns this into that                  | Must not                  | Check that ends it              |
-| -------------- | ------------------------------------- | ------------------------- | ------------------------------- |
-| `researcher`   | Question to sourced findings          | Product code              | Every claim has a source        |
-| `planner`      | Goal to slices with done criteria     | Product code              | Owner approves                  |
-| `architect`    | Requirement to model, API, boundaries | Product code              | Owner approves; ADR if needed   |
-| `ui-designer`  | Flow to screens in Figma, using `ui`  | Product code              | Owner approves the frames       |
-| `senior`       | Approved slice or small fix to code   | Work outside the slice    | `verify` for a slice            |
-| `ui-developer` | Approved frames to React components   | New design decisions      | Screenshot beside the frame     |
-| `tester`       | Criteria to tests                     | Product code              | Test fails before the change    |
-| `staff`        | A choice to a recommendation and risk | Editing what it judges    | Owner has one recommendation    |
-| `reviewer`     | A diff to defects, in a new session   | `Edit`, `Write` (blocked) | Findings with file and scenario |
+| Role           | Turns this into that                   | Must not                  | Check that ends it              |
+| -------------- | -------------------------------------- | ------------------------- | ------------------------------- |
+| `researcher`   | Question to sourced findings           | Product code              | Every claim has a source        |
+| `planner`      | Goal to slices with done criteria      | Product code              | Owner approves                  |
+| `architect`    | Requirement to model, API, boundaries  | Product code              | Owner approves; ADR if needed   |
+| `ui-designer`  | Flow to screens in Figma, using `ui`   | Product code              | Owner approves the frames       |
+| `senior`       | Approved slice or small fix to code    | Work outside the slice    | `verify` for a slice            |
+| `ui-developer` | Approved frames to React components    | New design decisions      | Screenshot beside the frame     |
+| `tester`       | Criteria to tests                      | Product code              | Test fails before the change    |
+| `staff`        | A choice to a recommendation and risk  | Editing what it judges    | Owner has one recommendation    |
+| `reviewer`     | A diff to defects, in a new session    | `Edit`, `Write` (blocked) | Findings with file and scenario |
+| `dba`          | A data question to evidence and advice | Product code, writes      | Finding has a plan or a count   |
+| `devops`       | An operations need to a runbook        | Reaching another host     | Owner can run and undo it       |
 
 `architect` is today's `designer` under a clearer name. `ui-designer` and `ui-developer` are new. No other role is added until a task has repeated.
 

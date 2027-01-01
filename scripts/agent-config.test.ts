@@ -2,7 +2,17 @@
 import { existsSync, globSync, readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 
-const roles = ['researcher', 'planner', 'designer', 'tester', 'senior', 'staff', 'reviewer'];
+const roles = [
+  'researcher',
+  'planner',
+  'designer',
+  'tester',
+  'senior',
+  'staff',
+  'reviewer',
+  'dba',
+  'devops',
+];
 const sections = ['Use when', 'Not when', 'Read first', 'Steps', 'Output', 'Limits', 'Done when'];
 const read = (path: string) => readFileSync(path, 'utf8');
 

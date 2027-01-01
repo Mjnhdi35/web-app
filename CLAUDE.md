@@ -41,7 +41,7 @@ The owner leaves the database container and the apps running for you to work aga
 
 ## Roles
 
-The roles are skills: `researcher`, `planner`, `designer`, `tester`, `senior`, `staff`, `reviewer`. Before a task, load one with the Skill tool: the one the user names, otherwise the one that fits the work. Start the answer with `Role: <name>`. One role per turn: when work needs several, do the first, save its result to a file and propose the next. A short question that only needs an answer takes no role.
+The roles are skills: `researcher`, `planner`, `designer`, `tester`, `senior`, `staff`, `reviewer`, `dba`, `devops`. Before a task, load one with the Skill tool: the one the user names, otherwise the one that fits the work. Start the answer with `Role: <name>`. One role per turn: when work needs several, do the first, save its result to a file and propose the next. A short question that only needs an answer takes no role.
 
 ## Changing agent config
 
