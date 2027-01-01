@@ -1,6 +1,20 @@
 /** What a module adds to the writes of one table (ADR 0015). */
 import type { Row } from '../model/definition.ts';
-import type { WriteEvent, WriteHooks } from './write.ts';
+import type { RecordId } from '../database/adapter.ts';
+
+export interface WriteEvent {
+  readonly table: string;
+  readonly action: 'create' | 'update' | 'delete';
+  readonly values?: Row | undefined;
+  readonly ids?: readonly RecordId[] | undefined;
+}
+
+/** Run inside the transaction of the write, so a thrown error undoes all of it. */
+export interface WriteHooks {
+  /** The values returned replace the given ones and are checked again. */
+  readonly before?: (event: WriteEvent) => Row | undefined | Promise<Row | undefined>;
+  readonly after?: (event: WriteEvent) => void | Promise<void>;
+}
 
 type Replaced = Row | undefined | Promise<Row | undefined>;
 

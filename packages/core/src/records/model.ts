@@ -6,13 +6,9 @@ import type { DefinitionCache } from '../metadata/cache.ts';
 import type { Row } from '../model/definition.ts';
 import { SchemaError } from '../model/errors.ts';
 import { createQueries, type Page, type Queries } from './query.ts';
-import {
-  createWriter,
-  type Target,
-  type UpdateTarget,
-  type WriteHooks,
-  type Writer,
-} from './write.ts';
+import type { WriteHooks } from './hooks.ts';
+import type { Target, UpdateTarget } from './targets.ts';
+import { createWriter, type Writer } from './write.ts';
 
 /** The environment token and an anonymous caller are no users. */
 const userOf = (caller: Caller) => (typeof caller === 'string' ? null : caller.userId);

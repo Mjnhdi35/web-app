@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { UsersModel } from '../identity/user.ts';
 import { ModelService } from '../records/model.ts';
 import { Registry } from '../records/registry.ts';
-import type { WriteEvent } from '../records/write.ts';
+import type { WriteEvent } from '../records/hooks.ts';
 import { modelsModule } from './modules.ts';
 
 describe('Registry', () => {

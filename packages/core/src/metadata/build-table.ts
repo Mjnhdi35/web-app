@@ -10,6 +10,8 @@ import {
   sysTable,
   valueSchema,
   z,
+  type SysField,
+  type SysRelation,
 } from '@web-app/validation';
 import {
   type ColumnModel,
@@ -97,58 +99,59 @@ function byId<T extends { id: number }>(items: readonly T[], where: string): (id
   };
 }
 
-/** Turns the records of one table into its definition. */
-export function buildTable(source: TableRecords): TableDefinition {
-  const { id: tableId, name, id_type } = parse(ownRecord, source.table, TABLES);
-  const idModel = idColumn(id_type ?? 'integer');
-  const fields = byPosition(source.fields.map((row) => parse(sysField, row, `${name} field`)));
-  const field = byId(fields, `${name} field`);
-  const columnName = (id: number) => (id === ID_FIELD ? idModel.name : field(id).name);
-  const columns = fields.map((own): ColumnModel => {
-    const { length, precision, scale, default: fallback, ...others } = own.options;
-    // eslint-disable-next-line @typescript-eslint/consistent-type-assertions -- the schema checked each key; this drops the absent ones from the type
-    const extras = Object.fromEntries(Object.entries(others)) as Pick<
-      ColumnModel,
-      'min' | 'max' | 'format' | 'choices' | 'label' | 'widget' | 'auto'
-    >;
-    return {
-      ...extras,
-      name: own.name,
-      type: own.type,
-      length: length ?? null,
-      precision: precision ?? null,
-      scale: scale ?? null,
-      is_nullable: own.is_nullable,
-      default: fallback ?? null,
-      identity: false,
-      ...(own.is_hidden ? { is_hidden: true } : {}),
-      ...(own.is_system ? { is_system: true } : {}),
-      ...described(own.description),
-      ...extraOf(sysField, own),
-    };
-  });
+/** The parsed records of one table, and how to find what they name by id. */
+interface Source {
+  readonly name: string;
+  readonly tableId: number;
+  readonly fields: readonly SysField[];
+  readonly wide: readonly IndexModel[];
+  /** Relations that start at a field of this table, and those that point at it. */
+  readonly outgoing: readonly SysRelation[];
+  readonly incoming: readonly SysRelation[];
+  readonly columnName: (id: number) => string;
+  readonly tableName: (id: number) => string;
+  readonly otherField: (id: number) => { readonly name: string; readonly table_id: number };
+}
 
-  const otherTables = byId(
-    [source.table, ...source.otherTables].map((row) => parse(namedRecord, row, `${name} other`)),
-    `${name} referenced table`,
-  );
-  const otherFields = byId(
-    [...source.fields, ...source.otherFields].map((row) =>
-      parse(namedRecord.extend({ table_id: z.int() }), row, `${name} other field`),
-    ),
-    `${name} referenced field`,
-  );
-  const relationsOf = (rows: readonly Row[]) =>
-    rows.map((row) => parse(sysRelation, row, `${name} relation`)).toSorted((a, b) => a.id - b.id);
-  const outgoing = relationsOf(source.relations);
-  const incoming = relationsOf(source.incoming);
+function columnOf(own: SysField): ColumnModel {
+  const { length, precision, scale, default: fallback, ...others } = own.options;
+  // eslint-disable-next-line @typescript-eslint/consistent-type-assertions -- the schema checked each key; this drops the absent ones from the type
+  const extras = Object.fromEntries(Object.entries(others)) as Pick<
+    ColumnModel,
+    'min' | 'max' | 'format' | 'choices' | 'label' | 'widget' | 'auto'
+  >;
+  return {
+    ...extras,
+    name: own.name,
+    type: own.type,
+    length: length ?? null,
+    precision: precision ?? null,
+    scale: scale ?? null,
+    is_nullable: own.is_nullable,
+    default: fallback ?? null,
+    identity: false,
+    ...(own.is_hidden ? { is_hidden: true } : {}),
+    ...(own.is_system ? { is_system: true } : {}),
+    ...described(own.description),
+    ...extraOf(sysField, own),
+  };
+}
 
-  const indexFields = byPosition(
+const relationRecords = (rows: readonly Row[], name: string) =>
+  rows.map((row) => parse(sysRelation, row, `${name} relation`)).toSorted((a, b) => a.id - b.id);
+
+/** The indexes with records of their own; the flag of a field says the rest. */
+function wideIndexes(
+  source: TableRecords,
+  name: string,
+  columnName: (id: number) => string,
+): IndexModel[] {
+  const parts = byPosition(
     source.indexFields.map((row) => parse(indexFieldRecord, row, `${name} index field`)),
   );
-  const wide = source.indexes.map((row) => {
+  return source.indexes.map((row) => {
     const record = parse(indexRecord, row, `${name} index`);
-    const own = indexFields
+    const own = parts
       .filter((part) => part.index_id === record.id)
       .map((part) => ({
         name: columnName(part.field_id ?? ID_FIELD),
@@ -157,9 +160,40 @@ export function buildTable(source: TableRecords): TableDefinition {
     if (own.length === 0) throw new Error(`${names.index(record.id)}: no columns`);
     return { name: names.index(record.id), is_unique: record.is_unique, columns: own };
   });
+}
 
-  const constraints: ConstraintModel[] = [
-    { kind: 'primary_key', name: names.primaryKey(tableId), columns: [idModel.name] },
+function read(records: TableRecords): Source {
+  const { id: tableId, name } = parse(ownRecord, records.table, TABLES);
+  const fields = byPosition(records.fields.map((row) => parse(sysField, row, `${name} field`)));
+  const field = byId(fields, `${name} field`);
+  const columnName = (id: number) => (id === ID_FIELD ? 'id' : field(id).name);
+  const otherTables = byId(
+    [records.table, ...records.otherTables].map((row) => parse(namedRecord, row, `${name} other`)),
+    `${name} referenced table`,
+  );
+  const otherField = byId(
+    [...records.fields, ...records.otherFields].map((row) =>
+      parse(namedRecord.extend({ table_id: z.int() }), row, `${name} other field`),
+    ),
+    `${name} referenced field`,
+  );
+  return {
+    name,
+    tableId,
+    fields,
+    wide: wideIndexes(records, name, columnName),
+    outgoing: relationRecords(records.relations, name),
+    incoming: relationRecords(records.incoming, name),
+    columnName,
+    tableName: (id) => otherTables(id).name,
+    otherField,
+  };
+}
+
+function constraintsOf(source: Source, checks: readonly Row[]): ConstraintModel[] {
+  const { name, fields, wide, outgoing, columnName, tableName } = source;
+  return [
+    { kind: 'primary_key', name: names.primaryKey(source.tableId), columns: ['id'] },
     ...fields
       .filter((own) => own.is_unique)
       .map((own): ConstraintModel => ({
@@ -178,71 +212,85 @@ export function buildTable(source: TableRecords): TableDefinition {
       kind: 'foreign_key',
       name: names.foreignKey(relation.id),
       columns: [columnName(relation.field_id)],
-      references: { table: otherTables(relation.target_table_id).name, columns: [idModel.name] },
+      references: { table: tableName(relation.target_table_id), columns: ['id'] },
       onDelete: relation.on_delete,
     })),
-    ...source.checks.map((row): ConstraintModel => {
+    ...checks.map((row): ConstraintModel => {
       const record = parse(checkRecord, row, `${name} check`);
       const checkName = names.check(record.id);
       const condition = parse(storedFilter(columnName), record.condition, checkName);
       return { kind: 'check', name: checkName, condition };
     }),
   ];
+}
 
-  const indexes: IndexModel[] = [
-    ...fields
-      .filter((own) => own.is_indexed)
-      .map((own) => ({
-        name: names.indexedField(own.id),
-        is_unique: false,
-        columns: [{ name: own.name, descending: false }],
-      })),
-    ...wide.filter((index) => !index.is_unique),
-  ];
+const indexesOf = ({ fields, wide }: Source): IndexModel[] => [
+  ...fields
+    .filter((own) => own.is_indexed)
+    .map((own) => ({
+      name: names.indexedField(own.id),
+      is_unique: false,
+      columns: [{ name: own.name, descending: false }],
+    })),
+  ...wide.filter((index) => !index.is_unique),
+];
 
+function directRelations(source: Source): RelationModel[] {
+  const { outgoing, incoming, columnName, tableName, otherField } = source;
   const relations: RelationModel[] = [];
   for (const relation of outgoing) {
     if (typeof relation.name !== 'string') continue;
     relations.push({
       kind: 'many_to_one',
       name: relation.name,
-      target: otherTables(relation.target_table_id).name,
+      target: tableName(relation.target_table_id),
       column: columnName(relation.field_id),
     });
   }
   for (const relation of incoming) {
     if (typeof relation.reverse_name !== 'string') continue;
-    const from = otherFields(relation.field_id);
+    const from = otherField(relation.field_id);
     relations.push({
       kind: 'one_to_many',
       name: relation.reverse_name,
-      target: otherTables(from.table_id).name,
+      target: tableName(from.table_id),
       targetColumn: from.name,
     });
   }
+  return relations;
+}
+
+/** Relations through a junction table. */
+function linkedRelations(source: Source, records: TableRecords): RelationModel[] {
+  const { name, incoming, tableName, otherField } = source;
   const near = byId(incoming, `${name} link`);
-  const far = byId(relationsOf(source.farRelations), `${name} link`);
-  for (const row of source.links) {
+  const far = byId(relationRecords(records.farRelations, name), `${name} link`);
+  return records.links.map((row) => {
     const link = parse(linkRecord, row, `${name} link`);
-    const first = otherFields(near(link.source_relation_id).field_id);
+    const first = otherField(near(link.source_relation_id).field_id);
     const second = far(link.target_relation_id);
-    relations.push({
+    return {
       kind: 'many_to_many',
       name: link.name,
-      target: otherTables(second.target_table_id).name,
-      through: otherTables(first.table_id).name,
+      target: tableName(second.target_table_id),
+      through: tableName(first.table_id),
       column: first.name,
-      targetColumn: otherFields(second.field_id).name,
-    });
-  }
+      targetColumn: otherField(second.field_id).name,
+    };
+  });
+}
 
+/** Turns the records of one table into its definition. */
+export function buildTable(records: TableRecords): TableDefinition {
+  const { id_type } = parse(ownRecord, records.table, TABLES);
+  const source = read(records);
   return {
-    name,
-    columns: [idModel, ...columns],
-    constraints,
-    indexes,
-    relations,
-    ...extraOf(sysTable, source.table),
+    name: source.name,
+    columns: [idColumn(id_type ?? 'integer'), ...source.fields.map(columnOf)],
+    constraints: constraintsOf(source, records.checks),
+    indexes: indexesOf(source),
+    relations: [...directRelations(source), ...linkedRelations(source, records)],
+    ...extraOf(sysTable, records.table),
   };
 }
 

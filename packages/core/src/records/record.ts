@@ -5,7 +5,7 @@ import type { Row } from '../model/definition.ts';
 import type { ModelDependencies, ModelService } from './model.ts';
 import type { Page } from './query.ts';
 import { Registry } from './registry.ts';
-import type { Target, UpdateTarget } from './write.ts';
+import type { Target, UpdateTarget } from './targets.ts';
 
 export interface RecordDependencies extends ModelDependencies {
   readonly registry?: Registry;

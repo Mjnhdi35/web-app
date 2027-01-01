@@ -1,7 +1,7 @@
 /** What the modules add to the program before it starts. */
 import { chained, type TableHooks } from './hooks.ts';
 import { type ModelParts, ModelService } from './model.ts';
-import type { WriteHooks } from './write.ts';
+import type { WriteHooks } from './hooks.ts';
 
 export type ModelClass = new (parts: ModelParts) => ModelService;
 
