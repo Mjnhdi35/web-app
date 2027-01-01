@@ -1,10 +1,10 @@
 /** One table served from its model (ADR 0015). A subclass adds what only its table has. */
+import type { AccessCheck } from '../access/access-check.ts';
+import type { Caller } from '../access/access.ts';
 import type { Adapter, RecordId } from '../database/adapter.ts';
-import { SchemaError } from '../errors.ts';
-import type { DefinitionCache } from '../schema/cache.ts';
-import type { Row } from '../schema/types.ts';
-import type { AccessCheck } from '../security/access-check.ts';
-import type { Caller } from '../security/access.ts';
+import type { DefinitionCache } from '../metadata/cache.ts';
+import type { Row } from '../model/definition.ts';
+import { SchemaError } from '../model/errors.ts';
 import { createQueries, type Page, type Queries } from './query.ts';
 import {
   createWriter,

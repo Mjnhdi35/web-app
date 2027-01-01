@@ -1,0 +1,53 @@
+import { fits } from '@web-app/validation';
+import type { ColumnModel } from './definition.ts';
+import { SchemaError } from './errors.ts';
+import type { Filter } from './filter.ts';
+
+export function sameType(a: ColumnModel, b: ColumnModel): boolean {
+  return (
+    a.type === b.type && a.length === b.length && a.precision === b.precision && a.scale === b.scale
+  );
+}
+
+/** Whether every stored value can stay as it is, so the database need not rewrite the table. */
+export function keepsStorage(from: ColumnModel, to: ColumnModel): boolean {
+  if (sameType(from, to)) return true;
+  if (from.type === 'string' && to.type === 'text') return true;
+  if (from.type === 'string' && to.type === 'string') {
+    return from.length !== null && to.length !== null && to.length >= from.length;
+  }
+  if (from.type === 'decimal' && to.type === 'decimal') {
+    return (
+      to.precision === null ||
+      (from.precision !== null && to.precision >= from.precision && to.scale === from.scale)
+    );
+  }
+  return false;
+}
+
+/** The database reads the text compared with a `json` column as JSON. */
+function comparable(column: ColumnModel, value: unknown): boolean {
+  if (!fits(column, value)) return false;
+  if (column.type !== 'json' || typeof value !== 'string') return true;
+  try {
+    JSON.parse(value);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+/** A condition may only compare a column with a value that column could hold. */
+export function checkValues(filter: Filter, column: (name: string) => ColumnModel): void {
+  if ('not' in filter) checkValues(filter.not, column);
+  else if ('and' in filter) for (const part of filter.and) checkValues(part, column);
+  else if ('or' in filter) for (const part of filter.or) checkValues(part, column);
+  else {
+    const model = column(filter.column);
+    if (filter.op === 'is_null') return;
+    const values = filter.op === 'in' ? filter.value : [filter.value];
+    if (values.some((value) => !comparable(model, value))) {
+      throw new SchemaError(`${filter.column}: compared with a value of the wrong type`);
+    }
+  }
+}

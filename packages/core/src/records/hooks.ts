@@ -1,5 +1,5 @@
 /** What a module adds to the writes of one table (ADR 0015). */
-import type { Row } from '../schema/types.ts';
+import type { Row } from '../model/definition.ts';
 import type { WriteEvent, WriteHooks } from './write.ts';
 
 type Replaced = Row | undefined | Promise<Row | undefined>;

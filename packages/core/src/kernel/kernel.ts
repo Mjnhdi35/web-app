@@ -1,5 +1,5 @@
 /** The life cycle of the parts of the program (ADR 0015). */
-import { Registry } from './registry.ts';
+import { Registry } from '../records/registry.ts';
 
 export interface Module {
   readonly name: string;

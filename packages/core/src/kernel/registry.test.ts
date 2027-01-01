@@ -1,9 +1,9 @@
 import { describe, expect, it } from 'vitest';
+import { UsersModel } from '../identity/user.ts';
 import { ModelService } from '../records/model.ts';
+import { Registry } from '../records/registry.ts';
 import type { WriteEvent } from '../records/write.ts';
-import { UsersModel } from '../services/user.ts';
 import { modelsModule } from './modules.ts';
-import { Registry } from './registry.ts';
 
 describe('Registry', () => {
   it('serves a table with ModelService unless a class is registered for it', () => {

@@ -1,9 +1,9 @@
 /** The modules of the core, in the order of design 0006. */
 import type { Adapter } from '../database/adapter.ts';
-import type { DefinitionCache } from '../schema/cache.ts';
-import { readSystemModel } from '../schema/system-model.ts';
-import { USERS } from '../security/identity.ts';
-import { UsersModel } from '../services/user.ts';
+import { UsersModel } from '../identity/user.ts';
+import type { DefinitionCache } from '../metadata/cache.ts';
+import { readSystemModel } from '../metadata/system-model.ts';
+import { USERS } from '../metadata/system-tables.ts';
 import type { Module } from './kernel.ts';
 
 export interface DatabaseOptions {

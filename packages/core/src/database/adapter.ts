@@ -1,11 +1,11 @@
-import type { Condition, Filter } from '../records/filter.ts';
 import type {
   ColumnModel,
   ConstraintModel,
   IndexModel,
   Row,
   TableDefinition,
-} from '../schema/types.ts';
+} from '../model/definition.ts';
+import type { Condition, Filter } from '../model/filter.ts';
 
 export interface LoadedTable {
   readonly definition: TableDefinition;

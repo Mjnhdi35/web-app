@@ -1,15 +1,15 @@
 /** Turns a query on definitions into reads of one table at a time. */
 import { check, describeProblems, z } from '@web-app/validation';
-import { narrowed, type Access } from '../security/access.ts';
+import { type Access, narrowed } from '../access/access.ts';
+import { withoutSecrets } from '../access/secrets.ts';
 import type { Adapter, RecordId, RecordReader } from '../database/adapter.ts';
-import { checkValues } from '../schema/column-types.ts';
-import type { DefinitionCache } from '../schema/cache.ts';
-import { namesOf } from '../schema/names.ts';
-import { SchemaError, ValidationError } from '../errors.ts';
-import { MAX_CONDITIONS, tooManyConditions, type Condition } from './filter.ts';
-import { condition as leafCondition } from '../changes/requests.ts';
-import type { RelationModel, Row, TableDefinition } from '../schema/types.ts';
-import { withoutSecrets } from '../security/secrets.ts';
+import type { DefinitionCache } from '../metadata/cache.ts';
+import { checkValues } from '../model/column-types.ts';
+import { condition as leafCondition } from '../model/condition.ts';
+import type { RelationModel, Row, TableDefinition } from '../model/definition.ts';
+import { SchemaError, ValidationError } from '../model/errors.ts';
+import { type Condition, MAX_CONDITIONS, tooManyConditions } from '../model/filter.ts';
+import { namesOf } from '../model/names.ts';
 
 const LIMITS = { page: 100, maxPage: 1000, depth: 3, related: 1000 };
 
