@@ -1,17 +1,20 @@
-import { administrator, type AuthService, type Caller, type Principal } from '@web-app/core';
+import { isAdministrator, type AuthService, type Caller } from '@web-app/core';
 import express, { Router, type RequestHandler, type Response } from 'express';
 import { refuseBadInput } from '../http/body.ts';
 import { sendError } from '../http/errors.ts';
 
-/** Set by `requireToken` for a session or machine token; the administrator has none. */
-function principalOf(response: Response): Principal | undefined {
-  const { principal }: Record<string, unknown> = response.locals;
+/**
+ * Who `requireToken` let in. A route it did not run before is refused: a request without a
+ * caller is nobody's.
+ */
+export function callerOf(response: Response): Caller {
+  const { caller }: Record<string, unknown> = response.locals;
+  if (caller === undefined) {
+    throw Object.assign(new Error('the request has no caller'), { status: 401 });
+  }
   // eslint-disable-next-line @typescript-eslint/consistent-type-assertions -- only `requireToken` sets it
-  return principal as Principal | undefined;
+  return caller as Caller;
 }
-
-/** Only for routes behind the token: a request with no principal is the administrator's. */
-export const callerOf = (response: Response): Caller => principalOf(response) ?? administrator;
 
 /** The one route open to a caller without a token, so it reads only a small body. */
 export function signInRoute(auth: AuthService): Router {
@@ -43,8 +46,7 @@ export function ownRoutes(auth: AuthService): Router {
  * the role of the user grants.
  */
 export const onlyAdministrator: RequestHandler = (request, response, next) => {
-  const principal = principalOf(response);
-  const administrates = principal === undefined || principal.administrator === true;
+  const administrates = isAdministrator(callerOf(response));
   if (administrates || request.path.startsWith('/data/')) next();
   else sendError(response, 403);
 };

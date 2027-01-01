@@ -13,7 +13,7 @@ import type { Adapter } from '../database/adapter.ts';
 import type { DefinitionCache } from '../schema/cache.ts';
 import { SchemaError } from '../errors.ts';
 import type { Filter } from '../records/filter.ts';
-import { administrator, type Caller, type Principal } from '../security/access.ts';
+import type { Caller, Principal } from '../security/access.ts';
 import {
   digestOf,
   equals,
@@ -137,7 +137,7 @@ export class AuthService {
   }
 
   async signOut(caller: Caller): Promise<void> {
-    const sessionId = caller === administrator ? undefined : caller.sessionId;
+    const sessionId = typeof caller === 'string' ? undefined : caller.sessionId;
     if (sessionId === undefined) throw new SchemaError('only a session can sign out');
     const sessions = await this.#tableOf(SESSIONS);
     await this.#adapter.writeRecords((writer) => writer.delete(sessions, equals('id', sessionId)));
@@ -145,7 +145,7 @@ export class AuthService {
 
   async me(caller: Caller): Promise<User> {
     const row =
-      caller === administrator ? undefined : await this.#findUser(equals('id', caller.userId));
+      typeof caller === 'string' ? undefined : await this.#findUser(equals('id', caller.userId));
     if (row === undefined) throw new SchemaError('the administrator is no user', 'not_found');
     const own = ownColumns(await this.#tableOf(USERS));
     return {

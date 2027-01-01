@@ -31,6 +31,8 @@ export type { Condition, Filter, Scalar } from './records/filter.ts';
 export {
   actions,
   administrator,
+  anonymous,
+  isAdministrator,
   type Access,
   type Action,
   type Caller,

@@ -27,7 +27,7 @@ import {
 } from '../schema/types.ts';
 import { columnsOf, forUser } from '../security/access-check.ts';
 import {
-  administrator,
+  anonymous,
   isAdministrator,
   requireAdministrator,
   type Access,
@@ -107,20 +107,15 @@ async function listedFields(reader: SchemaReader, methodId: number): Promise<Set
 }
 
 async function roleOf(reader: SchemaReader, caller: Caller): Promise<number | undefined> {
-  if (caller === administrator) return undefined;
+  if (typeof caller === 'string') return undefined;
   const [user] = await reader.find(USERS, { id: caller.userId });
   const role = user?.['role_id'];
   return typeof role === 'number' ? role : undefined;
 }
 
-/** Whether the method lets the caller through; nobody is `undefined`. */
-async function allows(
-  reader: SchemaReader,
-  method: Method,
-  caller: Caller | undefined,
-): Promise<boolean> {
+/** Whether the method lets the caller through. */
+async function allows(reader: SchemaReader, method: Method, caller: Caller): Promise<boolean> {
   if (method.is_public) return true;
-  if (caller === undefined) return false;
   if (isAdministrator(caller)) return true;
   const role = await roleOf(reader, caller);
   if (role === undefined) return false;
@@ -271,14 +266,10 @@ export class EndpointService {
   }
 
   /**
-   * What the caller may do, or `undefined` for nobody who is not let through: a stranger
+   * What the caller may do, or `undefined` for an anonymous one who is not let through: it
    * is told the same whether the endpoint exists or not.
    */
-  async resolve(
-    name: string,
-    method: EndpointMethod,
-    caller: Caller | undefined,
-  ): Promise<Call | undefined> {
+  async resolve(name: string, method: EndpointMethod, caller: Caller): Promise<Call | undefined> {
     const found = await this.#adapter.readSchema(async (reader) => {
       const [endpoint] = await reader.find(ENDPOINTS, { name });
       if (endpoint === undefined) return undefined;
@@ -293,7 +284,7 @@ export class EndpointService {
       return { allowed: true as const, own, table: String(table?.['name']) };
     });
     if (found === undefined || !found.allowed) {
-      if (caller === undefined) return undefined;
+      if (caller === anonymous) return undefined;
       if (found === undefined) {
         throw new SchemaError('no such endpoint or method', 'not_found');
       }
@@ -303,7 +294,7 @@ export class EndpointService {
   }
 
   /** The endpoints the caller may call, with what each method reaches. */
-  async published(caller: Caller | undefined): Promise<PublishedEndpoint[]> {
+  async published(caller: Caller): Promise<PublishedEndpoint[]> {
     const endpoints = await this.#find(ENDPOINTS, {});
     const result: PublishedEndpoint[] = [];
     for (const endpoint of endpoints) {
@@ -340,7 +331,7 @@ export class EndpointService {
     return result;
   }
 
-  async #call(table: string, method: Method, caller: Caller | undefined): Promise<Call> {
+  async #call(table: string, method: Method, caller: Caller): Promise<Call> {
     const { columns } = await columnsOf(this.#adapter, table);
     const listed = await this.#adapter.readSchema((reader) => listedFields(reader, method.id));
     const fields = new Set(
@@ -356,7 +347,7 @@ export class EndpointService {
     if (method.filter !== null) {
       let stored: unknown = method.filter;
       if (JSON.stringify(stored).includes('"$user"')) {
-        if (caller === undefined || caller === administrator) {
+        if (typeof caller === 'string') {
           throw new SchemaError('this method needs a signed-in user', 'forbidden');
         }
         stored = forUser(stored, caller.userId);
@@ -378,21 +369,19 @@ export class EndpointService {
       access: { for: () => access },
       table,
     });
-    // A stranger is no user either, so the model takes them for one that is none.
-    const actor = caller ?? administrator;
     return {
-      list: (query) => model.list(actor, query),
-      get: (id) => model.get(actor, id),
+      list: (query) => model.list(caller, query),
+      get: (id) => model.get(caller, id),
       create: async (record) => {
-        const [id] = await model.create(actor, [record]);
+        const [id] = await model.create(caller, [record]);
         return Number(id);
       },
       update: async (id, values) => {
-        const changed = await model.update(actor, { ids: [id] }, values);
+        const changed = await model.update(caller, { ids: [id] }, values);
         if (changed.length === 0) throw missingRecord();
       },
       delete: async (id) => {
-        const removed = await model.delete(actor, { ids: [id] });
+        const removed = await model.delete(caller, { ids: [id] });
         if (removed.length === 0) throw missingRecord();
       },
     };

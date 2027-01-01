@@ -1,5 +1,6 @@
 /** Calling endpoints (ADR 0014). The one place that reads records without asking for a token. */
 import {
+  anonymous,
   ValidationError,
   type Call,
   type EndpointMethod,
@@ -22,7 +23,7 @@ const json = express.json({ limit: '1mb' });
 export function publicRoutes(endpoints: EndpointService, identify: Identify): Router {
   const router = Router();
 
-  /** Answers 401 itself; the caller is `undefined` for a request without a token. */
+  /** Answers 401 itself; a request without a token is anonymous. */
   const callerFrom = async (request: Request, response: Response) => {
     const caller = await identify(request.headers.authorization);
     if (caller === 'refused') {
@@ -32,7 +33,7 @@ export function publicRoutes(endpoints: EndpointService, identify: Identify): Ro
     }
     // What depends on who asks is not kept for others (FN3).
     if (caller !== undefined) response.set('cache-control', 'no-store');
-    return caller;
+    return caller ?? anonymous;
   };
 
   const open = async (request: Request, response: Response, method: EndpointMethod) => {

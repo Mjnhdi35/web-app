@@ -8,7 +8,7 @@ import type { Caller } from '../security/access.ts';
 import { createQueries, type Page, type Queries } from './query.ts';
 import { createWriter, type Target, type WriteHooks, type Writer } from './write.ts';
 
-/** The environment token is no user. */
+/** The environment token and an anonymous caller are no users. */
 const userOf = (caller: Caller) => (typeof caller === 'string' ? null : caller.userId);
 
 export interface ModelDependencies {
