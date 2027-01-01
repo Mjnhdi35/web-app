@@ -16,13 +16,10 @@
   "scripts": {
     "typecheck": "tsc -p tsconfig.json",
     "clean": "node ../../scripts/clean-dist.ts",
-    "build": "pnpm run clean && tsc -p tsconfig.build.json",
-    "lint": "eslint . --max-warnings 0"
+    "build": "pnpm run clean && tsc -p tsconfig.build.json"
   },
   "devDependencies": {
-    "@web-app/eslint-config": "workspace:*",
     "@web-app/tsconfig": "workspace:*",
-    "eslint": "catalog:",
     "typescript": "catalog:"
   }
 }

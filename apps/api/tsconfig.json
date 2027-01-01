@@ -1,8 +1,4 @@
 {
-  "extends": "@web-app/tsconfig/base.json",
-  "compilerOptions": {
-    "noEmit": true,
-    "customConditions": ["source"]
-  },
-  "include": ["src", "e2e", "eslint.config.js"]
+  "extends": "@web-app/tsconfig/library.json",
+  "include": ["src", "e2e"]
 }

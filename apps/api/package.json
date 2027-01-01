@@ -10,7 +10,6 @@
     "build": "pnpm run clean && tsc -p tsconfig.build.json",
     "start": "node dist/main.js",
     "benchmark": "node --env-file=../../.env.example --env-file-if-exists=../../.env dist/commands/benchmark.js",
-    "lint": "eslint . --max-warnings 0",
     "db:migrate": "node --conditions=source --env-file=../../.env.example --env-file-if-exists=../../.env src/commands/migrate.ts",
     "watch": "pnpm run dev"
   },
@@ -23,10 +22,8 @@
   },
   "devDependencies": {
     "@types/express": "^5.0.6",
-    "@web-app/eslint-config": "workspace:*",
     "@web-app/sdk": "workspace:*",
     "@web-app/tsconfig": "workspace:*",
-    "eslint": "catalog:",
     "playwright-core": "^1.66.1",
     "typescript": "catalog:"
   }

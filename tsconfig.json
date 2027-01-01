@@ -7,7 +7,6 @@
     "scripts",
     ".claude/hooks/**/*.ts",
     ".claude/hooks/**/*.mjs",
-    "tooling/**/*.js",
     "eslint.config.js",
     "vitest.config.ts",
     "vitest.source.config.ts",

@@ -10,8 +10,7 @@
     "./globals.css": "./src/styles/globals.css"
   },
   "scripts": {
-    "typecheck": "tsc -p tsconfig.json",
-    "lint": "eslint . --max-warnings 0"
+    "typecheck": "tsc -p tsconfig.json"
   },
   "dependencies": {
     "@base-ui/react": "^1.10.0",
@@ -28,9 +27,7 @@
     "@types/node": "^26.6.12",
     "@types/react": "catalog:",
     "@types/react-dom": "catalog:",
-    "@web-app/eslint-config": "workspace:*",
     "@web-app/tsconfig": "workspace:*",
-    "eslint": "catalog:",
     "react": "catalog:",
     "react-dom": "catalog:",
     "tailwindcss": "catalog:",
