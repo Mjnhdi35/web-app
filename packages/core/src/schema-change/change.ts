@@ -6,9 +6,11 @@ import { listRows, readRows, systemTable } from '../metadata/system-records.ts';
 import { CHANGE_STEPS, CHANGES, FIELDS, TABLES, USERS } from '../metadata/system-tables.ts';
 import type { Row } from '../model/definition.ts';
 import { AdapterError, SchemaError } from '../model/errors.ts';
-import { type Outcome, raiseVersions, record, runStep, systemTables } from './apply.ts';
-import { buildPlan, type Plan, readVersion } from './planner.ts';
+import { type Outcome, raiseVersions, readVersion, record } from './history.ts';
+import { applyChange } from './kinds/index.ts';
+import { buildPlan, type Plan } from './planner.ts';
 import { parseChanges, type Requested, type SchemaChange } from './requests.ts';
+import { systemTables } from './site.ts';
 
 /** Only the changes and the version are used; everything else is worked out again. */
 export interface PlanToApply {
@@ -87,7 +89,7 @@ export class ChangeService {
         const touched = new Set<number>();
         for (const [index, { change }] of checked.steps.entries()) {
           running = index;
-          for (const id of await runStep(writer, system, change)) touched.add(id);
+          for (const id of await applyChange({ writer, system }, change)) touched.add(id);
           // The later steps write the records with the columns these tables have now.
           if (change.table === TABLES || change.table === FIELDS) {
             system = await systemTables(writer);
@@ -101,23 +103,23 @@ export class ChangeService {
       return applied;
     } catch (error) {
       if (error instanceof AdapterError && running !== undefined && checked !== undefined) {
-        const failed: Outcome = {
-          plan: checked,
-          actorId: actor,
-          startedAt,
-          failure: { step: running, message: error.message },
-        };
-        try {
-          await this.#adapter.changeSchema(async (writer) => {
-            await record(writer, await systemTables(writer), failed);
-          });
-        } catch (recordError) {
-          throw new AggregateError([error, recordError], 'the failed change was not recorded', {
-            cause: recordError,
-          });
-        }
+        const failure = { step: running, message: error.message };
+        await this.#recordFailure({ plan: checked, actorId: actor, startedAt, failure }, error);
       }
       throw error;
+    }
+  }
+
+  /** In a transaction of its own, because the one of the change was undone. */
+  async #recordFailure(failed: Outcome, error: AdapterError): Promise<void> {
+    try {
+      await this.#adapter.changeSchema(async (writer) => {
+        await record(writer, await systemTables(writer), failed);
+      });
+    } catch (recordError) {
+      throw new AggregateError([error, recordError], 'the failed change was not recorded', {
+        cause: recordError,
+      });
     }
   }
 

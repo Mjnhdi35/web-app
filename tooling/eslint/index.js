@@ -12,6 +12,41 @@ const owned = {
 // What a frontend must not pull in: it reaches the data through the API only.
 const serverOnly = ['@web-app/core', '@web-app/core/*', '@web-app/adapter-*'];
 
+// Files with a function above the limits when these were set (design 0017). Take a file out once
+// it is split; never add one.
+const oversized = [
+  '**/index.js',
+  '**/src/openapi.ts',
+  '**/src/routes/data.ts',
+  '**/src/routes/public.ts',
+  '**/components/endpoint.tsx',
+  '**/components/records.tsx',
+  '**/lib/fields.ts',
+  '**/lib/forward.ts',
+  '**/src/records/records.ts',
+  '**/src/schema/create-tables.ts',
+  '**/src/schema/operations.ts',
+  '**/src/endpoints/endpoint.ts',
+  '**/src/metadata/build-table.ts',
+  '**/src/model/filter.ts',
+  '**/src/model/record-problems.ts',
+  '**/src/records/query.ts',
+  '**/src/records/write.ts',
+  '**/src/schema-change/requests.ts',
+  '**/src/client.ts',
+  '**/src/components/model-form.tsx',
+];
+
+/** @type {import('eslint').Linter.RulesRecord} */
+const limits = {
+  complexity: ['error', 15],
+  'max-lines-per-function': ['error', { max: 60, skipBlankLines: true, skipComments: true }],
+};
+/** @type {import('eslint').Linter.RulesRecord} */
+const componentLimits = {
+  'max-lines-per-function': ['error', { max: 100, skipBlankLines: true, skipComments: true }],
+};
+
 /**
  * Shared lint rules. Each package passes its own directory, so type-aware rules read its tsconfig.
  *
@@ -76,6 +111,12 @@ export function createConfig(tsconfigRootDir, { owns, frontend = false } = {}) {
         ],
       },
     },
+    {
+      ignores: ['**/*.test.ts', '**/*.test.tsx', ...oversized],
+      rules: limits,
+    },
+    // A component is mostly markup.
+    { files: ['**/*.tsx'], ignores: oversized, rules: componentLimits },
     prettier,
   );
 }
