@@ -4,6 +4,7 @@ import { useQueryClient } from '@tanstack/react-query';
 import { Button } from '@web-app/ui/components/button';
 import { DataTable, textColumn } from '@web-app/ui/components/data-table';
 import { ModelForm } from '@web-app/ui/components/model-form';
+import { sysApiToken, sysUser } from '@web-app/validation';
 import { useState } from 'react';
 import { useAction } from '../hooks/use-action';
 import { useRows } from '../hooks/use-rows';
@@ -12,19 +13,25 @@ import { api } from '../lib/client';
 const columns = ['name', 'expires_at'].map(textColumn);
 
 export function User({ id }: { readonly id: number }) {
-  const users = useRows('sys_users', { column: 'id', op: 'eq', value: id });
-  const tokens = useRows('sys_tokens', { column: 'user_id', op: 'eq', value: id });
+  const users = useRows('sys_users', sysUser.omit({ password_hash: true }), {
+    column: 'id',
+    op: 'eq',
+    value: id,
+  });
+  const tokens = useRows('sys_api_tokens', sysApiToken.omit({ token_digest: true }), {
+    column: 'user_id',
+    op: 'eq',
+    value: id,
+  });
   const action = useAction();
   const cache = useQueryClient();
   // Shown once: the API keeps only its digest.
   const [issued, setIssued] = useState<string>();
-  const email = users.data?.[0]?.['email'];
+  const email = users.data?.[0]?.email;
 
   return (
     <div className="grid gap-6">
-      <h1 className="text-lg font-semibold">
-        {typeof email === 'string' ? email : `User ${String(id)}`}
-      </h1>
+      <h1 className="text-lg font-semibold">{email ?? `User ${String(id)}`}</h1>
       <h2 className="font-medium">Machine tokens</h2>
       {issued !== undefined && (
         <p role="status" className="rounded-lg border p-3 text-sm break-all">

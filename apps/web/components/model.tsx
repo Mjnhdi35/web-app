@@ -2,6 +2,7 @@
 
 import { DataTable, textColumn } from '@web-app/ui/components/data-table';
 import { ModelForm } from '@web-app/ui/components/model-form';
+import { sysTable } from '@web-app/validation';
 import Link from 'next/link';
 import { usePlan } from '../hooks/use-plan';
 import { useRows } from '../hooks/use-rows';
@@ -16,11 +17,12 @@ const columns = [
       </Link>
     ),
   },
+  textColumn('label'),
   textColumn('description'),
 ];
 
 export function Model() {
-  const tables = useRows('sys_tables', { column: 'is_system', op: 'eq', value: false });
+  const tables = useRows('sys_tables', sysTable, { column: 'is_system', op: 'eq', value: false });
   const plan = usePlan();
   return (
     <div className="grid gap-6">

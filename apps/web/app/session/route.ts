@@ -21,7 +21,7 @@ export async function POST(request: NextRequest) {
   try {
     const issued = await apiAs().auth.signIn(given.value.email, given.value.password);
     const user = await apiAs(issued.token).auth.me();
-    if (!user.administrator) {
+    if (!user.is_administrator) {
       await apiAs(issued.token).auth.signOut();
       return refused(403, 'this account is not an administrator');
     }

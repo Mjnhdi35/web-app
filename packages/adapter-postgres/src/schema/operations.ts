@@ -22,7 +22,7 @@ function defaultSql(db: Knex, column: ColumnModel): string {
 function columnSql(db: Knex, column: ColumnModel): string {
   const parts = [db.raw('??', [column.name]).toQuery(), sqlType(column)];
   if (column.default !== null) parts.push(`default ${defaultSql(db, column)}`);
-  if (!column.nullable) parts.push('not null');
+  if (!column.is_nullable) parts.push('not null');
   return parts.join(' ');
 }
 
@@ -82,6 +82,10 @@ export function schemaReader(db: Knex): SchemaReader {
     },
     loadTable: (name) => loadTable(db, name),
     find: (table, where) => selectRows(db(table).where(where).orderBy('id'), table),
+    latest: async (table, where) => {
+      const [row] = await selectRows(db(table).where(where).orderBy('id', 'desc').limit(1), table);
+      return row;
+    },
     countRows: async (table, column) => {
       const rows = await selectRows(db(table).count({ count: column ?? '*' }), table);
       return Number(rows[0]?.['count']);
@@ -146,8 +150,8 @@ export function schemaWriter(db: Knex): SchemaWriter {
       if (to.default !== null) {
         await alter(table, `alter column ${name} set default ${defaultSql(db, to)}`);
       }
-      if (from.nullable !== to.nullable) {
-        await alter(table, `alter column ${name} ${to.nullable ? 'drop' : 'set'} not null`);
+      if (from.is_nullable !== to.is_nullable) {
+        await alter(table, `alter column ${name} ${to.is_nullable ? 'drop' : 'set'} not null`);
       }
     },
     addConstraint: (table, constraint) => addConstraint(db, table, constraint),

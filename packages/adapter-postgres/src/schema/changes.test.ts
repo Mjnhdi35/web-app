@@ -20,7 +20,7 @@ type ColumnSpec = Extract<SchemaChange, { kind: 'add_column' }>['column'];
 const column = (name: string, type: 'string' | 'integer' = 'string') => ({
   name,
   type,
-  nullable: true,
+  is_nullable: true,
 });
 
 const shop: SchemaChange[] = [
@@ -129,7 +129,7 @@ describe.skipIf(url === undefined)('schema changes', () => {
   it('adds columns of every type with their defaults', async () => {
     await apply(shop);
     await trx('product').insert({ title: 'tea' });
-    const added: Omit<ColumnSpec, 'nullable'>[] = [
+    const added: Omit<ColumnSpec, 'is_nullable'>[] = [
       { name: 'note', type: 'text', default: "it's ? fine" },
       { name: 'stock', type: 'integer', default: 3 },
       { name: 'sold', type: 'bigint', default: 4 },
@@ -144,7 +144,7 @@ describe.skipIf(url === undefined)('schema changes', () => {
       added.map((c): SchemaChange => ({
         kind: 'add_column',
         table: 'product',
-        column: { ...c, nullable: false },
+        column: { ...c, is_nullable: false },
       })),
     );
     await expect(
@@ -205,7 +205,7 @@ describe.skipIf(url === undefined)('schema changes', () => {
       {
         kind: 'add_column',
         table: 'product',
-        column: { name: 'n', type: 'integer', nullable: true, default: 'x' },
+        column: { name: 'n', type: 'integer', is_nullable: true, default: 'x' },
       },
       'default',
     ],
@@ -214,7 +214,7 @@ describe.skipIf(url === undefined)('schema changes', () => {
       {
         kind: 'add_column',
         table: 'product',
-        column: { name: 'n', type: 'integer', nullable: false },
+        column: { name: 'n', type: 'integer', is_nullable: false },
       },
       'default',
     ],
@@ -237,10 +237,10 @@ describe.skipIf(url === undefined)('schema changes', () => {
     await expect(
       trx.schema.withSchema('schema_changes_test').hasColumn('product', 'colour'),
     ).resolves.toBe(false);
-    await expect(trx('sys_changes').orderBy('id', 'desc').first('status')).resolves.toEqual({
+    await expect(trx('sys_schema_changes').orderBy('id', 'desc').first('status')).resolves.toEqual({
       status: 'failed',
     });
-    const steps: unknown[] = await trx('sys_change_steps')
+    const steps: unknown[] = await trx('sys_schema_change_steps')
       .select('status')
       .orderBy('id', 'desc')
       .limit(2);
@@ -294,9 +294,9 @@ describe.skipIf(url === undefined)('schema changes', () => {
   it('U4: refuses to make a column required while records are empty', async () => {
     await apply(shop);
     await trx('product').insert([{ title: null }, { title: 'tea' }]);
-    await expect(schema.plan([alter({ nullable: false })])).rejects.toThrow('1 record');
+    await expect(schema.plan([alter({ is_nullable: false })])).rejects.toThrow('1 record');
     await trx('product').whereNull('title').update({ title: 'cup' });
-    const plan = await schema.plan([alter({ nullable: false })]);
+    const plan = await schema.plan([alter({ is_nullable: false })]);
     expect(plan.steps).toMatchObject([{ cost: 'scan', destructive: false }]);
     await schema.apply(plan);
     await expect(trx('product').insert({ title: null })).rejects.toThrow('null');
@@ -385,11 +385,11 @@ describe.skipIf(url === undefined)('schema changes', () => {
 
   it('refuses what one flag or one rule cannot say twice', async () => {
     await apply(shop);
-    const index = (descending: boolean, unique = false): SchemaChange => ({
+    const index = (descending: boolean, is_unique = false): SchemaChange => ({
       kind: 'add_index',
       table: 'product',
       columns: [{ name: 'title', descending }],
-      unique,
+      is_unique,
     });
     await apply([index(false, true)]);
     const again: SchemaChange = {
@@ -456,8 +456,8 @@ describe.skipIf(url === undefined)('schema changes', () => {
         reverseName: 'orders',
       },
     ]);
-    const links: unknown[] = await trx('sys_links as l')
-      .join('sys_relations as r', 'r.id', 'l.near_relation_id')
+    const links: unknown[] = await trx('sys_many_to_many as l')
+      .join('sys_relations as r', 'r.id', 'l.source_relation_id')
       .join('sys_tables as t', 't.id', 'r.target_table_id')
       .select('t.name as table', 'l.name')
       .orderBy('l.id');
@@ -472,7 +472,7 @@ describe.skipIf(url === undefined)('schema changes', () => {
     await expect(
       apply([{ kind: 'create_table', table: 'product_id_seq', columns: [] }]),
     ).rejects.toThrow('name');
-    const step: unknown = await trx('sys_change_steps')
+    const step: unknown = await trx('sys_schema_change_steps')
       .orderBy('id', 'desc')
       .first('status', 'error');
     expect(step).toMatchObject({ status: 'failed' });
@@ -496,7 +496,7 @@ describe.skipIf(url === undefined)('schema changes', () => {
       {
         kind: 'add_column',
         table: 'product',
-        column: { name: 'price', type: 'decimal', precision: 8, scale: 2, nullable: true },
+        column: { name: 'price', type: 'decimal', precision: 8, scale: 2, is_nullable: true },
       },
     ]);
     await trx('product').insert({ title: 'tea', price: 1.5 });
@@ -511,7 +511,7 @@ describe.skipIf(url === undefined)('schema changes', () => {
       alter({ type: 'text' }),
       alter({ column: 'price', precision: 12 }),
       alter({ default: 'x' }),
-      alter({ nullable: false }),
+      alter({ is_nullable: false }),
       alter({ type: 'string', length: 50 }),
       alter({ column: 'price', scale: 3 }),
     ];
@@ -608,14 +608,14 @@ describe.skipIf(url === undefined)('schema changes', () => {
 
   it('P1.3 and P1.6: a column is declared unique and read back so', async () => {
     await apply([
-      { kind: 'create_table', table: 'product', columns: [{ ...column('sku'), unique: true }] },
+      { kind: 'create_table', table: 'product', columns: [{ ...column('sku'), is_unique: true }] },
     ]);
     await apply([
-      { kind: 'add_column', table: 'product', column: { ...column('code'), unique: true } },
+      { kind: 'add_column', table: 'product', column: { ...column('code'), is_unique: true } },
       { kind: 'add_column', table: 'product', column: column('title') },
     ]);
     const { columns } = await describeTable('product');
-    expect(columns.map((c) => [c.name, c.unique])).toEqual([
+    expect(columns.map((c) => [c.name, c.is_unique])).toEqual([
       ['id', true],
       ['sku', true],
       ['code', true],
@@ -628,7 +628,7 @@ describe.skipIf(url === undefined)('schema changes', () => {
   it('P1.4: refuses a unique column whose default would repeat', async () => {
     await apply(shop);
     await trx('product').insert([{ title: 'tea' }, { title: 'oil' }]);
-    const added = { ...column('sku'), default: 'x', unique: true };
+    const added = { ...column('sku'), default: 'x', is_unique: true };
     await expect(
       schema.plan([{ kind: 'add_column', table: 'product', column: added }]),
     ).rejects.toThrow('repeat a value');
@@ -643,7 +643,7 @@ describe.skipIf(url === undefined)('schema changes', () => {
         name: 'buyer',
         target: 'order',
         reverseName: 'bought',
-        nullable: false,
+        is_nullable: false,
         onDelete: 'cascade',
       },
     ]);

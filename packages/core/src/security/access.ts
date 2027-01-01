@@ -1,10 +1,11 @@
+import { permissionActions } from '@web-app/validation';
 /** What a caller may do with a table (ADR 0011). */
 import { SchemaError } from '../errors.ts';
 import type { Filter } from '../records/filter.ts';
 import type { TableDefinition } from '../schema/types.ts';
 
-export const actions = ['read', 'create', 'update', 'delete'] as const;
-export type Action = (typeof actions)[number];
+export { permissionActions as actions };
+export type Action = (typeof permissionActions)[number];
 
 export interface Grant {
   /** The records reached; all when undefined. */

@@ -4,14 +4,15 @@ import { useQueryClient } from '@tanstack/react-query';
 import { Button } from '@web-app/ui/components/button';
 import { DataTable, textColumn, type Row } from '@web-app/ui/components/data-table';
 import { ModelForm } from '@web-app/ui/components/model-form';
+import { sysEndpoint, sysTable } from '@web-app/validation';
 import Link from 'next/link';
 import { useAction } from '../hooks/use-action';
 import { useRows, useTableNames } from '../hooks/use-rows';
 import { api } from '../lib/client';
 
 export function Endpoints() {
-  const endpoints = useRows('sys_endpoints');
-  const tables = useRows('sys_tables');
+  const endpoints = useRows('sys_endpoints', sysEndpoint);
+  const tables = useRows('sys_tables', sysTable);
   const { names } = useTableNames();
   const action = useAction();
   const cache = useQueryClient();
@@ -27,10 +28,7 @@ export function Endpoints() {
     },
     {
       id: 'table',
-      cell: (row: Row) => {
-        const name = tables.data?.find((table) => table['id'] === row['table_id'])?.['name'];
-        return typeof name === 'string' ? name : '';
-      },
+      cell: (row: Row) => tables.data?.find((table) => table.id === row['table_id'])?.name ?? '',
     },
     textColumn('description'),
   ];

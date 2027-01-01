@@ -54,10 +54,10 @@ const widget = z.enum(widgets);
 const columnSpec = z.strictObject({
   name: columnName,
   description: description.optional(),
-  unique: z.boolean().optional(),
+  is_unique: z.boolean().optional(),
   type: z.enum(columnTypes),
   ...size,
-  nullable: z.boolean(),
+  is_nullable: z.boolean(),
   default: z.json().optional(),
   min: z.number().optional(),
   max: z.number().optional(),
@@ -108,7 +108,7 @@ const requestedChange = z.discriminatedUnion('kind', [
     column: name,
     type: z.enum(columnTypes).optional(),
     ...size,
-    nullable: z.boolean().optional(),
+    is_nullable: z.boolean().optional(),
     default: z.json().optional(),
     // `null` removes the bound.
     min: z.number().nullable().optional(),
@@ -131,15 +131,18 @@ const requestedChange = z.discriminatedUnion('kind', [
     kind: z.literal('add_index'),
     table: name,
     columns: z.array(z.strictObject({ name, descending: z.boolean().default(false) })).min(1),
-    unique: z.boolean().default(false),
+    is_unique: z.boolean().default(false),
   }),
   z.strictObject({ kind: z.literal('drop_index'), table: name, index: name }),
-  // Sets the description of a table, or of one column; null removes it.
+  // What people read about a table or one column; null removes it, left out keeps it.
   z.strictObject({
     kind: z.literal('describe'),
     table: name,
     column: name.optional(),
-    description: description.nullable(),
+    description: description.nullable().optional(),
+    // Of a table only; the label of a column is set by `alter_column`.
+    label: label.nullable().optional(),
+    displayColumn: name.nullable().optional(),
   }),
   // A new column and its relation, as one request.
   z.strictObject({
@@ -149,7 +152,7 @@ const requestedChange = z.discriminatedUnion('kind', [
     name: name.max(60),
     target: name,
     reverseName: name.optional(),
-    nullable: z.boolean(),
+    is_nullable: z.boolean(),
     onDelete,
   }),
   // A foreign key on an existing column, with a name in one or both directions.
@@ -189,20 +192,20 @@ const uniqueOn = (table: string, column: string): Change => ({
 function expand(change: Requested): Change[] {
   switch (change.kind) {
     case 'create_table': {
-      const columns = change.columns.map((c) => ({ ...c, unique: undefined }));
-      const unique = change.columns.filter((c) => c.unique === true);
+      const columns = change.columns.map((c) => ({ ...c, is_unique: undefined }));
+      const unique = change.columns.filter((c) => c.is_unique === true);
       return [{ ...change, columns }, ...unique.map((c) => uniqueOn(change.table, c.name))];
     }
     case 'add_column': {
-      const added = { ...change, column: { ...change.column, unique: undefined } };
-      const { name: column, unique } = change.column;
-      return unique === true ? [added, uniqueOn(change.table, column)] : [added];
+      const added = { ...change, column: { ...change.column, is_unique: undefined } };
+      const { name: column, is_unique } = change.column;
+      return is_unique === true ? [added, uniqueOn(change.table, column)] : [added];
     }
     case 'add_reference': {
-      const { table, target, reverseName, nullable, onDelete } = change;
+      const { table, target, reverseName, is_nullable, onDelete } = change;
       const column = `${change.name}_id`;
       return [
-        { kind: 'add_column', table, column: { name: column, type: 'integer', nullable } },
+        { kind: 'add_column', table, column: { name: column, type: 'integer', is_nullable } },
         {
           kind: 'add_relation',
           table,
@@ -215,7 +218,7 @@ function expand(change: Requested): Change[] {
       ];
     }
     case 'add_index': {
-      if (!change.unique) return [change];
+      if (!change.is_unique) return [change];
       if (change.columns.some((c) => c.descending)) {
         throw new SchemaError(`${change.table}: a unique rule has no direction`);
       }
@@ -234,8 +237,18 @@ function expand(change: Requested): Change[] {
     case 'drop_index':
     case 'add_relation':
     case 'add_many_to_many':
-    case 'describe':
       return [change];
+    case 'describe': {
+      const { table, column, label, displayColumn } = change;
+      const ofTable = label !== undefined || displayColumn !== undefined;
+      if (column !== undefined && ofTable) {
+        throw new SchemaError(`${table}: label and displayColumn are of a table, not a column`);
+      }
+      if (change.description === undefined && !ofTable) {
+        throw new SchemaError(`${table}: give a description, a label or a displayColumn`);
+      }
+      return [change];
+    }
   }
 }
 
@@ -263,6 +276,10 @@ const autoTypes: Readonly<Record<Auto, ColumnModel['type']>> = {
   updated_by: 'integer',
 };
 
+/** Only text names a record to a person, and a hidden value is never shown. */
+export const namesRecords = (column: ColumnModel): boolean =>
+  (column.type === 'string' || column.type === 'text') && column.is_hidden !== true;
+
 /** The settings of ADR 0021. */
 function checkContent(column: ColumnModel): void {
   const { name, type, length, auto } = column;
@@ -283,7 +300,7 @@ function checkContent(column: ColumnModel): void {
   }
   if (auto !== undefined) {
     if (type !== autoTypes[auto]) throw refuse(`${auto} needs the type ${autoTypes[auto]}`);
-    if (!column.nullable || column.default !== null) {
+    if (!column.is_nullable || column.default !== null) {
       throw refuse(`${auto} must be nullable and have no default`);
     }
   }
@@ -331,7 +348,7 @@ export function modelOf(spec: ColumnSpec): ColumnModel {
     length: spec.type === 'string' ? (spec.length ?? 255) : null,
     precision: spec.type === 'decimal' ? (spec.precision ?? null) : null,
     scale: spec.type === 'decimal' ? (spec.scale ?? null) : null,
-    nullable: spec.nullable,
+    is_nullable: spec.is_nullable,
     default: spec.default ?? null,
     identity: false,
     ...merged({}, spec),
@@ -355,7 +372,7 @@ export function altered(
     length: type === 'string' ? (change.length ?? old.length ?? 255) : null,
     precision: type === 'decimal' ? (change.precision ?? old.precision) : null,
     scale: type === 'decimal' ? (change.scale ?? old.scale) : null,
-    nullable: change.nullable ?? old.nullable,
+    is_nullable: change.is_nullable ?? old.is_nullable,
     default: change.default === undefined ? old.default : change.default,
     identity: old.identity,
   });

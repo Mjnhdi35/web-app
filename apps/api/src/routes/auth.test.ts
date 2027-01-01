@@ -67,7 +67,7 @@ describe.skipIf(url === undefined)('users and authentication', () => {
     const token = await session();
     await expect(me(token)).resolves.toEqual({
       status: 200,
-      answer: { id: 1, email, disabled: false, administrator: false },
+      answer: { id: 1, email, is_disabled: false, is_administrator: false },
     });
     await expect(call('POST', '/auth/sign-out', undefined, token)).resolves.toMatchObject({
       status: 204,
@@ -120,7 +120,7 @@ describe.skipIf(url === undefined)('users and authentication', () => {
   });
 
   it.each([
-    ['disabled', { disabled: true }],
+    ['is_disabled', { is_disabled: true }],
     ['given a new password', { password: 'another long password' }],
   ])('ends the sessions of a user who is %s', async (_case, change) => {
     const token = await session();
@@ -146,7 +146,7 @@ describe.skipIf(url === undefined)('users and authentication', () => {
   it('never returns a password hash or token digest, nor lets one be searched', async () => {
     await session();
     await call('POST', '/users/1/tokens', { name: 'ci' });
-    for (const table of ['sys_users', 'sys_sessions', 'sys_tokens']) {
+    for (const table of ['sys_users', 'sys_sessions', 'sys_api_tokens']) {
       const { answer } = await call('GET', `/data/${table}`);
       expect(JSON.stringify(answer)).not.toMatch(/password_hash|token_digest/);
     }
@@ -155,7 +155,7 @@ describe.skipIf(url === undefined)('users and authentication', () => {
       status: 400,
     });
     const sort = [{ field: 'token_digest' }];
-    await expect(call('POST', '/data/sys_tokens/query', { sort })).resolves.toMatchObject({
+    await expect(call('POST', '/data/sys_api_tokens/query', { sort })).resolves.toMatchObject({
       status: 400,
     });
   });

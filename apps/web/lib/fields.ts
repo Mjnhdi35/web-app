@@ -27,7 +27,7 @@ export type Read =
 /** Without the fields that only the server writes. */
 export const editableFields = (table: Table): Field[] =>
   table.columns.filter(
-    (field) => !field.identity && field.hidden !== true && field.auto === undefined,
+    (field) => !field.identity && field.is_hidden !== true && field.auto === undefined,
   );
 
 export function inputKind(field: Field, table: Table): InputKind {
@@ -94,7 +94,7 @@ function valueOf(field: Field, text: string): unknown {
 
 export function readInput(field: Field, input: Input): Read {
   if (input === null) {
-    return field.nullable ? { ok: true, value: null } : refused('may not be empty');
+    return field.is_nullable ? { ok: true, value: null } : refused('may not be empty');
   }
   if (typeof input === 'boolean') {
     return field.type === 'boolean' ? { ok: true, value: input } : wrongType(field);
@@ -135,7 +135,7 @@ export function readRecord(
   for (const field of editableFields(table)) {
     const input = inputs[field.name];
     if (input === undefined) {
-      if (!partial && !field.nullable && field.default === null) {
+      if (!partial && !field.is_nullable && field.default === null) {
         problems.push({ path: field.name, message: 'is required' });
       }
       continue;

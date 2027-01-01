@@ -44,7 +44,7 @@ describe.skipIf(url === undefined)('schema API', () => {
   const createProduct = {
     kind: 'create_table',
     table: 'product',
-    columns: [{ name: 'title', type: 'string', nullable: true }],
+    columns: [{ name: 'title', type: 'string', is_nullable: true }],
   };
 
   async function apply(changes: unknown[], confirmDataLoss?: boolean) {

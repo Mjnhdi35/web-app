@@ -48,7 +48,7 @@ describe.skipIf(url === undefined)('the administrator role', () => {
     base = `http://127.0.0.1:${String(address.port)}`;
 
     await call(adminToken, 'POST', '/users', { email: 'ann@example.test', password });
-    await call(adminToken, 'POST', '/roles', { name: 'owner', administrator: true });
+    await call(adminToken, 'POST', '/roles', { name: 'owner', is_administrator: true });
     await call(adminToken, 'PUT', '/users/1/role', { roleId: 1 });
   });
 
@@ -64,7 +64,7 @@ describe.skipIf(url === undefined)('the administrator role', () => {
     const token = await session('ann@example.test');
 
     await expect(call(token, 'GET', '/auth/me')).resolves.toMatchObject({
-      body: { administrator: true },
+      body: { is_administrator: true },
     });
     await expect(call(token, 'GET', '/schema/tables')).resolves.toMatchObject({ status: 200 });
     await expect(call(token, 'POST', '/roles', { name: 'member' })).resolves.toMatchObject({
@@ -90,7 +90,7 @@ describe.skipIf(url === undefined)('the administrator role', () => {
 
     await expect(call(token, 'GET', '/schema/tables')).resolves.toMatchObject({ status: 403 });
     await expect(call(token, 'GET', '/auth/me')).resolves.toMatchObject({
-      body: { administrator: false },
+      body: { is_administrator: false },
     });
   });
 

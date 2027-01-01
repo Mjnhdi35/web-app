@@ -10,7 +10,7 @@ import { createServices } from '../services.ts';
 const url = process.env['DATABASE_URL'];
 const adminToken = 'test-token-that-is-long-enough-0123';
 
-const column = (name: string, type: string) => ({ name, type, nullable: true });
+const column = (name: string, type: string) => ({ name, type, is_nullable: true });
 const reference = (
   table: string,
   column: string,

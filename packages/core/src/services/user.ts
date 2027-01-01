@@ -1,5 +1,6 @@
 /** The model of the users: what the administrator does with them and their tokens (ADR 0006). */
-import { z } from '@web-app/validation';
+import { z, type SysApiToken, type SysUser } from '@web-app/validation';
+import { changedNow, createdNow } from '../schema/system-records.ts';
 import type { Adapter } from '../database/adapter.ts';
 import { ModelService, type ModelDependencies } from '../records/model.ts';
 import type { DefinitionCache } from '../schema/cache.ts';
@@ -28,11 +29,11 @@ import type { Row, TableDefinition } from '../schema/types.ts';
 const fields = z.record(z.string(), z.unknown()).optional();
 const newUser = z.strictObject({ email, password, fields });
 const userChange = z
-  .strictObject({ password: password.optional(), disabled: z.boolean().optional(), fields })
+  .strictObject({ password: password.optional(), is_disabled: z.boolean().optional(), fields })
   .refine(
     (change) =>
       change.password !== undefined ||
-      change.disabled !== undefined ||
+      change.is_disabled !== undefined ||
       Object.keys(change.fields ?? {}).length > 0,
   );
 
@@ -69,33 +70,35 @@ export class UsersModel extends ModelService {
         ...given.fields,
         email: given.email,
         password_hash: hash,
-        disabled: false,
+        is_disabled: false,
         failed_sign_ins: 0,
-      }),
+        ...createdNow(),
+      } satisfies Partial<SysUser>),
     );
   }
 
   async updateUser(caller: Caller, id: number, input: unknown): Promise<void> {
     requireAdministrator(caller);
-    const given = parse(userChange, input, 'a password of 8 to 1024 characters, or disabled');
+    const given = parse(userChange, input, 'a password of 8 to 1024 characters, or is_disabled');
     const users = await this.#tableOf(USERS);
     const sessions = await this.#tableOf(SESSIONS);
     const tokens = await this.#tableOf(TOKENS);
     checkOwn(users, given.fields ?? {}, true);
     const values = {
       ...given.fields,
-      ...(given.disabled === undefined ? {} : { disabled: given.disabled }),
+      ...(given.is_disabled === undefined ? {} : { is_disabled: given.is_disabled }),
       ...(given.password === undefined
         ? {}
         : { password_hash: await hashPassword(given.password) }),
-    };
+      ...changedNow(),
+    } satisfies Partial<SysUser>;
     await this.#adapter.writeRecords(async (writer) => {
       const changed = await writer.update(users, equals('id', id), values);
       if (changed.length === 0) throw new SchemaError('no user with that id', 'not_found');
-      if (given.password !== undefined || given.disabled === true) {
+      if (given.password !== undefined || given.is_disabled === true) {
         await writer.delete(sessions, equals('user_id', id));
       }
-      if (given.disabled === true) await writer.delete(tokens, equals('user_id', id));
+      if (given.is_disabled === true) await writer.delete(tokens, equals('user_id', id));
     });
   }
 
@@ -119,7 +122,8 @@ export class UsersModel extends ModelService {
         name: given.name,
         token_digest: digestOf(token),
         expires_at: expiresAt,
-      }),
+        ...createdNow(),
+      } satisfies Omit<SysApiToken, 'id'>),
     );
     return { id, token, expiresAt };
   }

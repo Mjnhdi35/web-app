@@ -1,5 +1,13 @@
 /** Roles and their permissions (ADR 0011). */
-import { check, z } from '@web-app/validation';
+import {
+  check,
+  z,
+  type SysPermission,
+  type SysPermissionField,
+  type SysRole,
+  type SysUser,
+} from '@web-app/validation';
+import { changedNow, createdNow } from '../schema/system-records.ts';
 import { actions, requireAdministrator, type Caller } from '../security/access.ts';
 import { columnsOf, forUser } from '../security/access-check.ts';
 import type { Adapter } from '../database/adapter.ts';
@@ -23,7 +31,7 @@ const USERS = 'sys_users';
 const newRole = z.strictObject({
   name: z.string().min(1).max(63),
   description: z.string().max(1000).optional(),
-  administrator: z.boolean().optional(),
+  is_administrator: z.boolean().optional(),
 });
 const roleChoice = z.strictObject({ roleId: z.int() });
 const newGrant = z.strictObject({
@@ -71,14 +79,19 @@ export class RoleService {
   /** The inputs are checked here, so they may come straight from a request. */
   async createRole(caller: Caller, input: unknown): Promise<number> {
     requireAdministrator(caller);
-    const given = parse(newRole, input, 'a name and, if wanted, a description and administrator');
+    const given = parse(
+      newRole,
+      input,
+      'a name and, if wanted, a description and is_administrator',
+    );
     const roles = await this.#tableOf(ROLES);
     return this.#adapter.writeRecords((writer) =>
       writer.insert(roles, {
         name: given.name,
         description: given.description ?? null,
-        administrator: given.administrator ?? false,
-      }),
+        is_administrator: given.is_administrator ?? false,
+        ...createdNow(),
+      } satisfies Omit<SysRole, 'id'>),
     );
   }
 
@@ -115,6 +128,7 @@ export class RoleService {
       if (id === undefined) throw new ValidationError([], `${table}: no field ${name}`);
       return id;
     });
+    const roles = await this.#tableOf(ROLES);
     const permissions = await this.#tableOf(PERMISSIONS);
     const permissionFields = await this.#tableOf(PERMISSION_FIELDS);
     // The id is always readable, so it needs no record.
@@ -127,10 +141,14 @@ export class RoleService {
         action: found.action,
         filter,
         all_fields: fields === undefined,
-      });
+      } satisfies Omit<SysPermission, 'id'>);
       for (const fieldId of listed) {
-        await writer.insert(permissionFields, { permission_id: permissionId, field_id: fieldId });
+        await writer.insert(permissionFields, {
+          permission_id: permissionId,
+          field_id: fieldId,
+        } satisfies Omit<SysPermissionField, 'id'>);
       }
+      await writer.update(roles, equals('id', roleId), changedNow());
     });
   }
 
@@ -138,7 +156,12 @@ export class RoleService {
     requireAdministrator(caller);
     const { same } = await this.#addressed(roleId, table, wanted);
     const permissions = await this.#tableOf(PERMISSIONS);
-    const removed = await this.#adapter.writeRecords((writer) => writer.delete(permissions, same));
+    const roles = await this.#tableOf(ROLES);
+    const removed = await this.#adapter.writeRecords(async (writer) => {
+      const ids = await writer.delete(permissions, same);
+      if (ids.length > 0) await writer.update(roles, equals('id', roleId), changedNow());
+      return ids;
+    });
     if (removed.length === 0) throw new SchemaError('no such permission', 'not_found');
   }
 
@@ -149,7 +172,10 @@ export class RoleService {
     await this.#existing(ROLES, roleId, 'role');
     const users = await this.#tableOf(USERS);
     await this.#adapter.writeRecords((writer) =>
-      writer.update(users, equals('id', userId), { role_id: roleId }),
+      writer.update(users, equals('id', userId), {
+        role_id: roleId,
+        ...changedNow(),
+      } satisfies Partial<SysUser>),
     );
   }
 
@@ -160,7 +186,7 @@ export class RoleService {
       and: [equals('id', userId), { column: 'role_id', op: 'is_null', value: false }],
     };
     const changed = await this.#adapter.writeRecords((writer) =>
-      writer.update(users, holder, { role_id: null }),
+      writer.update(users, holder, { role_id: null, ...changedNow() }),
     );
     if (changed.length === 0) throw new SchemaError('the user has no role', 'not_found');
   }

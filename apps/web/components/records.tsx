@@ -9,6 +9,7 @@ import { Select } from '@web-app/ui/components/select';
 import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { useMemo, useState, type SyntheticEvent } from 'react';
+import { useReferences } from '../hooks/use-references';
 import { api } from '../lib/client';
 import { editableFields, readInput } from '../lib/fields';
 import { textOf } from '../lib/table-form';
@@ -40,10 +41,11 @@ export function Records({ definition }: { readonly definition: Definition }) {
   const [problem, setProblem] = useState<string>();
 
   const fields = useMemo(
-    () => definition.columns.filter((field) => field.hidden !== true),
+    () => definition.columns.filter((field) => field.is_hidden !== true),
     [definition],
   );
   const path = `/content/${encodeURIComponent(definition.name)}`;
+  const { references, failure: unnamed } = useReferences(definition);
 
   const show = (next: { page: number; sort: string; descending: boolean }) => {
     const query = new URLSearchParams({ page: String(next.page), sort: next.sort });
@@ -76,10 +78,14 @@ export function Records({ definition }: { readonly definition: Definition }) {
     () =>
       fields.map((field) => ({
         id: field.name,
-        cell: (row: Readonly<Record<string, unknown>>) =>
-          textOf(field, definition, row[field.name]),
+        ...(field.label === undefined ? {} : { header: field.label }),
+        cell: (row: Readonly<Record<string, unknown>>) => {
+          const value = row[field.name];
+          const named = references[field.name]?.options.find((o) => o.value === String(value));
+          return named?.label ?? textOf(field, definition, value);
+        },
       })),
-    [definition, fields],
+    [definition, fields, references],
   );
 
   function applyFilter(event: SyntheticEvent<HTMLFormElement>) {
@@ -108,12 +114,12 @@ export function Records({ definition }: { readonly definition: Definition }) {
 
   const total = found.data?.total ?? 0;
   const pages = Math.max(1, Math.ceil(total / PAGE));
-  const failure = problem ?? found.error?.message;
+  const failure = problem ?? found.error?.message ?? unnamed;
 
   return (
     <div className="grid gap-4">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <h1 className="text-lg font-semibold">{definition.name}</h1>
+        <h1 className="text-lg font-semibold">{definition.label ?? definition.name}</h1>
         <Button render={<Link href={`${path}/new`} />} nativeButton={false}>
           New record
         </Button>
@@ -121,7 +127,9 @@ export function Records({ definition }: { readonly definition: Definition }) {
       <form className="flex flex-wrap gap-2" onSubmit={applyFilter}>
         <Select name="field" aria-label="Filter field">
           {fields.map((field: Field) => (
-            <option key={field.name}>{field.name}</option>
+            <option key={field.name} value={field.name}>
+              {field.label ?? field.name}
+            </option>
           ))}
         </Select>
         <Select name="op" aria-label="Filter operator">

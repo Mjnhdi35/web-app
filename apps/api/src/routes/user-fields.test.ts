@@ -12,7 +12,7 @@ const adminToken = 'test-token-that-is-long-enough-0123';
 const password = 'correct horse battery';
 
 const add = (column: object) => ({ kind: 'add_column', table: 'sys_users', column });
-const fullName = add({ name: 'full_name', type: 'string', length: 20, nullable: true });
+const fullName = add({ name: 'full_name', type: 'string', length: 20, is_nullable: true });
 
 // Needs a real PostgreSQL.
 describe.skipIf(url === undefined)('fields of your own on sys_users', () => {
@@ -77,8 +77,8 @@ describe.skipIf(url === undefined)('fields of your own on sys_users', () => {
     await expect(me()).resolves.toEqual({
       id: 1,
       email: 'ann@example.test',
-      disabled: false,
-      administrator: false,
+      is_disabled: false,
+      is_administrator: false,
       fields: { full_name: 'Ann' },
     });
     await admin('PATCH', '/users/1', { fields: { full_name: 'Ann Lee' } });
@@ -87,8 +87,8 @@ describe.skipIf(url === undefined)('fields of your own on sys_users', () => {
     await expect(me()).resolves.toEqual({
       id: 1,
       email: 'ann@example.test',
-      disabled: false,
-      administrator: false,
+      is_disabled: false,
+      is_administrator: false,
     });
   });
 
@@ -124,13 +124,16 @@ describe.skipIf(url === undefined)('fields of your own on sys_users', () => {
   });
 
   it.each([
-    ['a required field without a default', add({ name: 'age', type: 'integer', nullable: false })],
-    ['a unique field', add({ name: 'nick', type: 'string', nullable: true, unique: true })],
-    ['a system column name', add({ name: 'email', type: 'string', nullable: true })],
+    [
+      'a required field without a default',
+      add({ name: 'age', type: 'integer', is_nullable: false }),
+    ],
+    ['a unique field', add({ name: 'nick', type: 'string', is_nullable: true, is_unique: true })],
+    ['a system column name', add({ name: 'email', type: 'string', is_nullable: true })],
     ['deleting a system column', { kind: 'delete_column', table: 'sys_users', column: 'email' }],
     [
       'renaming a system column',
-      { kind: 'rename_column', table: 'sys_users', column: 'disabled', to: 'off' },
+      { kind: 'rename_column', table: 'sys_users', column: 'is_disabled', to: 'off' },
     ],
     [
       'retyping a system column',
@@ -142,7 +145,7 @@ describe.skipIf(url === undefined)('fields of your own on sys_users', () => {
       {
         kind: 'add_column',
         table: 'sys_roles',
-        column: { name: 'x', type: 'text', nullable: true },
+        column: { name: 'x', type: 'text', is_nullable: true },
       },
     ],
   ])('refuses %s', async (_case, wanted) => {
@@ -152,6 +155,6 @@ describe.skipIf(url === undefined)('fields of your own on sys_users', () => {
   it('refuses to make a field required without a default', async () => {
     await change([fullName]);
     const required = { kind: 'alter_column', table: 'sys_users', column: 'full_name' };
-    await expect(plan({ ...required, nullable: false })).resolves.toMatchObject({ status: 400 });
+    await expect(plan({ ...required, is_nullable: false })).resolves.toMatchObject({ status: 400 });
   });
 });

@@ -46,7 +46,7 @@ Development defaults come from `.env.example`. To override one, put it in a `.en
 | `PATCH`, `DELETE /data/:table`            | Changes or deletes records chosen by `ids` or `filter`             |
 | `POST /data/:table/query`                 | Fields, filters, sorting, pages and related records                |
 
-A change to `/schema/plan` can give a table or column a `description` (changed later with `describe`), declare a new column `unique`, or add a column and its relation at once:
+A change to `/schema/plan` can give a table or column a `description` (changed later with `describe`), declare a new column `is_unique`, or add a column and its relation at once:
 
 ```json
 {
@@ -54,9 +54,11 @@ A change to `/schema/plan` can give a table or column a `description` (changed l
   "table": "product",
   "name": "category",
   "target": "category",
-  "nullable": true
+  "is_nullable": true
 }
 ```
+
+`describe` on a table also takes a `label`, the name people see, and a `displayColumn`: the `string` or `text` column whose value names a record in the admin. `null` removes either.
 
 A query to `POST /data/:table/query` filters with `eq`, `ne`, `gt`, `gte`, `lt`, `lte`, `in` and `is_null`, combined with `and`, `or` and `not`. On a `string` or `text` field it also takes `contains`, `starts_with` and `ends_with`, which ignore case and read `%` and `_` as ordinary characters; filters of permissions and of bulk updates and deletes do not take these three. `"total": true`, or `?total=true` on `GET /data/:table`, adds `total`: how many records match on all pages, among those the caller may read. It costs a second read.
 
@@ -87,7 +89,7 @@ A new table has its `/data` endpoints at once. System tables (`sys_*`) can be re
 | Path                     | What it does                                                  | Who           |
 | ------------------------ | ------------------------------------------------------------- | ------------- |
 | `POST /users`            | Creates a user from `email` and `password` (8 characters up)  | Administrator |
-| `PATCH /users/:id`       | Sets a new `password`, or `disabled`                          | Administrator |
+| `PATCH /users/:id`       | Sets a new `password`, or `is_disabled`                       | Administrator |
 | `POST /users/:id/tokens` | Makes a machine token from `name` and `expiresAt`; shown once | Administrator |
 | `DELETE /tokens/:id`     | Revokes a machine token                                       | Administrator |
 | `POST /auth/sign-in`     | Answers a session token; 10 failures lock for 15 minutes      | Anyone        |
@@ -98,12 +100,12 @@ A signed-in user can do nothing else until a role grants it or makes them an adm
 
 ## Admin
 
-`pnpm run dev` serves the admin at http://localhost:3001. Only a user whose role has `administrator` can sign in. Make the first one with the administrator token (ids are 1 in a new database):
+`pnpm run dev` serves the admin at http://localhost:3001. Only a user whose role has `is_administrator` can sign in. Make the first one with the administrator token (ids are 1 in a new database):
 
 ```sh
 TOKEN=<the value of ADMIN_TOKEN>
 curl -H "Authorization: Bearer $TOKEN" -H "Content-Type: application/json" -d '{"email":"you@example.test","password":"<at least 8 characters>"}' http://127.0.0.1:3000/users
-curl -H "Authorization: Bearer $TOKEN" -H "Content-Type: application/json" -d '{"name":"owner","administrator":true}' http://127.0.0.1:3000/roles
+curl -H "Authorization: Bearer $TOKEN" -H "Content-Type: application/json" -d '{"name":"owner","is_administrator":true}' http://127.0.0.1:3000/roles
 curl -H "Authorization: Bearer $TOKEN" -H "Content-Type: application/json" -X PUT -d '{"roleId":1}' http://127.0.0.1:3000/users/1/role
 ```
 
@@ -111,14 +113,14 @@ A production server of the admin needs `API_URL` and `ADMIN_URL`.
 
 ## Roles and permissions
 
-A user has at most one role. A role has one permission per table and action (`read`, `create`, `update`, `delete`); what is not granted is refused with 403. A role made with `"administrator": true` lets a signed-in user do everything the administrator token does; a machine token of that user gets none of it (ADR 0020). Only an administrator manages them:
+A user has at most one role. A role has one permission per table and action (`read`, `create`, `update`, `delete`); what is not granted is refused with 403. A role made with `"is_administrator": true` lets a signed-in user do everything the administrator token does; a machine token of that user gets none of it (ADR 0020). Only an administrator manages them:
 
-| Path                                            | What it does                                        |
-| ----------------------------------------------- | --------------------------------------------------- |
-| `POST /roles`, `DELETE /roles/:id`              | Creates (`name`, `administrator`) or deletes a role |
-| `PUT /roles/:id/permissions/:table/:action`     | Grants, with `filter` and `fields` if wanted        |
-| `DELETE /roles/:id/permissions/:table/:action`  | Takes it away                                       |
-| `PUT /users/:id/role`, `DELETE /users/:id/role` | Gives (from `roleId`) or removes the role           |
+| Path                                            | What it does                                           |
+| ----------------------------------------------- | ------------------------------------------------------ |
+| `POST /roles`, `DELETE /roles/:id`              | Creates (`name`, `is_administrator`) or deletes a role |
+| `PUT /roles/:id/permissions/:table/:action`     | Grants, with `filter` and `fields` if wanted           |
+| `DELETE /roles/:id/permissions/:table/:action`  | Takes it away                                          |
+| `PUT /users/:id/role`, `DELETE /users/:id/role` | Gives (from `roleId`) or removes the role              |
 
 `filter` chooses the records a role reaches, and `{ "$user": "id" }` stands for the caller. `fields` lists the columns it may read or write besides `id`. Without them a permission covers every record or column.
 

@@ -71,7 +71,7 @@ describe.skipIf(url === undefined)('start', () => {
   it('refuses a database that lacks a migration, and creates nothing in it', async () => {
     const services = createServices(createPostgresAdapter(database.url));
 
-    await expect(services.start()).rejects.toThrow('001-system-tables, 002-users, 003-roles');
+    await expect(services.start()).rejects.toThrow('001-baseline');
 
     const adapter = createPostgresAdapter(database.url);
     await expect(adapter.pendingMigrations()).resolves.toHaveLength(8);
@@ -114,7 +114,7 @@ describe.skipIf(url === undefined)('start with autoMigrate', () => {
     await own.start();
 
     expect(log).toHaveBeenCalledWith(
-      'applied: 001-system-tables, 002-users, 003-roles, 004-field-bounds, 005-float, 006-administrator-role, 007-content-fields, 008-endpoints',
+      'applied: 001-baseline, 002-schema-history-names, 003-boolean-column-names, 004-field-options, 005-token-and-link-names, 006-schema-change-relations, 007-record-times, 008-table-labels',
     );
     await expect(own.definitions.getTable(administrator, 'sys_users')).resolves.toBeDefined();
     await own.close();
@@ -128,7 +128,7 @@ describe.skipIf(url === undefined)('start with autoMigrate', () => {
 
     expect(log.mock.calls).toEqual([
       [
-        'applied: 001-system-tables, 002-users, 003-roles, 004-field-bounds, 005-float, 006-administrator-role, 007-content-fields, 008-endpoints',
+        'applied: 001-baseline, 002-schema-history-names, 003-boolean-column-names, 004-field-options, 005-token-and-link-names, 006-schema-change-relations, 007-record-times, 008-table-labels',
       ],
     ]);
     await Promise.all(both.map((own) => own.close()));
@@ -162,7 +162,7 @@ describe.skipIf(url === undefined)('hooks a module registers', () => {
   async function started() {
     const services = createServices(adapter, { sessionDays: 7, modules: [notes] });
     await services.start();
-    const columns = [{ name: 'title', type: 'string', nullable: false }] as const;
+    const columns = [{ name: 'title', type: 'string', is_nullable: false }] as const;
     const plan = await services.changes.plan(administrator, [
       { kind: 'create_table', table: 'note', columns: [...columns] },
     ]);

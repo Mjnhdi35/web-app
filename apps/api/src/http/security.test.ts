@@ -10,7 +10,7 @@ import { createServices } from '../services.ts';
 const url = process.env['DATABASE_URL'];
 const adminToken = 'test-token-that-is-long-enough-0123';
 const hostile = 'a"; DROP TABLE sys_tables; --';
-const column = (name: string) => ({ name, type: 'string', nullable: true });
+const column = (name: string) => ({ name, type: 'string', is_nullable: true });
 
 // Needs a real PostgreSQL.
 describe.skipIf(url === undefined)('security', () => {

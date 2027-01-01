@@ -1,5 +1,14 @@
 /** Endpoints defined at run time (ADR 0014). */
-import { z } from '@web-app/validation';
+import {
+  endpointMethods,
+  sysEndpointMethod,
+  z,
+  type SysEndpoint,
+  type SysEndpointField,
+  type SysEndpointMethod,
+  type SysEndpointRole,
+} from '@web-app/validation';
+import { changedNow, createdNow } from '../schema/system-records.ts';
 import type { Adapter, SchemaReader } from '../database/adapter.ts';
 import { SchemaError, ValidationError } from '../errors.ts';
 import { Registry } from '../kernel/registry.ts';
@@ -28,7 +37,7 @@ import {
 import { equals, parse, tableOf, USERS } from '../security/identity.ts';
 import { byColumnId, checkedFilter } from './role.ts';
 
-export const endpointMethods = ['get', 'post', 'patch', 'delete'] as const;
+export { endpointMethods };
 export type EndpointMethod = (typeof endpointMethods)[number];
 
 const actionOf: Readonly<Record<EndpointMethod, Action>> = {
@@ -47,7 +56,7 @@ const newEndpoint = z.strictObject({
   description: z.string().max(1000).optional(),
 });
 const newMethod = z.strictObject({
-  public: z.boolean(),
+  is_public: z.boolean(),
   roles: z.array(z.int()).max(100).optional(),
   fields: z.array(z.string()).max(1000).optional(),
   filter: z.unknown().optional(),
@@ -57,7 +66,7 @@ const methodName = z.enum(endpointMethods);
 /** One method as a caller may use it. */
 export interface Published {
   readonly method: EndpointMethod;
-  readonly isPublic: boolean;
+  readonly is_public: boolean;
   /** `id` and the listed fields. */
   readonly columns: readonly ColumnModel[];
 }
@@ -81,16 +90,14 @@ export interface Call {
 interface Method {
   readonly id: number;
   readonly method: EndpointMethod;
-  readonly isPublic: boolean;
+  readonly is_public: boolean;
   readonly filter: unknown;
 }
 
-const methodOf = (row: Row): Method => ({
-  id: Number(row['id']),
-  method: methodName.parse(row['method']),
-  isPublic: row['is_public'] === true,
-  filter: row['filter'] ?? null,
-});
+const methodOf = (row: Row): Method => {
+  const { id, method, is_public, filter } = sysEndpointMethod.parse(row);
+  return { id, method, is_public, filter: filter ?? null };
+};
 
 const missingRecord = () => new SchemaError('no record with that id', 'not_found');
 
@@ -112,7 +119,7 @@ async function allows(
   method: Method,
   caller: Caller | undefined,
 ): Promise<boolean> {
-  if (method.isPublic) return true;
+  if (method.is_public) return true;
   if (caller === undefined) return false;
   if (isAdministrator(caller)) return true;
   const role = await roleOf(reader, caller);
@@ -162,7 +169,8 @@ export class EndpointService {
         name: given.name,
         table_id: Number(table['id']),
         description: given.description ?? null,
-      }),
+        ...createdNow(),
+      } satisfies Omit<SysEndpoint, 'id'>),
     );
   }
 
@@ -179,10 +187,10 @@ export class EndpointService {
   async setMethod(caller: Caller, name: string, method: string, input: unknown): Promise<void> {
     requireAdministrator(caller);
     const wanted = parse(methodName, method, `one of ${endpointMethods.join(', ')}`);
-    const given = parse(newMethod, input, 'public and, if wanted, roles, fields and filter');
+    const given = parse(newMethod, input, 'is_public and, if wanted, roles, fields and filter');
     const refuse = (message: string) => new ValidationError([], message);
     const roles = [...new Set(given.roles ?? [])];
-    if (given.public) {
+    if (given.is_public) {
       if (!publicMethods.has(wanted)) throw refuse('only get and post may be public');
       if (roles.length > 0) throw refuse('a public method lists no roles');
       if (JSON.stringify(given.filter ?? null).includes('"$user"')) {
@@ -204,7 +212,7 @@ export class EndpointService {
     });
     if (wanted === 'post') {
       const unfillable = definition.columns.find(
-        (c) => !c.identity && !c.nullable && c.default === null && !names.includes(c.name),
+        (c) => !c.identity && !c.is_nullable && c.default === null && !names.includes(c.name),
       );
       if (unfillable !== undefined)
         throw refuse(`post must list ${unfillable.name}: it is required`);
@@ -222,21 +230,29 @@ export class EndpointService {
     const methods = await this.#tableOf(ENDPOINT_METHODS);
     const methodFields = await this.#tableOf(ENDPOINT_FIELDS);
     const methodRoles = await this.#tableOf(ENDPOINT_ROLES);
+    const endpoints = await this.#tableOf(ENDPOINTS);
     await this.#adapter.writeRecords(async (writer) => {
       await writer.delete(methods, this.#one(endpoint, wanted));
       const id = await writer.insert(methods, {
         endpoint_id: endpoint,
         method: wanted,
-        is_public: given.public,
+        is_public: given.is_public,
         filter,
-      });
+      } satisfies Omit<SysEndpointMethod, 'id'>);
       // The id is always readable, so it needs no record.
       for (const field of fieldIds.filter((field) => field !== ID_FIELD)) {
-        await writer.insert(methodFields, { endpoint_method_id: id, field_id: field });
+        await writer.insert(methodFields, {
+          endpoint_method_id: id,
+          field_id: field,
+        } satisfies Omit<SysEndpointField, 'id'>);
       }
       for (const role of roles) {
-        await writer.insert(methodRoles, { endpoint_method_id: id, role_id: role });
+        await writer.insert(methodRoles, {
+          endpoint_method_id: id,
+          role_id: role,
+        } satisfies Omit<SysEndpointRole, 'id'>);
       }
+      await writer.update(endpoints, equals('id', endpoint), changedNow());
     });
   }
 
@@ -245,9 +261,12 @@ export class EndpointService {
     const wanted = parse(methodName, method, `one of ${endpointMethods.join(', ')}`);
     const { endpoint } = await this.#endpoint(name);
     const methods = await this.#tableOf(ENDPOINT_METHODS);
-    const removed = await this.#adapter.writeRecords((writer) =>
-      writer.delete(methods, this.#one(endpoint, wanted)),
-    );
+    const endpoints = await this.#tableOf(ENDPOINTS);
+    const removed = await this.#adapter.writeRecords(async (writer) => {
+      const ids = await writer.delete(methods, this.#one(endpoint, wanted));
+      if (ids.length > 0) await writer.update(endpoints, equals('id', endpoint), changedNow());
+      return ids;
+    });
     if (removed.length === 0) throw new SchemaError('the endpoint lacks that method', 'not_found');
   }
 
@@ -304,7 +323,7 @@ export class EndpointService {
           );
           own.push({
             method: method.method,
-            isPublic: method.isPublic,
+            is_public: method.is_public,
             columns: definition.columns.filter((c) => c.identity || shown.has(c.name)),
           });
         }

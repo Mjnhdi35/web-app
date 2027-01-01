@@ -8,10 +8,10 @@ const field = (type: Field['type'], extra: Partial<Field> = {}): Field => ({
   length: null,
   precision: null,
   scale: null,
-  nullable: false,
+  is_nullable: false,
   default: null,
   identity: false,
-  unique: false,
+  is_unique: false,
   ...extra,
 });
 
@@ -59,7 +59,7 @@ describe('one value', () => {
 
   it.each([null, ''])('takes %j as empty only where the field may be empty', (input) => {
     expect(readInput(field('integer'), input)).toEqual({ ok: false, message: 'may not be empty' });
-    expect(readInput(field('integer', { nullable: true }), input)).toEqual({
+    expect(readInput(field('integer', { is_nullable: true }), input)).toEqual({
       ok: true,
       value: null,
     });
@@ -78,8 +78,8 @@ describe('a record', () => {
     field('integer', { name: 'id', identity: true }),
     field('string', { name: 'name' }),
     field('integer', { name: 'stock', default: 0 }),
-    field('string', { name: 'secret', hidden: true }),
-    field('integer', { name: 'shop_id', nullable: true }),
+    field('string', { name: 'secret', is_hidden: true }),
+    field('integer', { name: 'shop_id', is_nullable: true }),
   ];
   const product = table(columns, [
     { kind: 'many_to_one', name: 'shop', target: 'shop', column: 'shop_id' },
@@ -143,7 +143,7 @@ describe('the settings of a content field', () => {
       field('string', { name: 'status', choices: ['a'] }),
       field('time', { name: 'at' }),
       field('string', { name: 'body', widget: 'textarea' }),
-      field('datetime', { name: 'created_at', auto: 'created_at', nullable: true }),
+      field('datetime', { name: 'created_at', auto: 'created_at', is_nullable: true }),
     ];
     const post = table(columns);
     expect(editableFields(post).map((f) => inputKind(f, post))).toEqual([

@@ -9,7 +9,7 @@ const column = (
   name: string,
   type: 'string' | 'text' | 'integer' | 'datetime' | 'time',
   extra: object = {},
-) => ({ name, type, nullable: true, ...extra });
+) => ({ name, type, is_nullable: true, ...extra });
 
 const post: SchemaChange = {
   kind: 'create_table',
@@ -150,7 +150,7 @@ describe.skipIf(url === undefined)('content fields', () => {
     ['auto with another type', column('x', 'string', { auto: 'created_at' }), 'needs the type'],
     [
       'auto that must be filled',
-      column('x', 'datetime', { auto: 'created_at', nullable: false }),
+      column('x', 'datetime', { auto: 'created_at', is_nullable: false }),
       'must be nullable',
     ],
   ])('refuses %s', async (_case, wanted, message) => {

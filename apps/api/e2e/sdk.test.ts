@@ -66,7 +66,7 @@ describe.skipIf(url === undefined)('the SDK', () => {
 
   it('reads every answer it declares', async () => {
     const admin = createClient({ baseUrl, token: adminToken });
-    const column = { name: 'title', type: 'string', nullable: false };
+    const column = { name: 'title', type: 'string', is_nullable: false };
     const plan = await admin.schema.plan([
       { kind: 'create_table', table: 'product', columns: [column] },
     ]);
@@ -102,8 +102,8 @@ describe.skipIf(url === undefined)('the SDK', () => {
     await expect(user.auth.me()).rejects.toMatchObject({ status: 401 });
 
     await admin.endpoints.create({ name: 'products', table: 'product' });
-    await admin.endpoints.setMethod('products', 'get', { public: true, fields: ['title'] });
-    await admin.endpoints.setMethod('products', 'post', { public: true, fields: ['title'] });
+    await admin.endpoints.setMethod('products', 'get', { is_public: true, fields: ['title'] });
+    await admin.endpoints.setMethod('products', 'post', { is_public: true, fields: ['title'] });
     const stranger = createClient({ baseUrl }).endpoint('products');
     const made = await stranger.create({ title: 'open' });
     await expect(stranger.get(made)).resolves.toEqual({ id: made, title: 'open' });
@@ -114,7 +114,7 @@ describe.skipIf(url === undefined)('the SDK', () => {
 
     await admin.roles.revoke(roleId, 'product', 'read');
     await admin.users.removeRole(userId);
-    await admin.users.update(userId, { disabled: true });
+    await admin.users.update(userId, { is_disabled: true });
     await admin.roles.remove(roleId);
   });
 });

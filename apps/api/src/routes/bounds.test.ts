@@ -8,7 +8,7 @@ const url = process.env['DATABASE_URL'];
 const column = (name: string, type: 'integer' | 'decimal' | 'string', extra: object = {}) => ({
   name,
   type,
-  nullable: true,
+  is_nullable: true,
   ...extra,
 });
 

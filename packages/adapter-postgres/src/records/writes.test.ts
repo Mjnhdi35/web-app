@@ -21,23 +21,23 @@ const shop: SchemaChange[] = [
     kind: 'create_table',
     table: 'product',
     columns: [
-      { name: 'title', type: 'string', length: 10, nullable: false },
-      { name: 'price', type: 'decimal', precision: 8, scale: 2, nullable: true },
-      { name: 'tags', type: 'json', nullable: true },
+      { name: 'title', type: 'string', length: 10, is_nullable: false },
+      { name: 'price', type: 'decimal', precision: 8, scale: 2, is_nullable: true },
+      { name: 'tags', type: 'json', is_nullable: true },
     ],
   },
   {
     kind: 'create_table',
     table: 'order',
-    columns: [{ name: 'status', type: 'string', nullable: false, default: 'new' }],
+    columns: [{ name: 'status', type: 'string', is_nullable: false, default: 'new' }],
   },
   {
     kind: 'create_table',
     table: 'order_item',
     columns: [
-      { name: 'order_id', type: 'integer', nullable: false },
-      { name: 'product_id', type: 'integer', nullable: false },
-      { name: 'quantity', type: 'integer', nullable: false },
+      { name: 'order_id', type: 'integer', is_nullable: false },
+      { name: 'product_id', type: 'integer', is_nullable: false },
+      { name: 'quantity', type: 'integer', is_nullable: false },
     ],
   },
   {

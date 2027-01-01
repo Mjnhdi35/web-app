@@ -7,6 +7,7 @@ import { ModelForm } from '@web-app/ui/components/model-form';
 import { tableFields, tableTexts } from '../lib/table-form';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
+import { useReferences } from '../hooks/use-references';
 import { api } from '../lib/client';
 
 export function RecordForm({
@@ -22,14 +23,22 @@ export function RecordForm({
   const router = useRouter();
   const cache = useQueryClient();
   const path = `/content/${encodeURIComponent(definition.name)}`;
-  const title = id === undefined ? `New ${definition.name}` : `${definition.name} ${String(id)}`;
+  const called = definition.label ?? definition.name;
+  const title = id === undefined ? `New ${called}` : `${called} ${String(id)}`;
+  const { references, pending, failure } = useReferences(definition);
+  if (pending) return <p>Loading</p>;
 
   return (
     <div className="grid gap-4">
       <h1 className="text-lg font-semibold">{title}</h1>
+      {failure !== undefined && (
+        <p role="alert" className="text-sm text-destructive">
+          {failure}
+        </p>
+      )}
       <ModelForm
         title={title}
-        fields={tableFields(definition, { creating: id === undefined })}
+        fields={tableFields(definition, { creating: id === undefined, references })}
         initial={record === undefined ? undefined : tableTexts(definition, record)}
         onSubmit={async (values) => {
           if (id === undefined) {

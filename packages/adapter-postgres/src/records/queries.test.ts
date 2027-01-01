@@ -33,24 +33,24 @@ const shop: SchemaChange[] = [
   {
     kind: 'create_table',
     table: 'product',
-    columns: [{ name: 'title', type: 'string', nullable: false }],
+    columns: [{ name: 'title', type: 'string', is_nullable: false }],
   },
   {
     kind: 'create_table',
     table: 'order',
     columns: [
-      { name: 'status', type: 'string', nullable: false },
-      { name: 'total', type: 'decimal', precision: 8, scale: 2, nullable: false },
-      { name: 'day', type: 'date', nullable: false },
-      { name: 'placed_at', type: 'datetime', nullable: false },
+      { name: 'status', type: 'string', is_nullable: false },
+      { name: 'total', type: 'decimal', precision: 8, scale: 2, is_nullable: false },
+      { name: 'day', type: 'date', is_nullable: false },
+      { name: 'placed_at', type: 'datetime', is_nullable: false },
     ],
   },
   {
     kind: 'create_table',
     table: 'order_item',
     columns: [
-      { name: 'order_id', type: 'integer', nullable: false },
-      { name: 'product_id', type: 'integer', nullable: false },
+      { name: 'order_id', type: 'integer', is_nullable: false },
+      { name: 'product_id', type: 'integer', is_nullable: false },
     ],
   },
   relation('order_item', 'order_id', 'order', 'order', 'items'),

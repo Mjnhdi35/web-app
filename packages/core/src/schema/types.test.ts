@@ -32,27 +32,37 @@ describe('parseSchema', () => {
 
   it('describes every system table and column', () => {
     expect(Object.fromEntries(tables.map((table) => [table.name, columnsOf(table.name)]))).toEqual({
-      sys_tables: ['id', 'name', 'description', 'version', 'is_system'],
+      sys_tables: [
+        'id',
+        'name',
+        'description',
+        'version',
+        'is_system',
+        'created_at',
+        'updated_at',
+        'label',
+        'display_field_id',
+      ],
       sys_fields: [
         'id',
         'table_id',
         'name',
         'position',
         'type',
-        'nullable',
+        'is_nullable',
         'is_unique',
         'is_indexed',
         'is_system',
-        'hidden',
+        'is_hidden',
         'description',
+        'options',
       ],
-      sys_field_options: ['id', 'field_id', 'key', 'value'],
       sys_relations: ['id', 'field_id', 'target_table_id', 'name', 'reverse_name', 'on_delete'],
-      sys_links: ['id', 'near_relation_id', 'far_relation_id', 'name'],
+      sys_many_to_many: ['id', 'source_relation_id', 'target_relation_id', 'name'],
       sys_indexes: ['id', 'table_id', 'is_unique'],
       sys_index_fields: ['id', 'index_id', 'field_id', 'position', 'descending'],
       sys_checks: ['id', 'table_id', 'condition'],
-      sys_changes: [
+      sys_schema_changes: [
         'id',
         'actor_id',
         'base_change_id',
@@ -62,7 +72,7 @@ describe('parseSchema', () => {
         'created_at',
         'finished_at',
       ],
-      sys_change_steps: [
+      sys_schema_change_steps: [
         'id',
         'change_id',
         'position',
@@ -72,21 +82,31 @@ describe('parseSchema', () => {
         'status',
         'error',
       ],
-      sys_roles: ['id', 'name', 'description', 'administrator'],
+      sys_roles: ['id', 'name', 'description', 'is_administrator', 'created_at', 'updated_at'],
       sys_users: [
         'id',
         'email',
         'password_hash',
-        'disabled',
+        'is_disabled',
         'role_id',
         'failed_sign_ins',
         'locked_until',
+        'created_at',
+        'updated_at',
       ],
       sys_sessions: ['id', 'user_id', 'token_digest', 'expires_at'],
-      sys_tokens: ['id', 'user_id', 'name', 'token_digest', 'expires_at'],
+      sys_api_tokens: [
+        'id',
+        'user_id',
+        'name',
+        'token_digest',
+        'expires_at',
+        'created_at',
+        'updated_at',
+      ],
       sys_permissions: ['id', 'role_id', 'table_id', 'action', 'filter', 'all_fields'],
       sys_permission_fields: ['id', 'permission_id', 'field_id'],
-      sys_endpoints: ['id', 'name', 'table_id', 'description'],
+      sys_endpoints: ['id', 'name', 'table_id', 'description', 'created_at', 'updated_at'],
       sys_endpoint_methods: ['id', 'endpoint_id', 'method', 'is_public', 'filter'],
       sys_endpoint_fields: ['id', 'endpoint_method_id', 'field_id'],
       sys_endpoint_roles: ['id', 'endpoint_method_id', 'role_id'],
@@ -114,18 +134,22 @@ describe('parseSchema', () => {
 
   it('hides the columns that hold secrets', () => {
     const hidden = tables.flatMap((table) =>
-      table.columns.filter((c) => c.hidden === true).map((c) => `${table.name}.${c.name}`),
+      table.columns.filter((c) => c.is_hidden === true).map((c) => `${table.name}.${c.name}`),
     );
     expect(hidden).toEqual([
       'sys_users.password_hash',
       'sys_sessions.token_digest',
-      'sys_tokens.token_digest',
+      'sys_api_tokens.token_digest',
     ]);
   });
 
   it.each([
     ['an unknown key', set('sys_tables', { id: 2 }, { colour: 'red' }), 'unknown key'],
-    ['a value of the wrong type', set('sys_fields', { id: 1 }, { nullable: 'no' }), 'nullable'],
+    [
+      'a value of the wrong type',
+      set('sys_fields', { id: 1 }, { is_nullable: 'no' }),
+      'is_nullable',
+    ],
     ['a missing value', set('sys_fields', { id: 1 }, { position: null }), 'position'],
     ['a string over its length', set('sys_tables', { id: 1 }, { name: 'a'.repeat(64) }), 'name'],
     ['an unsafe name', set('sys_fields', { id: 1 }, { name: 'a b' }), 'name'],
@@ -141,7 +165,8 @@ describe('parseSchema', () => {
       'missing',
     ],
     ['a duplicate value', set('sys_tables', { id: 2 }, { name: 'sys_tables' }), 'duplicate'],
-    ['a missing reference', set('sys_field_options', { id: 1 }, { field_id: 9999 }), 'missing'],
+    ['a missing reference', set('sys_relations', { id: 1 }, { field_id: 9999 }), 'missing'],
+    ['an unknown option', set('sys_fields', { id: 1 }, { options: { step: 1 } }), 'step'],
   ])('refuses %s', (_case, records, message) => {
     expect(() => parseSchema(records)).toThrow(message);
   });

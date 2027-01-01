@@ -1,7 +1,6 @@
 import {
   buildTable,
   CHECKS,
-  FIELD_OPTIONS,
   FIELDS,
   INDEX_FIELDS,
   INDEXES,
@@ -49,8 +48,8 @@ export async function loadTable(db: Knex, name: string): Promise<TableDefinition
   const indexes = await where(INDEXES, 'table_id', [table['id']]);
   const relations = await where(RELATIONS, 'field_id', fieldIds);
   const incoming = await where(RELATIONS, 'target_table_id', [table['id']]);
-  const links = await where(LINKS, 'near_relation_id', valuesOf(incoming, 'id'));
-  const farRelations = await where(RELATIONS, 'id', valuesOf(links, 'far_relation_id'));
+  const links = await where(LINKS, 'source_relation_id', valuesOf(incoming, 'id'));
+  const farRelations = await where(RELATIONS, 'id', valuesOf(links, 'target_relation_id'));
   const otherFields = await where(
     FIELDS,
     'id',
@@ -65,7 +64,6 @@ export async function loadTable(db: Knex, name: string): Promise<TableDefinition
   return buildTable({
     table,
     fields,
-    options: await where(FIELD_OPTIONS, 'field_id', fieldIds),
     relations,
     incoming,
     links,

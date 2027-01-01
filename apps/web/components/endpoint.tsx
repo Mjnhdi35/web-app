@@ -6,6 +6,14 @@ import { Button } from '@web-app/ui/components/button';
 import { DataTable, textColumn, type Row } from '@web-app/ui/components/data-table';
 import { ModelForm } from '@web-app/ui/components/model-form';
 import type { Read } from '@web-app/ui/lib/form-model';
+import {
+  sysEndpoint,
+  sysEndpointField,
+  sysEndpointMethod,
+  sysEndpointRole,
+  sysField,
+  sysRole,
+} from '@web-app/validation';
 import { useAction } from '../hooks/use-action';
 import { useRows } from '../hooks/use-rows';
 import { api } from '../lib/client';
@@ -26,13 +34,17 @@ function json(text: string): Read {
 const methodOf = (value: unknown) => methods.find((method) => method === value);
 
 export function Endpoint({ name }: { readonly name: string }) {
-  const endpoint = useRows('sys_endpoints', { column: 'name', op: 'eq', value: name });
-  const id = Number(endpoint.data?.[0]?.['id'] ?? 0);
-  const defined = useRows('sys_endpoint_methods', { column: 'endpoint_id', op: 'eq', value: id });
-  const listed = useRows('sys_endpoint_fields');
-  const granted = useRows('sys_endpoint_roles');
-  const fields = useRows('sys_fields');
-  const roles = useRows('sys_roles');
+  const endpoint = useRows('sys_endpoints', sysEndpoint, { column: 'name', op: 'eq', value: name });
+  const id = endpoint.data?.[0]?.id ?? 0;
+  const defined = useRows('sys_endpoint_methods', sysEndpointMethod, {
+    column: 'endpoint_id',
+    op: 'eq',
+    value: id,
+  });
+  const listed = useRows('sys_endpoint_fields', sysEndpointField);
+  const granted = useRows('sys_endpoint_roles', sysEndpointRole);
+  const fields = useRows('sys_fields', sysField);
+  const roles = useRows('sys_roles', sysRole);
   const action = useAction();
   const cache = useQueryClient();
 
@@ -98,7 +110,7 @@ export function Endpoint({ name }: { readonly name: string }) {
             options: methods.map((value) => ({ value, label: value })),
           },
           {
-            name: 'public',
+            name: 'is_public',
             label: 'Public',
             control: 'checkbox',
             help: 'Anyone may call it without signing in. Only get and post.',
@@ -110,7 +122,7 @@ export function Endpoint({ name }: { readonly name: string }) {
             help: 'Role names separated by commas.',
             read: (text) => {
               const found = split(text).map(
-                (role) => roles.data?.find((item) => item['name'] === role)?.['id'],
+                (role) => roles.data?.find((item) => item.name === role)?.id,
               );
               return found.includes(undefined)
                 ? { ok: false, message: 'no role with that name' }
@@ -132,10 +144,10 @@ export function Endpoint({ name }: { readonly name: string }) {
             read: json,
           },
         ]}
-        onSubmit={async ({ method, public: open, ...input }) => {
+        onSubmit={async ({ method, is_public: open, ...input }) => {
           const wanted = methodOf(method);
           if (wanted === undefined) return;
-          await api.endpoints.setMethod(name, wanted, { ...input, public: open === true });
+          await api.endpoints.setMethod(name, wanted, { ...input, is_public: open === true });
           await cache.invalidateQueries();
         }}
       />
