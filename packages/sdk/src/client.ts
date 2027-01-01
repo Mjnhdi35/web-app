@@ -28,7 +28,7 @@ export type EndpointMethod = 'get' | 'post' | 'patch' | 'delete';
 
 export interface MethodInput {
   /** Without a token; only `get` and `post` may be. */
-  readonly public: boolean;
+  readonly is_public: boolean;
   readonly roles?: readonly number[];
   readonly fields?: readonly string[];
   readonly filter?: unknown;
@@ -166,7 +166,7 @@ export function createClient({ baseUrl, token, fetch: send = fetch }: ClientOpti
         id: number,
         input: {
           readonly password?: string;
-          readonly disabled?: boolean;
+          readonly is_disabled?: boolean;
           readonly fields?: Readonly<Record<string, unknown>>;
         },
       ) => run('PATCH', `/users/${segment(id)}`, input),
@@ -210,7 +210,7 @@ export function createClient({ baseUrl, token, fetch: send = fetch }: ClientOpti
       create: async (input: {
         readonly name: string;
         readonly description?: string;
-        readonly administrator?: boolean;
+        readonly is_administrator?: boolean;
       }) => (await read(answers.createdId, 'POST', '/roles', input)).id,
       remove: async (id: number) => run('DELETE', `/roles/${segment(id)}`),
       grant: async (role: number, table: string, action: string, input: GrantInput = {}) =>

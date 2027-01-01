@@ -24,7 +24,9 @@ const types: readonly Field['type'][] = [
   'json',
 ];
 
-const columns = ['name', 'label', 'type', 'nullable', 'unique', 'description'].map(textColumn);
+const columns = ['name', 'label', 'type', 'is_nullable', 'is_unique', 'description'].map(
+  textColumn,
+);
 
 const options = (values: readonly string[]) => values.map((value) => ({ value, label: value }));
 
@@ -62,7 +64,7 @@ export function TableModel({ name }: { readonly name: string }) {
         columns={columns}
         rows={rows}
         actions={(row) =>
-          row['identity'] === true || row['system'] === true ? null : (
+          row['identity'] === true || row['is_system'] === true ? null : (
             <Button
               variant="ghost"
               aria-label={`Delete field ${String(row['name'])}`}
@@ -88,8 +90,8 @@ export function TableModel({ name }: { readonly name: string }) {
             required: true,
             options: types.map((type) => ({ value: type, label: type })),
           },
-          { name: 'nullable', label: 'May be empty', control: 'checkbox' },
-          { name: 'unique', label: 'Unique', control: 'checkbox' },
+          { name: 'is_nullable', label: 'May be empty', control: 'checkbox' },
+          { name: 'is_unique', label: 'Unique', control: 'checkbox' },
           { name: 'label', label: 'Label', control: 'text' },
           {
             name: 'format',
@@ -120,9 +122,9 @@ export function TableModel({ name }: { readonly name: string }) {
           },
         ]}
         onSubmit={(column) => {
-          const nullable = column['auto'] !== undefined || column['nullable'] === true;
+          const is_nullable = column['auto'] !== undefined || column['is_nullable'] === true;
           return plan.propose([
-            { kind: 'add_column', table: name, column: { ...column, nullable } },
+            { kind: 'add_column', table: name, column: { ...column, is_nullable } },
           ]);
         }}
       />

@@ -13,7 +13,7 @@ const adminToken = 'test-token-that-is-long-enough-0123';
 const column = (name: string, type: string, extra: object = {}) => ({
   name,
   type,
-  nullable: true,
+  is_nullable: true,
   ...extra,
 });
 const relation = (column: string, target: string, name: string, extra: object = {}) => ({
@@ -213,7 +213,9 @@ describe.skipIf(url === undefined)('data API', () => {
   it('U4 and U5: refuses rules that the records break', async () => {
     await create('product', [{ title: null }, { title: 'tea' }]);
     const alter = { kind: 'alter_column', table: 'product', column: 'title' };
-    await expect(change([{ ...alter, nullable: false }])).resolves.toMatchObject({ status: 400 });
+    await expect(change([{ ...alter, is_nullable: false }])).resolves.toMatchObject({
+      status: 400,
+    });
     await expect(change([{ ...alter, type: 'integer' }])).resolves.toMatchObject({ status: 400 });
   });
 
@@ -235,14 +237,13 @@ describe.skipIf(url === undefined)('data API', () => {
     await expect(list('sys_fields', { limit: 1 })).resolves.toMatchObject({ status: 200 });
     for (const name of [
       'sys_fields',
-      'sys_field_options',
       'sys_relations',
-      'sys_links',
+      'sys_many_to_many',
       'sys_indexes',
       'sys_index_fields',
       'sys_checks',
-      'sys_changes',
-      'sys_change_steps',
+      'sys_schema_changes',
+      'sys_schema_change_steps',
     ]) {
       await expect(call('GET', `/data/${name}`)).resolves.toMatchObject({ status: 200 });
     }

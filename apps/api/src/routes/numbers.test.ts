@@ -18,9 +18,9 @@ describe.skipIf(url === undefined)('number fields', () => {
       kind: 'create_table',
       table: 'measure',
       columns: [
-        { name: 'ratio', type: 'float', nullable: true },
-        { name: 'money', type: 'decimal', precision: 30, scale: 10, nullable: true },
-        { name: 'percent', type: 'decimal', scale: 2, precision: 5, nullable: true, max: 100 },
+        { name: 'ratio', type: 'float', is_nullable: true },
+        { name: 'money', type: 'decimal', precision: 30, scale: 10, is_nullable: true },
+        { name: 'percent', type: 'decimal', scale: 2, precision: 5, is_nullable: true, max: 100 },
       ],
     });
   });
@@ -75,7 +75,7 @@ describe.skipIf(url === undefined)('number fields', () => {
     await change({
       kind: 'add_column',
       table: 'measure',
-      column: { name: 'count', type: 'integer', nullable: true },
+      column: { name: 'count', type: 'integer', is_nullable: true },
     });
     await create({ count: 3 });
 

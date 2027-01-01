@@ -106,7 +106,7 @@ export function problems(
     else if (column.auto !== undefined) report(field, 'is set by the server');
     else if (field === parentColumn) report(field, 'is set by the relation');
     else if (value === null) {
-      if (!column.nullable) report(field, 'may not be empty');
+      if (!column.is_nullable) report(field, 'may not be empty');
     } else if (!fits(column, value)) {
       const limit = column.length === null ? '' : ` of at most ${String(column.length)} characters`;
       report(field, `must be of type ${column.type}${limit}`);
@@ -117,7 +117,7 @@ export function problems(
   }
   if (!partial) {
     for (const c of definition.columns) {
-      const supplied = c.identity || c.nullable || c.default !== null || c.name === parentColumn;
+      const supplied = c.identity || c.is_nullable || c.default !== null || c.name === parentColumn;
       if (!supplied && values[c.name] === undefined) report(c.name, 'is required');
     }
   }

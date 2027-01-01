@@ -26,6 +26,8 @@ export interface SchemaReader {
   loadTable(name: string): Promise<TableDefinition | undefined>;
   /** Records in the order of their id. */
   find(table: string, where: Where): Promise<Row[]>;
+  /** The record with the highest id among those that match. */
+  latest(table: string, where: Where): Promise<Row | undefined>;
   /** All records, or those that hold a value in the column. */
   countRows(table: string, column?: string): Promise<number>;
   /** Records beyond the first that repeat the values of the columns. */

@@ -5,6 +5,7 @@ import { Button } from '@web-app/ui/components/button';
 import { DataTable, textColumn, type Row } from '@web-app/ui/components/data-table';
 import { ModelForm } from '@web-app/ui/components/model-form';
 import type { Read } from '@web-app/ui/lib/form-model';
+import { sysPermission, sysRole, sysTable } from '@web-app/validation';
 import { useAction } from '../hooks/use-action';
 import { useRows, useTableNames } from '../hooks/use-rows';
 import { api } from '../lib/client';
@@ -21,28 +22,30 @@ function json(text: string): Read {
 }
 
 export function Role({ id }: { readonly id: number }) {
-  const roles = useRows('sys_roles', { column: 'id', op: 'eq', value: id });
-  const permissions = useRows('sys_permissions', { column: 'role_id', op: 'eq', value: id });
-  const tables = useRows('sys_tables');
+  const roles = useRows('sys_roles', sysRole, { column: 'id', op: 'eq', value: id });
+  const permissions = useRows('sys_permissions', sysPermission, {
+    column: 'role_id',
+    op: 'eq',
+    value: id,
+  });
+  const tables = useRows('sys_tables', sysTable);
   const { names } = useTableNames();
   const action = useAction();
   const cache = useQueryClient();
 
-  const tableName = (row: Row) => {
-    const name = tables.data?.find((table) => table['id'] === row['table_id'])?.['name'];
-    return typeof name === 'string' ? name : '';
-  };
+  const tableName = (row: Row) =>
+    tables.data?.find((table) => table.id === row['table_id'])?.name ?? '';
   const columns = [
     { id: 'table', cell: tableName },
     textColumn('action'),
     textColumn('all_fields'),
     textColumn('filter'),
   ];
-  const name = roles.data?.[0]?.['name'];
+  const name = roles.data?.[0]?.name;
 
   return (
     <div className="grid gap-6">
-      <h1 className="text-lg font-semibold">Role {typeof name === 'string' ? name : String(id)}</h1>
+      <h1 className="text-lg font-semibold">Role {name ?? String(id)}</h1>
       {action.failure !== undefined && (
         <p role="alert" className="text-sm text-destructive">
           {action.failure}

@@ -15,13 +15,6 @@
       "is_system": true
     },
     {
-      "id": 3,
-      "name": "sys_field_options",
-      "description": "Settings only some types have",
-      "version": 0,
-      "is_system": true
-    },
-    {
       "id": 4,
       "name": "sys_relations",
       "description": "Foreign keys and the names they are read by",
@@ -30,7 +23,7 @@
     },
     {
       "id": 5,
-      "name": "sys_links",
+      "name": "sys_many_to_many",
       "description": "Many-to-many, over the two relations of a junction table",
       "version": 0,
       "is_system": true
@@ -58,14 +51,14 @@
     },
     {
       "id": 9,
-      "name": "sys_changes",
+      "name": "sys_schema_changes",
       "description": "Changes of definitions",
       "version": 0,
       "is_system": true
     },
     {
       "id": 10,
-      "name": "sys_change_steps",
+      "name": "sys_schema_change_steps",
       "description": "Steps of a change",
       "version": 0,
       "is_system": true
@@ -93,7 +86,7 @@
     },
     {
       "id": 14,
-      "name": "sys_tokens",
+      "name": "sys_api_tokens",
       "description": "Tokens of programs",
       "version": 0,
       "is_system": true
@@ -148,11 +141,14 @@
       "name": "name",
       "position": 1,
       "type": "string",
-      "nullable": false,
+      "is_nullable": false,
       "is_unique": true,
       "is_indexed": false,
       "is_system": true,
-      "hidden": false
+      "is_hidden": false,
+      "options": {
+        "length": 63
+      }
     },
     {
       "id": 2,
@@ -160,11 +156,12 @@
       "name": "description",
       "position": 2,
       "type": "text",
-      "nullable": true,
+      "is_nullable": true,
       "is_unique": false,
       "is_indexed": false,
       "is_system": true,
-      "hidden": false
+      "is_hidden": false,
+      "options": {}
     },
     {
       "id": 3,
@@ -172,11 +169,12 @@
       "name": "version",
       "position": 3,
       "type": "integer",
-      "nullable": false,
+      "is_nullable": false,
       "is_unique": false,
       "is_indexed": false,
       "is_system": true,
-      "hidden": false
+      "is_hidden": false,
+      "options": {}
     },
     {
       "id": 4,
@@ -184,11 +182,12 @@
       "name": "is_system",
       "position": 4,
       "type": "boolean",
-      "nullable": false,
+      "is_nullable": false,
       "is_unique": false,
       "is_indexed": false,
       "is_system": true,
-      "hidden": false
+      "is_hidden": false,
+      "options": {}
     },
     {
       "id": 5,
@@ -196,11 +195,12 @@
       "name": "table_id",
       "position": 1,
       "type": "integer",
-      "nullable": false,
+      "is_nullable": false,
       "is_unique": false,
       "is_indexed": false,
       "is_system": true,
-      "hidden": false
+      "is_hidden": false,
+      "options": {}
     },
     {
       "id": 6,
@@ -208,11 +208,14 @@
       "name": "name",
       "position": 2,
       "type": "string",
-      "nullable": false,
+      "is_nullable": false,
       "is_unique": false,
       "is_indexed": false,
       "is_system": true,
-      "hidden": false
+      "is_hidden": false,
+      "options": {
+        "length": 63
+      }
     },
     {
       "id": 7,
@@ -220,11 +223,12 @@
       "name": "position",
       "position": 3,
       "type": "integer",
-      "nullable": false,
+      "is_nullable": false,
       "is_unique": false,
       "is_indexed": false,
       "is_system": true,
-      "hidden": false
+      "is_hidden": false,
+      "options": {}
     },
     {
       "id": 8,
@@ -232,23 +236,27 @@
       "name": "type",
       "position": 4,
       "type": "string",
-      "nullable": false,
+      "is_nullable": false,
       "is_unique": false,
       "is_indexed": false,
       "is_system": true,
-      "hidden": false
+      "is_hidden": false,
+      "options": {
+        "length": 63
+      }
     },
     {
       "id": 9,
       "table_id": 2,
-      "name": "nullable",
+      "name": "is_nullable",
       "position": 5,
       "type": "boolean",
-      "nullable": false,
+      "is_nullable": false,
       "is_unique": false,
       "is_indexed": false,
       "is_system": true,
-      "hidden": false
+      "is_hidden": false,
+      "options": {}
     },
     {
       "id": 10,
@@ -256,11 +264,12 @@
       "name": "is_unique",
       "position": 6,
       "type": "boolean",
-      "nullable": false,
+      "is_nullable": false,
       "is_unique": false,
       "is_indexed": false,
       "is_system": true,
-      "hidden": false
+      "is_hidden": false,
+      "options": {}
     },
     {
       "id": 11,
@@ -268,11 +277,12 @@
       "name": "is_indexed",
       "position": 7,
       "type": "boolean",
-      "nullable": false,
+      "is_nullable": false,
       "is_unique": false,
       "is_indexed": false,
       "is_system": true,
-      "hidden": false
+      "is_hidden": false,
+      "options": {}
     },
     {
       "id": 12,
@@ -280,23 +290,25 @@
       "name": "is_system",
       "position": 8,
       "type": "boolean",
-      "nullable": false,
+      "is_nullable": false,
       "is_unique": false,
       "is_indexed": false,
       "is_system": true,
-      "hidden": false
+      "is_hidden": false,
+      "options": {}
     },
     {
       "id": 13,
       "table_id": 2,
-      "name": "hidden",
+      "name": "is_hidden",
       "position": 9,
       "type": "boolean",
-      "nullable": false,
+      "is_nullable": false,
       "is_unique": false,
       "is_indexed": false,
       "is_system": true,
-      "hidden": false
+      "is_hidden": false,
+      "options": {}
     },
     {
       "id": 14,
@@ -304,47 +316,12 @@
       "name": "description",
       "position": 10,
       "type": "text",
-      "nullable": true,
+      "is_nullable": true,
       "is_unique": false,
       "is_indexed": false,
       "is_system": true,
-      "hidden": false
-    },
-    {
-      "id": 15,
-      "table_id": 3,
-      "name": "field_id",
-      "position": 1,
-      "type": "integer",
-      "nullable": false,
-      "is_unique": false,
-      "is_indexed": false,
-      "is_system": true,
-      "hidden": false
-    },
-    {
-      "id": 16,
-      "table_id": 3,
-      "name": "key",
-      "position": 2,
-      "type": "string",
-      "nullable": false,
-      "is_unique": false,
-      "is_indexed": false,
-      "is_system": true,
-      "hidden": false
-    },
-    {
-      "id": 17,
-      "table_id": 3,
-      "name": "value",
-      "position": 3,
-      "type": "json",
-      "nullable": false,
-      "is_unique": false,
-      "is_indexed": false,
-      "is_system": true,
-      "hidden": false
+      "is_hidden": false,
+      "options": {}
     },
     {
       "id": 18,
@@ -352,11 +329,12 @@
       "name": "field_id",
       "position": 1,
       "type": "integer",
-      "nullable": false,
+      "is_nullable": false,
       "is_unique": true,
       "is_indexed": false,
       "is_system": true,
-      "hidden": false
+      "is_hidden": false,
+      "options": {}
     },
     {
       "id": 19,
@@ -364,11 +342,12 @@
       "name": "target_table_id",
       "position": 2,
       "type": "integer",
-      "nullable": false,
+      "is_nullable": false,
       "is_unique": false,
       "is_indexed": false,
       "is_system": true,
-      "hidden": false
+      "is_hidden": false,
+      "options": {}
     },
     {
       "id": 20,
@@ -376,11 +355,14 @@
       "name": "name",
       "position": 3,
       "type": "string",
-      "nullable": true,
+      "is_nullable": true,
       "is_unique": false,
       "is_indexed": false,
       "is_system": true,
-      "hidden": false
+      "is_hidden": false,
+      "options": {
+        "length": 63
+      }
     },
     {
       "id": 21,
@@ -388,11 +370,14 @@
       "name": "reverse_name",
       "position": 4,
       "type": "string",
-      "nullable": true,
+      "is_nullable": true,
       "is_unique": false,
       "is_indexed": false,
       "is_system": true,
-      "hidden": false
+      "is_hidden": false,
+      "options": {
+        "length": 63
+      }
     },
     {
       "id": 22,
@@ -400,35 +385,40 @@
       "name": "on_delete",
       "position": 5,
       "type": "string",
-      "nullable": false,
+      "is_nullable": false,
       "is_unique": false,
       "is_indexed": false,
       "is_system": true,
-      "hidden": false
+      "is_hidden": false,
+      "options": {
+        "length": 63
+      }
     },
     {
       "id": 23,
       "table_id": 5,
-      "name": "near_relation_id",
+      "name": "source_relation_id",
       "position": 1,
       "type": "integer",
-      "nullable": false,
+      "is_nullable": false,
       "is_unique": false,
       "is_indexed": false,
       "is_system": true,
-      "hidden": false
+      "is_hidden": false,
+      "options": {}
     },
     {
       "id": 24,
       "table_id": 5,
-      "name": "far_relation_id",
+      "name": "target_relation_id",
       "position": 2,
       "type": "integer",
-      "nullable": false,
+      "is_nullable": false,
       "is_unique": false,
       "is_indexed": true,
       "is_system": true,
-      "hidden": false
+      "is_hidden": false,
+      "options": {}
     },
     {
       "id": 25,
@@ -436,11 +426,14 @@
       "name": "name",
       "position": 3,
       "type": "string",
-      "nullable": false,
+      "is_nullable": false,
       "is_unique": false,
       "is_indexed": false,
       "is_system": true,
-      "hidden": false
+      "is_hidden": false,
+      "options": {
+        "length": 63
+      }
     },
     {
       "id": 26,
@@ -448,11 +441,12 @@
       "name": "table_id",
       "position": 1,
       "type": "integer",
-      "nullable": false,
+      "is_nullable": false,
       "is_unique": false,
       "is_indexed": true,
       "is_system": true,
-      "hidden": false
+      "is_hidden": false,
+      "options": {}
     },
     {
       "id": 27,
@@ -460,11 +454,12 @@
       "name": "is_unique",
       "position": 2,
       "type": "boolean",
-      "nullable": false,
+      "is_nullable": false,
       "is_unique": false,
       "is_indexed": false,
       "is_system": true,
-      "hidden": false
+      "is_hidden": false,
+      "options": {}
     },
     {
       "id": 28,
@@ -472,11 +467,12 @@
       "name": "index_id",
       "position": 1,
       "type": "integer",
-      "nullable": false,
+      "is_nullable": false,
       "is_unique": false,
       "is_indexed": false,
       "is_system": true,
-      "hidden": false
+      "is_hidden": false,
+      "options": {}
     },
     {
       "id": 29,
@@ -484,11 +480,12 @@
       "name": "field_id",
       "position": 2,
       "type": "integer",
-      "nullable": true,
+      "is_nullable": true,
       "is_unique": false,
       "is_indexed": true,
       "is_system": true,
-      "hidden": false
+      "is_hidden": false,
+      "options": {}
     },
     {
       "id": 30,
@@ -496,11 +493,12 @@
       "name": "position",
       "position": 3,
       "type": "integer",
-      "nullable": false,
+      "is_nullable": false,
       "is_unique": false,
       "is_indexed": false,
       "is_system": true,
-      "hidden": false
+      "is_hidden": false,
+      "options": {}
     },
     {
       "id": 31,
@@ -508,11 +506,12 @@
       "name": "descending",
       "position": 4,
       "type": "boolean",
-      "nullable": false,
+      "is_nullable": false,
       "is_unique": false,
       "is_indexed": false,
       "is_system": true,
-      "hidden": false
+      "is_hidden": false,
+      "options": {}
     },
     {
       "id": 32,
@@ -520,11 +519,12 @@
       "name": "table_id",
       "position": 1,
       "type": "integer",
-      "nullable": false,
+      "is_nullable": false,
       "is_unique": false,
       "is_indexed": true,
       "is_system": true,
-      "hidden": false
+      "is_hidden": false,
+      "options": {}
     },
     {
       "id": 33,
@@ -532,11 +532,12 @@
       "name": "condition",
       "position": 2,
       "type": "json",
-      "nullable": false,
+      "is_nullable": false,
       "is_unique": false,
       "is_indexed": false,
       "is_system": true,
-      "hidden": false
+      "is_hidden": false,
+      "options": {}
     },
     {
       "id": 34,
@@ -544,11 +545,12 @@
       "name": "actor_id",
       "position": 1,
       "type": "integer",
-      "nullable": true,
+      "is_nullable": true,
       "is_unique": false,
-      "is_indexed": false,
+      "is_indexed": true,
       "is_system": true,
-      "hidden": false
+      "is_hidden": false,
+      "options": {}
     },
     {
       "id": 35,
@@ -556,11 +558,12 @@
       "name": "base_change_id",
       "position": 2,
       "type": "integer",
-      "nullable": true,
+      "is_nullable": true,
       "is_unique": false,
-      "is_indexed": false,
+      "is_indexed": true,
       "is_system": true,
-      "hidden": false
+      "is_hidden": false,
+      "options": {}
     },
     {
       "id": 36,
@@ -568,11 +571,12 @@
       "name": "request",
       "position": 3,
       "type": "json",
-      "nullable": false,
+      "is_nullable": false,
       "is_unique": false,
       "is_indexed": false,
       "is_system": true,
-      "hidden": false
+      "is_hidden": false,
+      "options": {}
     },
     {
       "id": 37,
@@ -580,11 +584,14 @@
       "name": "status",
       "position": 4,
       "type": "string",
-      "nullable": false,
+      "is_nullable": false,
       "is_unique": false,
       "is_indexed": false,
       "is_system": true,
-      "hidden": false
+      "is_hidden": false,
+      "options": {
+        "length": 63
+      }
     },
     {
       "id": 38,
@@ -592,11 +599,12 @@
       "name": "error",
       "position": 5,
       "type": "text",
-      "nullable": true,
+      "is_nullable": true,
       "is_unique": false,
       "is_indexed": false,
       "is_system": true,
-      "hidden": false
+      "is_hidden": false,
+      "options": {}
     },
     {
       "id": 39,
@@ -604,11 +612,12 @@
       "name": "created_at",
       "position": 6,
       "type": "datetime",
-      "nullable": false,
+      "is_nullable": false,
       "is_unique": false,
       "is_indexed": false,
       "is_system": true,
-      "hidden": false
+      "is_hidden": false,
+      "options": {}
     },
     {
       "id": 40,
@@ -616,11 +625,12 @@
       "name": "finished_at",
       "position": 7,
       "type": "datetime",
-      "nullable": true,
+      "is_nullable": true,
       "is_unique": false,
       "is_indexed": false,
       "is_system": true,
-      "hidden": false
+      "is_hidden": false,
+      "options": {}
     },
     {
       "id": 41,
@@ -628,11 +638,12 @@
       "name": "change_id",
       "position": 1,
       "type": "integer",
-      "nullable": false,
+      "is_nullable": false,
       "is_unique": false,
       "is_indexed": false,
       "is_system": true,
-      "hidden": false
+      "is_hidden": false,
+      "options": {}
     },
     {
       "id": 42,
@@ -640,11 +651,12 @@
       "name": "position",
       "position": 2,
       "type": "integer",
-      "nullable": false,
+      "is_nullable": false,
       "is_unique": false,
       "is_indexed": false,
       "is_system": true,
-      "hidden": false
+      "is_hidden": false,
+      "options": {}
     },
     {
       "id": 43,
@@ -652,11 +664,12 @@
       "name": "operation",
       "position": 3,
       "type": "json",
-      "nullable": false,
+      "is_nullable": false,
       "is_unique": false,
       "is_indexed": false,
       "is_system": true,
-      "hidden": false
+      "is_hidden": false,
+      "options": {}
     },
     {
       "id": 44,
@@ -664,11 +677,14 @@
       "name": "cost",
       "position": 4,
       "type": "string",
-      "nullable": false,
+      "is_nullable": false,
       "is_unique": false,
       "is_indexed": false,
       "is_system": true,
-      "hidden": false
+      "is_hidden": false,
+      "options": {
+        "length": 63
+      }
     },
     {
       "id": 45,
@@ -676,11 +692,12 @@
       "name": "loses_data",
       "position": 5,
       "type": "boolean",
-      "nullable": false,
+      "is_nullable": false,
       "is_unique": false,
       "is_indexed": false,
       "is_system": true,
-      "hidden": false
+      "is_hidden": false,
+      "options": {}
     },
     {
       "id": 46,
@@ -688,11 +705,14 @@
       "name": "status",
       "position": 6,
       "type": "string",
-      "nullable": false,
+      "is_nullable": false,
       "is_unique": false,
       "is_indexed": false,
       "is_system": true,
-      "hidden": false
+      "is_hidden": false,
+      "options": {
+        "length": 63
+      }
     },
     {
       "id": 47,
@@ -700,11 +720,12 @@
       "name": "error",
       "position": 7,
       "type": "text",
-      "nullable": true,
+      "is_nullable": true,
       "is_unique": false,
       "is_indexed": false,
       "is_system": true,
-      "hidden": false
+      "is_hidden": false,
+      "options": {}
     },
     {
       "id": 48,
@@ -712,11 +733,14 @@
       "name": "name",
       "position": 1,
       "type": "string",
-      "nullable": false,
+      "is_nullable": false,
       "is_unique": true,
       "is_indexed": false,
       "is_system": true,
-      "hidden": false
+      "is_hidden": false,
+      "options": {
+        "length": 63
+      }
     },
     {
       "id": 49,
@@ -724,11 +748,12 @@
       "name": "description",
       "position": 2,
       "type": "text",
-      "nullable": true,
+      "is_nullable": true,
       "is_unique": false,
       "is_indexed": false,
       "is_system": true,
-      "hidden": false
+      "is_hidden": false,
+      "options": {}
     },
     {
       "id": 50,
@@ -736,11 +761,14 @@
       "name": "email",
       "position": 1,
       "type": "string",
-      "nullable": false,
+      "is_nullable": false,
       "is_unique": true,
       "is_indexed": false,
       "is_system": true,
-      "hidden": false
+      "is_hidden": false,
+      "options": {
+        "length": 254
+      }
     },
     {
       "id": 51,
@@ -748,23 +776,27 @@
       "name": "password_hash",
       "position": 2,
       "type": "string",
-      "nullable": false,
+      "is_nullable": false,
       "is_unique": false,
       "is_indexed": false,
       "is_system": true,
-      "hidden": true
+      "is_hidden": true,
+      "options": {
+        "length": 255
+      }
     },
     {
       "id": 52,
       "table_id": 12,
-      "name": "disabled",
+      "name": "is_disabled",
       "position": 3,
       "type": "boolean",
-      "nullable": false,
+      "is_nullable": false,
       "is_unique": false,
       "is_indexed": false,
       "is_system": true,
-      "hidden": false
+      "is_hidden": false,
+      "options": {}
     },
     {
       "id": 53,
@@ -772,11 +804,12 @@
       "name": "role_id",
       "position": 4,
       "type": "integer",
-      "nullable": true,
+      "is_nullable": true,
       "is_unique": false,
       "is_indexed": true,
       "is_system": true,
-      "hidden": false
+      "is_hidden": false,
+      "options": {}
     },
     {
       "id": 54,
@@ -784,11 +817,12 @@
       "name": "failed_sign_ins",
       "position": 5,
       "type": "integer",
-      "nullable": false,
+      "is_nullable": false,
       "is_unique": false,
       "is_indexed": false,
       "is_system": true,
-      "hidden": false
+      "is_hidden": false,
+      "options": {}
     },
     {
       "id": 55,
@@ -796,11 +830,12 @@
       "name": "locked_until",
       "position": 6,
       "type": "datetime",
-      "nullable": true,
+      "is_nullable": true,
       "is_unique": false,
       "is_indexed": false,
       "is_system": true,
-      "hidden": false
+      "is_hidden": false,
+      "options": {}
     },
     {
       "id": 56,
@@ -808,11 +843,12 @@
       "name": "user_id",
       "position": 1,
       "type": "integer",
-      "nullable": false,
+      "is_nullable": false,
       "is_unique": false,
       "is_indexed": true,
       "is_system": true,
-      "hidden": false
+      "is_hidden": false,
+      "options": {}
     },
     {
       "id": 57,
@@ -820,11 +856,14 @@
       "name": "token_digest",
       "position": 2,
       "type": "string",
-      "nullable": false,
+      "is_nullable": false,
       "is_unique": true,
       "is_indexed": false,
       "is_system": true,
-      "hidden": true
+      "is_hidden": true,
+      "options": {
+        "length": 64
+      }
     },
     {
       "id": 58,
@@ -832,11 +871,12 @@
       "name": "expires_at",
       "position": 3,
       "type": "datetime",
-      "nullable": false,
+      "is_nullable": false,
       "is_unique": false,
       "is_indexed": false,
       "is_system": true,
-      "hidden": false
+      "is_hidden": false,
+      "options": {}
     },
     {
       "id": 59,
@@ -844,11 +884,12 @@
       "name": "user_id",
       "position": 1,
       "type": "integer",
-      "nullable": false,
+      "is_nullable": false,
       "is_unique": false,
       "is_indexed": true,
       "is_system": true,
-      "hidden": false
+      "is_hidden": false,
+      "options": {}
     },
     {
       "id": 60,
@@ -856,11 +897,14 @@
       "name": "name",
       "position": 2,
       "type": "string",
-      "nullable": false,
+      "is_nullable": false,
       "is_unique": false,
       "is_indexed": false,
       "is_system": true,
-      "hidden": false
+      "is_hidden": false,
+      "options": {
+        "length": 100
+      }
     },
     {
       "id": 61,
@@ -868,11 +912,14 @@
       "name": "token_digest",
       "position": 3,
       "type": "string",
-      "nullable": false,
+      "is_nullable": false,
       "is_unique": true,
       "is_indexed": false,
       "is_system": true,
-      "hidden": true
+      "is_hidden": true,
+      "options": {
+        "length": 64
+      }
     },
     {
       "id": 62,
@@ -880,11 +927,12 @@
       "name": "expires_at",
       "position": 4,
       "type": "datetime",
-      "nullable": true,
+      "is_nullable": true,
       "is_unique": false,
       "is_indexed": false,
       "is_system": true,
-      "hidden": false
+      "is_hidden": false,
+      "options": {}
     },
     {
       "id": 63,
@@ -892,11 +940,12 @@
       "name": "role_id",
       "position": 1,
       "type": "integer",
-      "nullable": false,
+      "is_nullable": false,
       "is_unique": false,
       "is_indexed": false,
       "is_system": true,
-      "hidden": false
+      "is_hidden": false,
+      "options": {}
     },
     {
       "id": 64,
@@ -904,11 +953,12 @@
       "name": "table_id",
       "position": 2,
       "type": "integer",
-      "nullable": false,
+      "is_nullable": false,
       "is_unique": false,
       "is_indexed": true,
       "is_system": true,
-      "hidden": false
+      "is_hidden": false,
+      "options": {}
     },
     {
       "id": 65,
@@ -916,11 +966,14 @@
       "name": "action",
       "position": 3,
       "type": "string",
-      "nullable": false,
+      "is_nullable": false,
       "is_unique": false,
       "is_indexed": false,
       "is_system": true,
-      "hidden": false
+      "is_hidden": false,
+      "options": {
+        "length": 6
+      }
     },
     {
       "id": 66,
@@ -928,11 +981,12 @@
       "name": "filter",
       "position": 4,
       "type": "json",
-      "nullable": true,
+      "is_nullable": true,
       "is_unique": false,
       "is_indexed": false,
       "is_system": true,
-      "hidden": false
+      "is_hidden": false,
+      "options": {}
     },
     {
       "id": 67,
@@ -940,11 +994,12 @@
       "name": "all_fields",
       "position": 5,
       "type": "boolean",
-      "nullable": false,
+      "is_nullable": false,
       "is_unique": false,
       "is_indexed": false,
       "is_system": true,
-      "hidden": false
+      "is_hidden": false,
+      "options": {}
     },
     {
       "id": 68,
@@ -952,11 +1007,12 @@
       "name": "permission_id",
       "position": 1,
       "type": "integer",
-      "nullable": false,
+      "is_nullable": false,
       "is_unique": false,
       "is_indexed": false,
       "is_system": true,
-      "hidden": false
+      "is_hidden": false,
+      "options": {}
     },
     {
       "id": 69,
@@ -964,23 +1020,27 @@
       "name": "field_id",
       "position": 2,
       "type": "integer",
-      "nullable": false,
+      "is_nullable": false,
       "is_unique": false,
       "is_indexed": true,
       "is_system": true,
-      "hidden": false
+      "is_hidden": false,
+      "options": {}
     },
     {
       "id": 70,
       "table_id": 11,
-      "name": "administrator",
+      "name": "is_administrator",
       "position": 3,
       "type": "boolean",
-      "nullable": false,
+      "is_nullable": false,
       "is_unique": false,
       "is_indexed": false,
       "is_system": true,
-      "hidden": false
+      "is_hidden": false,
+      "options": {
+        "default": false
+      }
     },
     {
       "id": 71,
@@ -988,11 +1048,14 @@
       "name": "name",
       "position": 1,
       "type": "string",
-      "nullable": false,
+      "is_nullable": false,
       "is_unique": true,
       "is_indexed": false,
       "is_system": true,
-      "hidden": false
+      "is_hidden": false,
+      "options": {
+        "length": 63
+      }
     },
     {
       "id": 72,
@@ -1000,11 +1063,12 @@
       "name": "table_id",
       "position": 2,
       "type": "integer",
-      "nullable": false,
+      "is_nullable": false,
       "is_unique": false,
       "is_indexed": true,
       "is_system": true,
-      "hidden": false
+      "is_hidden": false,
+      "options": {}
     },
     {
       "id": 73,
@@ -1012,11 +1076,12 @@
       "name": "description",
       "position": 3,
       "type": "text",
-      "nullable": true,
+      "is_nullable": true,
       "is_unique": false,
       "is_indexed": false,
       "is_system": true,
-      "hidden": false
+      "is_hidden": false,
+      "options": {}
     },
     {
       "id": 74,
@@ -1024,11 +1089,12 @@
       "name": "endpoint_id",
       "position": 1,
       "type": "integer",
-      "nullable": false,
+      "is_nullable": false,
       "is_unique": false,
       "is_indexed": false,
       "is_system": true,
-      "hidden": false
+      "is_hidden": false,
+      "options": {}
     },
     {
       "id": 75,
@@ -1036,11 +1102,14 @@
       "name": "method",
       "position": 2,
       "type": "string",
-      "nullable": false,
+      "is_nullable": false,
       "is_unique": false,
       "is_indexed": false,
       "is_system": true,
-      "hidden": false
+      "is_hidden": false,
+      "options": {
+        "length": 6
+      }
     },
     {
       "id": 76,
@@ -1048,11 +1117,12 @@
       "name": "is_public",
       "position": 3,
       "type": "boolean",
-      "nullable": false,
+      "is_nullable": false,
       "is_unique": false,
       "is_indexed": false,
       "is_system": true,
-      "hidden": false
+      "is_hidden": false,
+      "options": {}
     },
     {
       "id": 77,
@@ -1060,11 +1130,12 @@
       "name": "filter",
       "position": 4,
       "type": "json",
-      "nullable": true,
+      "is_nullable": true,
       "is_unique": false,
       "is_indexed": false,
       "is_system": true,
-      "hidden": false
+      "is_hidden": false,
+      "options": {}
     },
     {
       "id": 78,
@@ -1072,11 +1143,12 @@
       "name": "endpoint_method_id",
       "position": 1,
       "type": "integer",
-      "nullable": false,
+      "is_nullable": false,
       "is_unique": false,
       "is_indexed": false,
       "is_system": true,
-      "hidden": false
+      "is_hidden": false,
+      "options": {}
     },
     {
       "id": 79,
@@ -1084,11 +1156,12 @@
       "name": "field_id",
       "position": 2,
       "type": "integer",
-      "nullable": false,
+      "is_nullable": false,
       "is_unique": false,
       "is_indexed": true,
       "is_system": true,
-      "hidden": false
+      "is_hidden": false,
+      "options": {}
     },
     {
       "id": 80,
@@ -1096,11 +1169,12 @@
       "name": "endpoint_method_id",
       "position": 1,
       "type": "integer",
-      "nullable": false,
+      "is_nullable": false,
       "is_unique": false,
       "is_indexed": false,
       "is_system": true,
-      "hidden": false
+      "is_hidden": false,
+      "options": {}
     },
     {
       "id": 81,
@@ -1108,139 +1182,183 @@
       "name": "role_id",
       "position": 2,
       "type": "integer",
-      "nullable": false,
+      "is_nullable": false,
       "is_unique": false,
       "is_indexed": true,
       "is_system": true,
-      "hidden": false
-    }
-  ],
-  "sys_field_options": [
-    {
-      "id": 1,
-      "field_id": 1,
-      "key": "length",
-      "value": 63
+      "is_hidden": false,
+      "options": {}
     },
     {
-      "id": 2,
-      "field_id": 6,
-      "key": "length",
-      "value": 63
+      "id": 82,
+      "table_id": 2,
+      "name": "options",
+      "position": 11,
+      "type": "json",
+      "is_nullable": false,
+      "is_unique": false,
+      "is_indexed": false,
+      "is_system": true,
+      "is_hidden": false,
+      "options": {}
     },
     {
-      "id": 3,
-      "field_id": 8,
-      "key": "length",
-      "value": 63
+      "id": 83,
+      "table_id": 1,
+      "name": "created_at",
+      "position": 5,
+      "type": "datetime",
+      "is_nullable": true,
+      "is_unique": false,
+      "is_indexed": false,
+      "is_system": true,
+      "is_hidden": false,
+      "options": {}
     },
     {
-      "id": 4,
-      "field_id": 16,
-      "key": "length",
-      "value": 63
+      "id": 84,
+      "table_id": 1,
+      "name": "updated_at",
+      "position": 6,
+      "type": "datetime",
+      "is_nullable": true,
+      "is_unique": false,
+      "is_indexed": false,
+      "is_system": true,
+      "is_hidden": false,
+      "options": {}
     },
     {
-      "id": 5,
-      "field_id": 20,
-      "key": "length",
-      "value": 63
+      "id": 85,
+      "table_id": 12,
+      "name": "created_at",
+      "position": 7,
+      "type": "datetime",
+      "is_nullable": true,
+      "is_unique": false,
+      "is_indexed": false,
+      "is_system": true,
+      "is_hidden": false,
+      "options": {}
     },
     {
-      "id": 6,
-      "field_id": 21,
-      "key": "length",
-      "value": 63
+      "id": 86,
+      "table_id": 12,
+      "name": "updated_at",
+      "position": 8,
+      "type": "datetime",
+      "is_nullable": true,
+      "is_unique": false,
+      "is_indexed": false,
+      "is_system": true,
+      "is_hidden": false,
+      "options": {}
     },
     {
-      "id": 7,
-      "field_id": 22,
-      "key": "length",
-      "value": 63
+      "id": 87,
+      "table_id": 11,
+      "name": "created_at",
+      "position": 4,
+      "type": "datetime",
+      "is_nullable": true,
+      "is_unique": false,
+      "is_indexed": false,
+      "is_system": true,
+      "is_hidden": false,
+      "options": {}
     },
     {
-      "id": 8,
-      "field_id": 25,
-      "key": "length",
-      "value": 63
+      "id": 88,
+      "table_id": 11,
+      "name": "updated_at",
+      "position": 5,
+      "type": "datetime",
+      "is_nullable": true,
+      "is_unique": false,
+      "is_indexed": false,
+      "is_system": true,
+      "is_hidden": false,
+      "options": {}
     },
     {
-      "id": 9,
-      "field_id": 37,
-      "key": "length",
-      "value": 63
+      "id": 89,
+      "table_id": 14,
+      "name": "created_at",
+      "position": 5,
+      "type": "datetime",
+      "is_nullable": true,
+      "is_unique": false,
+      "is_indexed": false,
+      "is_system": true,
+      "is_hidden": false,
+      "options": {}
     },
     {
-      "id": 10,
-      "field_id": 44,
-      "key": "length",
-      "value": 63
+      "id": 90,
+      "table_id": 14,
+      "name": "updated_at",
+      "position": 6,
+      "type": "datetime",
+      "is_nullable": true,
+      "is_unique": false,
+      "is_indexed": false,
+      "is_system": true,
+      "is_hidden": false,
+      "options": {}
     },
     {
-      "id": 11,
-      "field_id": 46,
-      "key": "length",
-      "value": 63
+      "id": 91,
+      "table_id": 17,
+      "name": "created_at",
+      "position": 4,
+      "type": "datetime",
+      "is_nullable": true,
+      "is_unique": false,
+      "is_indexed": false,
+      "is_system": true,
+      "is_hidden": false,
+      "options": {}
     },
     {
-      "id": 12,
-      "field_id": 48,
-      "key": "length",
-      "value": 63
+      "id": 92,
+      "table_id": 17,
+      "name": "updated_at",
+      "position": 5,
+      "type": "datetime",
+      "is_nullable": true,
+      "is_unique": false,
+      "is_indexed": false,
+      "is_system": true,
+      "is_hidden": false,
+      "options": {}
     },
     {
-      "id": 13,
-      "field_id": 50,
-      "key": "length",
-      "value": 254
+      "id": 93,
+      "table_id": 1,
+      "name": "label",
+      "position": 7,
+      "type": "string",
+      "is_nullable": true,
+      "is_unique": false,
+      "is_indexed": false,
+      "is_system": true,
+      "is_hidden": false,
+      "options": {
+        "length": 100
+      }
     },
     {
-      "id": 14,
-      "field_id": 51,
-      "key": "length",
-      "value": 255
-    },
-    {
-      "id": 15,
-      "field_id": 57,
-      "key": "length",
-      "value": 64
-    },
-    {
-      "id": 16,
-      "field_id": 60,
-      "key": "length",
-      "value": 100
-    },
-    {
-      "id": 17,
-      "field_id": 61,
-      "key": "length",
-      "value": 64
-    },
-    {
-      "id": 18,
-      "field_id": 65,
-      "key": "length",
-      "value": 6
-    },
-    {
-      "id": 19,
-      "field_id": 70,
-      "key": "default",
-      "value": false
-    },
-    {
-      "id": 20,
-      "field_id": 71,
-      "key": "length",
-      "value": 63
-    },
-    {
-      "id": 21,
-      "field_id": 75,
-      "key": "length",
-      "value": 6
+      "id": 94,
+      "table_id": 1,
+      "name": "display_field_id",
+      "position": 8,
+      "type": "integer",
+      "is_nullable": true,
+      "is_unique": false,
+      "is_indexed": false,
+      "is_system": true,
+      "is_hidden": false,
+      "options": {}
     }
   ],
   "sys_relations": [
@@ -1248,12 +1366,6 @@
       "id": 1,
       "field_id": 5,
       "target_table_id": 1,
-      "on_delete": "cascade"
-    },
-    {
-      "id": 2,
-      "field_id": 15,
-      "target_table_id": 2,
       "on_delete": "cascade"
     },
     {
@@ -1387,9 +1499,21 @@
       "field_id": 81,
       "target_table_id": 11,
       "on_delete": "cascade"
+    },
+    {
+      "id": 25,
+      "field_id": 34,
+      "target_table_id": 12,
+      "on_delete": "set_null"
+    },
+    {
+      "id": 26,
+      "field_id": 35,
+      "target_table_id": 9,
+      "on_delete": "no_action"
     }
   ],
-  "sys_links": [],
+  "sys_many_to_many": [],
   "sys_indexes": [
     {
       "id": 1,
@@ -1399,11 +1523,6 @@
     {
       "id": 2,
       "table_id": 2,
-      "is_unique": true
-    },
-    {
-      "id": 3,
-      "table_id": 3,
       "is_unique": true
     },
     {
@@ -1455,6 +1574,11 @@
       "id": 13,
       "table_id": 20,
       "is_unique": true
+    },
+    {
+      "id": 14,
+      "table_id": 9,
+      "is_unique": false
     }
   ],
   "sys_index_fields": [
@@ -1483,20 +1607,6 @@
       "id": 4,
       "index_id": 2,
       "field_id": 7,
-      "position": 2,
-      "descending": false
-    },
-    {
-      "id": 5,
-      "index_id": 3,
-      "field_id": 15,
-      "position": 1,
-      "descending": false
-    },
-    {
-      "id": 6,
-      "index_id": 3,
-      "field_id": 16,
       "position": 2,
       "descending": false
     },
@@ -1646,6 +1756,19 @@
       "field_id": 81,
       "position": 2,
       "descending": false
+    },
+    {
+      "id": 28,
+      "index_id": 14,
+      "field_id": 37,
+      "position": 1,
+      "descending": false
+    },
+    {
+      "id": 29,
+      "index_id": 14,
+      "position": 2,
+      "descending": false
     }
   ],
   "sys_checks": [
@@ -1678,27 +1801,6 @@
         "column_id": 7,
         "op": "gte",
         "value": 1
-      }
-    },
-    {
-      "id": 3,
-      "table_id": 3,
-      "condition": {
-        "column_id": 16,
-        "op": "in",
-        "value": [
-          "length",
-          "precision",
-          "scale",
-          "default",
-          "min",
-          "max",
-          "format",
-          "choices",
-          "label",
-          "widget",
-          "auto"
-        ]
       }
     },
     {
@@ -1774,12 +1876,12 @@
       }
     }
   ],
-  "sys_changes": [],
-  "sys_change_steps": [],
+  "sys_schema_changes": [],
+  "sys_schema_change_steps": [],
   "sys_roles": [],
   "sys_users": [],
   "sys_sessions": [],
-  "sys_tokens": [],
+  "sys_api_tokens": [],
   "sys_permissions": [],
   "sys_permission_fields": [],
   "sys_endpoints": [],

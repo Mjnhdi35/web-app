@@ -5,20 +5,21 @@ import { Button } from '@web-app/ui/components/button';
 import { DataTable, textColumn, type Row } from '@web-app/ui/components/data-table';
 import { ModelForm } from '@web-app/ui/components/model-form';
 import { Select } from '@web-app/ui/components/select';
+import { sysRole, sysUser } from '@web-app/validation';
 import Link from 'next/link';
 import { useAction } from '../hooks/use-action';
 import { useRows } from '../hooks/use-rows';
 import { api } from '../lib/client';
 
 export function Users() {
-  const users = useRows('sys_users');
-  const roles = useRows('sys_roles');
+  const users = useRows('sys_users', sysUser.omit({ password_hash: true }));
+  const roles = useRows('sys_roles', sysRole);
   const action = useAction();
   const cache = useQueryClient();
 
   const columns = [
     textColumn('email'),
-    textColumn('disabled'),
+    textColumn('is_disabled'),
     {
       id: 'role',
       cell: (row: Row) => (
@@ -36,8 +37,8 @@ export function Users() {
         >
           <option value="">No role</option>
           {(roles.data ?? []).map((role) => (
-            <option key={String(role['id'])} value={String(role['id'])}>
-              {String(role['name'])}
+            <option key={role.id} value={String(role.id)}>
+              {role.name}
             </option>
           ))}
         </Select>
@@ -70,11 +71,11 @@ export function Users() {
               disabled={action.busy}
               onClick={() => {
                 action.run(() =>
-                  api.users.update(Number(row['id']), { disabled: row['disabled'] !== true }),
+                  api.users.update(Number(row['id']), { is_disabled: row['is_disabled'] !== true }),
                 );
               }}
             >
-              {row['disabled'] === true ? 'Enable' : 'Disable'}
+              {row['is_disabled'] === true ? 'Enable' : 'Disable'}
             </Button>
           </>
         )}

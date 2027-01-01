@@ -1,14 +1,25 @@
 /** Reads what has been defined, for an administrator. */
+import { sysField, sysTable } from '@web-app/validation';
 import type { Adapter } from '../database/adapter.ts';
 import { SchemaError } from '../errors.ts';
 import { listRows, readRows, systemTable } from '../schema/system-records.ts';
-import { TABLES, type ColumnModel, type Row, type TableDefinition } from '../schema/types.ts';
+import {
+  FIELDS,
+  TABLES,
+  type ColumnModel,
+  type Row,
+  type TableDefinition,
+} from '../schema/types.ts';
 import { requireAdministrator, type Caller } from '../security/access.ts';
 
 export interface TableDescription extends TableDefinition {
   readonly description?: string;
-  /** `unique`: no two records hold the same value in this column alone. */
-  readonly columns: readonly (ColumnModel & { readonly unique: boolean })[];
+  /** The name people see. */
+  readonly label?: string;
+  /** The column whose value names a record to people. */
+  readonly displayColumn?: string;
+  /** `is_unique`: no two records hold the same value in this column alone. */
+  readonly columns: readonly (ColumnModel & { readonly is_unique: boolean })[];
 }
 
 export class DefinitionService {
@@ -23,6 +34,13 @@ export class DefinitionService {
     return listRows(this.#adapter, TABLES, 'name', false, query);
   }
 
+  async #columnName(fieldId: number): Promise<string | undefined> {
+    const [field] = await this.#adapter.readSchema((reader) =>
+      reader.find(FIELDS, { id: fieldId }),
+    );
+    return field === undefined ? undefined : sysField.parse(field).name;
+  }
+
   async getTable(caller: Caller, name: string): Promise<TableDescription> {
     requireAdministrator(caller);
     const loaded = await this.#adapter.loadTable(name);
@@ -35,12 +53,22 @@ export class DefinitionService {
         c.kind !== 'check' && c.kind !== 'foreign_key' && c.columns.length === 1 ? c.columns : [],
       ),
     );
-    const columns = definition.columns.map((c) => ({ ...c, unique: alone.has(c.name) }));
+    const columns = definition.columns.map((c) => ({ ...c, is_unique: alone.has(c.name) }));
     const tables = await systemTable(this.#adapter, TABLES);
     const [record] = await this.#adapter.readRecords((reader) =>
       readRows(reader, tables, { condition: { column: 'name', op: 'eq', value: name }, limit: 1 }),
     );
-    const text = record?.['description'];
-    return { ...definition, columns, ...(typeof text === 'string' ? { description: text } : {}) };
+    const stored = sysTable.parse(record);
+    const display =
+      typeof stored.display_field_id === 'number'
+        ? await this.#columnName(stored.display_field_id)
+        : undefined;
+    return {
+      ...definition,
+      columns,
+      ...(typeof stored.description === 'string' ? { description: stored.description } : {}),
+      ...(typeof stored.label === 'string' ? { label: stored.label } : {}),
+      ...(display === undefined ? {} : { displayColumn: display }),
+    };
   }
 }

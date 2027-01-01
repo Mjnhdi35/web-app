@@ -14,14 +14,14 @@ const origin = 'http://site.example.test';
 const column = (name: string, type: string, extra: object = {}) => ({
   name,
   type,
-  nullable: true,
+  is_nullable: true,
   ...extra,
 });
 const post = {
   kind: 'create_table',
   table: 'post',
   columns: [
-    column('title', 'string', { nullable: false }),
+    column('title', 'string', { is_nullable: false }),
     column('secret', 'string'),
     column('live', 'boolean'),
     column('owner', 'integer'),
@@ -110,7 +110,7 @@ describe.skipIf(url === undefined)('endpoints', () => {
   const rows = z.object({ data: z.array(z.record(z.string(), z.unknown())) });
 
   it('is closed to a stranger and to users until a method says otherwise', async () => {
-    expect(await define('get', { public: false, fields: ['title'] })).toMatchObject({
+    expect(await define('get', { is_public: false, fields: ['title'] })).toMatchObject({
       status: 204,
     });
     expect((await call('GET', '/api/posts')).status).toBe(401);
@@ -121,7 +121,7 @@ describe.skipIf(url === undefined)('endpoints', () => {
   });
 
   it('gives a public get the listed fields of the records in the filter only', async () => {
-    await define('get', { public: true, fields: ['title'], filter: live });
+    await define('get', { is_public: true, fields: ['title'], filter: live });
     const found = await call('GET', '/api/posts');
     expect(found.body).toEqual({ data: [{ id: 1, title: 'open' }] });
     expect((await call('GET', '/api/posts/1')).body).toEqual({ id: 1, title: 'open' });
@@ -133,7 +133,7 @@ describe.skipIf(url === undefined)('endpoints', () => {
   });
 
   it('takes limit and offset, and nothing else', async () => {
-    await define('get', { public: true, fields: ['title'] });
+    await define('get', { is_public: true, fields: ['title'] });
     const second = await call('GET', '/api/posts?limit=1&offset=1');
     expect(rows.parse(second.body).data).toEqual([{ id: 2, title: 'draft' }]);
     expect((await call('GET', '/api/posts?include=x')).status).toBe(400);
@@ -141,25 +141,25 @@ describe.skipIf(url === undefined)('endpoints', () => {
   });
 
   it('refuses a wrong token, also on a public method', async () => {
-    await define('get', { public: true, fields: ['title'] });
+    await define('get', { is_public: true, fields: ['title'] });
     expect((await call('GET', '/api/posts', { token: 'a'.repeat(43) })).status).toBe(401);
   });
 
   it('lets the listed roles call, and applies a change of them to the next call', async () => {
     await addRole();
-    await define('get', { public: false, roles: [1], fields: ['title'], filter: own });
+    await define('get', { is_public: false, roles: [1], fields: ['title'], filter: own });
     const found = await call('GET', '/api/posts', { token: ann });
     expect(found.body).toEqual({ data: [{ id: 1, title: 'open' }] });
     expect(found.headers.get('cache-control')).toBe('no-store');
     // The endpoint is the whole grant: the role has no permission on the table.
     expect((await call('GET', '/data/post', { token: ann })).status).toBe(403);
 
-    await define('get', { public: false, fields: ['title'] });
+    await define('get', { is_public: false, fields: ['title'] });
     expect((await call('GET', '/api/posts', { token: ann })).status).toBe(403);
   });
 
   it('creates through a public post, inside its filter and fields', async () => {
-    await define('post', { public: true, fields: ['title', 'live'], filter: live });
+    await define('post', { is_public: true, fields: ['title', 'live'], filter: live });
     const made = await call('POST', '/api/posts', { body: { title: 'new', live: true } });
     expect(made).toMatchObject({ status: 201, body: { id: 3 } });
 
@@ -175,7 +175,7 @@ describe.skipIf(url === undefined)('endpoints', () => {
   });
 
   it('does not read the body of a caller it refuses', async () => {
-    await define('post', { public: false, fields: ['title'] });
+    await define('post', { is_public: false, fields: ['title'] });
     // Unreadable JSON would answer 400 if it were read.
     expect((await call('POST', '/api/posts', { body: '{' })).status).toBe(401);
     expect((await call('POST', '/api/posts', { body: '{', token: ann })).status).toBe(403);
@@ -184,8 +184,8 @@ describe.skipIf(url === undefined)('endpoints', () => {
 
   it('changes and removes for a listed role, within its filter', async () => {
     await addRole();
-    await define('patch', { public: false, roles: [1], fields: ['title'], filter: own });
-    await define('delete', { public: false, roles: [1], filter: own });
+    await define('patch', { is_public: false, roles: [1], fields: ['title'], filter: own });
+    await define('delete', { is_public: false, roles: [1], filter: own });
 
     const patch = (id: number) =>
       call('PATCH', `/api/posts/${String(id)}`, { body: { title: 'mine' }, token: ann });
@@ -196,15 +196,25 @@ describe.skipIf(url === undefined)('endpoints', () => {
   });
 
   it.each<[string, string, object, string]>([
-    ['a public patch', 'patch', { public: true, fields: ['title'] }, 'only get and post'],
-    ['a public delete', 'delete', { public: true }, 'only get and post'],
-    ['roles on a public method', 'get', { public: true, roles: [1], fields: ['title'] }, 'roles'],
-    ['$user without a caller', 'get', { public: true, fields: ['title'], filter: own }, '$user'],
-    ['no fields', 'get', { public: false }, 'needs fields'],
-    ['fields on delete', 'delete', { public: false, fields: ['title'] }, 'takes no fields'],
-    ['a post that cannot create', 'post', { public: false, fields: ['live'] }, 'must list title'],
-    ['an unknown field', 'get', { public: false, fields: ['gone'] }, 'no field gone'],
-    ['an unknown role', 'get', { public: false, roles: [9], fields: ['title'] }, 'no role'],
+    ['a public patch', 'patch', { is_public: true, fields: ['title'] }, 'only get and post'],
+    ['a public delete', 'delete', { is_public: true }, 'only get and post'],
+    [
+      'roles on a public method',
+      'get',
+      { is_public: true, roles: [1], fields: ['title'] },
+      'roles',
+    ],
+    ['$user without a caller', 'get', { is_public: true, fields: ['title'], filter: own }, '$user'],
+    ['no fields', 'get', { is_public: false }, 'needs fields'],
+    ['fields on delete', 'delete', { is_public: false, fields: ['title'] }, 'takes no fields'],
+    [
+      'a post that cannot create',
+      'post',
+      { is_public: false, fields: ['live'] },
+      'must list title',
+    ],
+    ['an unknown field', 'get', { is_public: false, fields: ['gone'] }, 'no field gone'],
+    ['an unknown role', 'get', { is_public: false, roles: [9], fields: ['title'] }, 'no role'],
   ])('refuses %s', async (_case, method, input, message) => {
     const refused = await define(method, input);
     expect(refused.status).toBe(400);
@@ -222,7 +232,7 @@ describe.skipIf(url === undefined)('endpoints', () => {
   });
 
   it('keeps a field that a filter of its method uses', async () => {
-    await define('get', { public: true, fields: ['title'], filter: live });
+    await define('get', { is_public: true, fields: ['title'], filter: live });
     const refused = await change([{ kind: 'delete_column', table: 'post', column: 'live' }]);
     expect(refused.status).toBe(400);
     await admin('DELETE', '/endpoints/posts/methods/get');
@@ -232,8 +242,8 @@ describe.skipIf(url === undefined)('endpoints', () => {
   });
 
   it('describes to each caller only what they may call', async () => {
-    await define('get', { public: true, fields: ['title'] });
-    await define('post', { public: false, fields: ['title'] });
+    await define('get', { is_public: true, fields: ['title'] });
+    await define('post', { is_public: false, fields: ['title'] });
     const paths = async (token?: string) => {
       const found = await call('GET', '/openapi.json', token === undefined ? {} : { token });
       const document = z
@@ -250,7 +260,7 @@ describe.skipIf(url === undefined)('endpoints', () => {
   });
 
   it('lets a page of a listed origin read, and no other', async () => {
-    await define('get', { public: true, fields: ['title'] });
+    await define('get', { is_public: true, fields: ['title'] });
     const allowed = await call('GET', '/api/posts', { headers: { origin } });
     expect(allowed.headers.get('access-control-allow-origin')).toBe(origin);
     const preflight = await call('OPTIONS', '/api/posts', {

@@ -9,7 +9,7 @@ import type { Row, TableDefinition } from '../schema/types.ts';
 
 export const USERS = 'sys_users';
 export const SESSIONS = 'sys_sessions';
-export const TOKENS = 'sys_tokens';
+export const TOKENS = 'sys_api_tokens';
 
 export const email = z.email().max(254).toLowerCase();
 export const password = z.string().min(8).max(1024);
@@ -34,7 +34,7 @@ export const equals = (column: string, value: number | string): Filter => ({
 
 /** The columns a developer added to a system table. */
 export const ownColumns = (table: TableDefinition) =>
-  table.columns.filter((c) => !c.identity && c.system !== true);
+  table.columns.filter((c) => !c.identity && c.is_system !== true);
 
 export async function tableOf(
   definitions: DefinitionCache,

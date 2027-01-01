@@ -15,6 +15,8 @@ export type Row = Readonly<Record<string, unknown>>;
 
 export interface Column {
   readonly id: string;
+  /** What the head of the column says; the id when not given. */
+  readonly header?: string;
   readonly cell: (row: Row) => ReactNode;
 }
 
@@ -56,7 +58,7 @@ export function DataTable({
         columns.map((column) =>
           helper.display({
             id: column.id,
-            header: column.id,
+            header: column.header ?? column.id,
             cell: ({ row }) => column.cell(row.original),
           }),
         ),
@@ -78,7 +80,7 @@ export function DataTable({
                   aria-sort={sorted ? (sort.descending ? 'descending' : 'ascending') : undefined}
                 >
                   {sort === undefined ? (
-                    header.column.id
+                    <table.FlexRender header={header} />
                   ) : (
                     <button
                       type="button"
@@ -87,7 +89,7 @@ export function DataTable({
                         sort.onSort(header.column.id, sorted && !sort.descending);
                       }}
                     >
-                      {header.column.id}
+                      <table.FlexRender header={header} />
                     </button>
                   )}
                 </TableHead>

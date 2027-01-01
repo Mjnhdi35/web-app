@@ -29,7 +29,7 @@ function propertyOf(column: ColumnModel): Schema {
     ...(column.label === undefined ? {} : { title: column.label }),
     ...(column.description === undefined ? {} : { description: column.description }),
   };
-  if (!column.nullable || column.type === 'json') return schema;
+  if (!column.is_nullable || column.type === 'json') return schema;
   return {
     ...schema,
     type: [schema['type'], 'null'],
@@ -61,7 +61,7 @@ const pageParameters = ['limit', 'offset'].map((name) => ({
 function operationsOf(name: string, published: Published) {
   const { method, columns } = published;
   const written = columns.filter((column) => !column.identity && column.auto === undefined);
-  const security = published.isPublic ? [] : [{ token: [] }];
+  const security = published.is_public ? [] : [{ token: [] }];
   const common = { tags: [name], security };
   const one = [idParameter];
   switch (method) {
@@ -90,7 +90,7 @@ function operationsOf(name: string, published: Published) {
       };
     case 'post': {
       const required = written
-        .filter((column) => !column.nullable && column.default === null)
+        .filter((column) => !column.is_nullable && column.default === null)
         .map((column) => column.name);
       return {
         list: {

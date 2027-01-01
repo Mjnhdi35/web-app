@@ -78,9 +78,13 @@ describe.skipIf(url === undefined)('signing in to the admin', () => {
     const operator = createClient({ baseUrl: apiUrl, token: adminToken });
     const owner = await operator.users.create({ email: 'ann@example.test', password });
     await operator.users.create({ email: 'bob@example.test', password });
-    const role = await operator.roles.create({ name: 'owner', administrator: true });
+    const role = await operator.roles.create({ name: 'owner', is_administrator: true });
     await operator.users.setRole(owner, role);
-    const column = (name: string, type: string, nullable = true) => ({ name, type, nullable });
+    const column = (name: string, type: string, is_nullable = true) => ({
+      name,
+      type,
+      is_nullable,
+    });
     const plan = await operator.schema.plan([
       {
         kind: 'create_table',
@@ -230,6 +234,35 @@ describe.skipIf(url === undefined)('signing in to the admin', () => {
     page.on('dialog', (dialog) => void dialog.accept());
     await page.getByRole('button', { name: 'Delete' }).click();
     await page.getByText('0 records, page 1 of 1').waitFor();
+  });
+
+  it('shows the label of a table and picks a related record by its name', async () => {
+    const operator = createClient({ baseUrl: apiUrl, token: adminToken });
+    const apply = async (changes: readonly object[]) =>
+      operator.schema.apply(await operator.schema.plan(changes));
+    const title = { name: 'title', type: 'string', is_nullable: true };
+    await apply([{ kind: 'create_table', table: 'shelf', columns: [title] }]);
+    await apply([{ kind: 'create_table', table: 'book', columns: [title] }]);
+    await apply([
+      { kind: 'describe', table: 'shelf', displayColumn: 'title' },
+      { kind: 'describe', table: 'book', label: 'Books' },
+      { kind: 'add_reference', table: 'book', name: 'shelf', target: 'shelf', is_nullable: true },
+    ]);
+    await operator.records.create('shelf', [{ title: 'Poetry' }, { title: 'History' }]);
+
+    await signIn('ann@example.test', password);
+    await page.getByRole('link', { name: 'Books' }).click();
+    await page.getByRole('heading', { name: 'Books' }).waitFor();
+    await page.getByRole('button', { name: 'New record' }).click();
+    await input('title').fill('Odes');
+    await input('shelf_id').selectOption({ label: 'History' });
+    await page.getByRole('button', { name: 'Save' }).click();
+
+    await cell('Odes').waitFor();
+    await cell('History').waitFor();
+    await expect(operator.records.list('book')).resolves.toMatchObject({
+      data: [{ title: 'Odes', shelf_id: 2 }],
+    });
   });
 
   it('makes a public endpoint that a stranger can then call', async () => {

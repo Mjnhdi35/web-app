@@ -90,11 +90,12 @@ describe.skipIf(url === undefined)('system tables', () => {
     name: 'x',
     position: 99,
     type: 'text',
-    nullable: true,
+    is_nullable: true,
     is_unique: false,
     is_indexed: false,
     is_system: false,
-    hidden: false,
+    is_hidden: false,
+    options: {},
   };
 
   it.each([
@@ -121,12 +122,6 @@ describe.skipIf(url === undefined)('system tables', () => {
       'sys_relations',
       { field_id: 1, on_delete: 'cascade' },
       (): string => 'target_table_id',
-    ],
-    [
-      'an unknown option',
-      'sys_field_options',
-      { field_id: 1, key: 'step', value: '1' },
-      (): string => constraintOn('sys_field_options', 'check', 'key'),
     ],
   ])('refuses %s', async (_case, table, record, constraint) => {
     await expect(attempt((savepoint) => savepoint(table).insert(record))).rejects.toThrow(

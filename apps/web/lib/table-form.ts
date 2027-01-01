@@ -1,7 +1,8 @@
 /** A form made from the description of a table that the API gives. */
 import type { Field, Table } from '@web-app/sdk';
 import type { Control, FormField, Texts } from '@web-app/ui/lib/form-model';
-import { displayText, editableFields, inputKind, readInput, type InputKind } from './fields';
+import type { References } from './references';
+import { displayText, editableFields, inputKind, readInput, type InputKind } from './fields.ts';
 
 const controls: Readonly<Record<InputKind, Control>> = {
   text: 'text',
@@ -30,26 +31,38 @@ export function textOf(field: Field, table: Table, value: unknown): string {
 }
 
 function read(field: Field, table: Table, text: string) {
-  if (text === '') return readInput(field, field.nullable ? null : '');
+  if (text === '') return readInput(field, field.is_nullable ? null : '');
   if (field.type === 'boolean') return readInput(field, text === 'true');
   if (inputKind(field, table) !== 'datetime') return readInput(field, text);
   const date = new Date(text);
   return readInput(field, Number.isNaN(date.getTime()) ? text : date.toISOString());
 }
 
-/** `creating` marks what a new record cannot do without. */
-export function tableFields(table: Table, { creating = false } = {}): FormField[] {
-  return editableFields(table).map((field) => ({
-    name: field.name,
-    control: controls[inputKind(field, table)],
-    ...(field.label === undefined ? {} : { label: field.label }),
-    ...(field.choices === undefined
-      ? {}
-      : { options: field.choices.map((value) => ({ value, label: value })) }),
-    required: creating && !field.nullable && field.default === null,
-    ...(field.description === undefined ? {} : { help: field.description }),
-    read: (text) => read(field, table, text),
-  }));
+/**
+ * `creating` marks what a new record cannot do without. A relation field is picked by name
+ * when every record it can point at is known, and typed as an id when not.
+ */
+export function tableFields(
+  table: Table,
+  {
+    creating = false,
+    references = {},
+  }: { readonly creating?: boolean; readonly references?: References } = {},
+): FormField[] {
+  return editableFields(table).map((field) => {
+    const reference = references[field.name];
+    const picked = reference?.complete === true ? reference.options : undefined;
+    const options = picked ?? field.choices?.map((value) => ({ value, label: value }));
+    return {
+      name: field.name,
+      control: picked === undefined ? controls[inputKind(field, table)] : 'select',
+      ...(field.label === undefined ? {} : { label: field.label }),
+      ...(options === undefined ? {} : { options }),
+      required: creating && !field.is_nullable && field.default === null,
+      ...(field.description === undefined ? {} : { help: field.description }),
+      read: (text) => read(field, table, text),
+    };
+  });
 }
 
 export const tableTexts = (table: Table, record: Readonly<Record<string, unknown>>): Texts =>

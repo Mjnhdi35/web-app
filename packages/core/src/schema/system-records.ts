@@ -28,6 +28,14 @@ export function readRows(
   });
 }
 
+/** The times of a record made now. Set here, so every database behaves alike. */
+export function createdNow(): { created_at: string; updated_at: string } {
+  const at = new Date().toISOString();
+  return { created_at: at, updated_at: at };
+}
+
+export const changedNow = (): { updated_at: string } => ({ updated_at: new Date().toISOString() });
+
 /** `query` is `{ limit, offset }`, checked here. */
 export async function listRows(
   adapter: Adapter,

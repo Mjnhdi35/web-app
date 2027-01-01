@@ -4,6 +4,7 @@ import { useQueryClient } from '@tanstack/react-query';
 import { Button } from '@web-app/ui/components/button';
 import { DataTable, textColumn, type Row } from '@web-app/ui/components/data-table';
 import { ModelForm } from '@web-app/ui/components/model-form';
+import { sysRole } from '@web-app/validation';
 import Link from 'next/link';
 import { useAction } from '../hooks/use-action';
 import { useRows } from '../hooks/use-rows';
@@ -19,11 +20,11 @@ const columns = [
     ),
   },
   textColumn('description'),
-  textColumn('administrator'),
+  textColumn('is_administrator'),
 ];
 
 export function Roles() {
-  const roles = useRows('sys_roles');
+  const roles = useRows('sys_roles', sysRole);
   const action = useAction();
   const cache = useQueryClient();
   return (
@@ -59,7 +60,7 @@ export function Roles() {
           { name: 'name', label: 'Role name', control: 'text', required: true },
           { name: 'description', label: 'Description', control: 'text' },
           {
-            name: 'administrator',
+            name: 'is_administrator',
             label: 'Administrator',
             control: 'checkbox',
             help: 'Its users may do everything, here and through the API.',
@@ -71,7 +72,7 @@ export function Roles() {
             ...(typeof values['description'] === 'string'
               ? { description: values['description'] }
               : {}),
-            administrator: values['administrator'] === true,
+            is_administrator: values['is_administrator'] === true,
           });
           await cache.invalidateQueries();
         }}

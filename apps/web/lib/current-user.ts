@@ -12,6 +12,6 @@ export async function currentAdministrator() {
     if (error instanceof ApiError && error.status === 401) return undefined;
     throw error;
   });
-  if (user?.administrator !== true) redirect('/sign-in');
+  if (user?.is_administrator !== true) redirect('/sign-in');
   return { user, api };
 }

@@ -1,6 +1,17 @@
 /** Runs the steps of a checked plan: the real tables first, then the records about them. */
+import {
+  fieldOptions,
+  type SysField,
+  type SysIndex,
+  type SysIndexField,
+  type SysRelation,
+  type SysSchemaChange,
+  type SysSchemaChangeStep,
+  type SysTable,
+} from '@web-app/validation';
 import type { SchemaReader, SchemaWriter } from '../database/adapter.ts';
-import { altered, modelOf, type Change } from './requests.ts';
+import { changedNow, createdNow } from '../schema/system-records.ts';
+import { altered, modelOf, namesRecords, type Change } from './requests.ts';
 import { SchemaError } from '../errors.ts';
 import { renameColumns, toStored } from '../records/filter.ts';
 import type { Plan } from './planner.ts';
@@ -8,7 +19,6 @@ import {
   CHANGE_STEPS,
   CHANGES,
   CHECKS,
-  FIELD_OPTIONS,
   FIELDS,
   ID_FIELD,
   INDEX_FIELDS,
@@ -30,7 +40,6 @@ export async function systemTables(reader: SchemaReader): Promise<SystemTables> 
   for (const name of [
     TABLES,
     FIELDS,
-    FIELD_OPTIONS,
     RELATIONS,
     LINKS,
     INDEXES,
@@ -49,30 +58,24 @@ export async function systemTables(reader: SchemaReader): Promise<SystemTables> 
   };
 }
 
-function fieldRecord(column: ColumnModel) {
-  return {
-    name: column.name,
-    type: column.type,
-    nullable: column.nullable,
-    description: column.description ?? null,
-  };
-}
-
-async function insertOptions(
-  writer: SchemaWriter,
-  system: SystemTables,
-  fieldId: number,
-  column: ColumnModel,
-): Promise<void> {
+/** The settings that are set, for the one column that holds them. */
+function optionsOf(column: ColumnModel) {
   const { length, precision, scale } = column;
   const { min = null, max = null, format = null, choices = null } = column;
   const { label = null, widget = null, auto = null } = column;
   const sizes = { length, precision, scale, default: column.default };
   const settings = { ...sizes, min, max, format, choices, label, widget, auto };
-  for (const [key, value] of Object.entries(settings)) {
-    if (value === null) continue;
-    await writer.insert(system(FIELD_OPTIONS), { field_id: fieldId, key, value });
-  }
+  return Object.fromEntries(Object.entries(settings).filter(([, value]) => value !== null));
+}
+
+function fieldRecord(column: ColumnModel) {
+  return {
+    name: column.name,
+    type: column.type,
+    is_nullable: column.is_nullable,
+    options: fieldOptions.parse(optionsOf(column)),
+    description: column.description ?? null,
+  } satisfies Partial<SysField>;
 }
 
 async function insertField(
@@ -82,16 +85,15 @@ async function insertField(
   column: ColumnModel,
   position: number,
 ): Promise<void> {
-  const fieldId = await writer.insert(system(FIELDS), {
+  await writer.insert(system(FIELDS), {
     ...fieldRecord(column),
     table_id: tableId,
     position,
     is_unique: false,
     is_indexed: false,
     is_system: false,
-    hidden: false,
-  });
-  await insertOptions(writer, system, fieldId, column);
+    is_hidden: false,
+  } satisfies Omit<SysField, 'id'>);
 }
 
 async function idOf(writer: SchemaWriter, table: string): Promise<number> {
@@ -129,11 +131,14 @@ async function addIndex(
       await writer.addConstraint(table.name, { kind: 'unique', name, columns: [first.name] });
     } else {
       const name = names.indexedField(id);
-      await writer.createIndex(table.name, { name, unique, columns });
+      await writer.createIndex(table.name, { name, is_unique: unique, columns });
     }
     return;
   }
-  const indexId = await writer.insert(system(INDEXES), { table_id: table.id, is_unique: unique });
+  const indexId = await writer.insert(system(INDEXES), {
+    table_id: table.id,
+    is_unique: unique,
+  } satisfies Omit<SysIndex, 'id'>);
   for (const [position, column] of columns.entries()) {
     const fieldId = idFor(column.name);
     await writer.insert(system(INDEX_FIELDS), {
@@ -141,13 +146,13 @@ async function addIndex(
       field_id: fieldId === ID_FIELD ? null : fieldId,
       position: position + 1,
       descending: column.descending,
-    });
+    } satisfies Omit<SysIndexField, 'id'>);
   }
   const name = names.index(indexId);
   if (unique) {
     const own = columns.map((c) => c.name);
     await writer.addConstraint(table.name, { kind: 'unique', name, columns: own });
-  } else await writer.createIndex(table.name, { name, unique, columns });
+  } else await writer.createIndex(table.name, { name, is_unique: unique, columns });
 }
 
 /** The id inside a name such as `sys_f12_key`. */
@@ -163,8 +168,8 @@ async function relatedTo(writer: SchemaWriter, relations: readonly Row[]): Promi
   for (const relation of relations) {
     tables.push(await sourceOf(relation), Number(relation['target_table_id']));
     const id = Number(relation['id']);
-    for (const link of await writer.find(LINKS, { far_relation_id: id })) {
-      const near = await writer.find(RELATIONS, { id: Number(link['near_relation_id']) });
+    for (const link of await writer.find(LINKS, { target_relation_id: id })) {
+      const near = await writer.find(RELATIONS, { id: Number(link['source_relation_id']) });
       tables.push(...near.map((r) => Number(r['target_table_id'])));
     }
   }
@@ -201,7 +206,7 @@ async function createTable(
   change: Extract<Change, { kind: 'create_table' }>,
 ): Promise<number> {
   const id: ColumnModel = {
-    ...modelOf({ name: 'id', type: 'integer', nullable: false }),
+    ...modelOf({ name: 'id', type: 'integer', is_nullable: false }),
     identity: true,
   };
   const columns = change.columns.map(modelOf);
@@ -210,7 +215,8 @@ async function createTable(
     description: change.description ?? null,
     version: 0,
     is_system: false,
-  });
+    ...createdNow(),
+  } satisfies Omit<SysTable, 'id'>);
   await writer.createTable(change.table, [id, ...columns], names.primaryKey(tableId));
   for (const [index, column] of columns.entries()) {
     await insertField(writer, system, tableId, column, index + 1);
@@ -235,6 +241,23 @@ async function dropConstraint(
   } else await writer.remove(INDEXES, { id });
   await writer.dropConstraint(table.name, name);
   return [table.id, ...related];
+}
+
+/** There is no foreign key to do this (see the migration that added the column). */
+async function clearDisplayField(
+  writer: SchemaWriter,
+  system: SystemTables,
+  tableId: number,
+  column: string,
+): Promise<void> {
+  const id = (await fieldIds(writer, tableId))(column);
+  await writer.update(
+    system(TABLES),
+    { id: tableId, display_field_id: id },
+    {
+      display_field_id: null,
+    },
+  );
 }
 
 /** Returns the ids of the tables whose definition changed. */
@@ -270,13 +293,27 @@ export async function runStep(
       break;
     }
     case 'describe': {
-      const values = { description: change.description };
-      if (change.column === undefined) {
-        await writer.update(system(TABLES), { id: tableId }, values);
-      } else {
-        const where = { table_id: tableId, name: change.column };
-        await writer.update(system(FIELDS), where, values);
+      const { column, description, label, displayColumn } = change;
+      const values = {
+        ...(description === undefined ? {} : { description }),
+        ...(label === undefined ? {} : { label }),
+      };
+      if (column !== undefined) {
+        await writer.update(system(FIELDS), { table_id: tableId, name: column }, values);
+        break;
       }
+      const display =
+        typeof displayColumn === 'string'
+          ? (await fieldIds(writer, tableId))(displayColumn)
+          : displayColumn;
+      await writer.update(
+        system(TABLES),
+        { id: tableId },
+        {
+          ...values,
+          ...(display === undefined ? {} : { display_field_id: display }),
+        },
+      );
       break;
     }
     case 'rename_column':
@@ -288,8 +325,9 @@ export async function runStep(
       );
       return [tableId, ...(await dependents(writer, tableId))];
     case 'delete_column':
+      await clearDisplayField(writer, system, tableId, change.column);
       await writer.dropColumn(change.table, change.column);
-      // Its options and its place in permissions go with the record.
+      // Its place in permissions go with the record.
       await writer.remove(FIELDS, { table_id: tableId, name: change.column });
       break;
     case 'alter_column': {
@@ -300,8 +338,9 @@ export async function runStep(
       await writer.alterColumn(change.table, from, to);
       const id = (await fieldIds(writer, tableId))(change.column);
       await writer.update(system(FIELDS), { id }, fieldRecord(to));
-      await writer.remove(FIELD_OPTIONS, { field_id: id });
-      await insertOptions(writer, system, id, to);
+      if (!namesRecords(to)) {
+        await clearDisplayField(writer, system, tableId, change.column);
+      }
       break;
     }
     case 'add_constraint': {
@@ -323,7 +362,7 @@ export async function runStep(
     case 'drop_constraint':
       return dropConstraint(writer, system, table, change.constraint);
     case 'add_index':
-      await addIndex(writer, system, table, change.columns, change.unique);
+      await addIndex(writer, system, table, change.columns, change.is_unique);
       break;
     case 'drop_index': {
       const id = idIn(change.index);
@@ -342,7 +381,7 @@ export async function runStep(
         name: change.name,
         reverse_name: change.reverseName ?? null,
         on_delete: change.onDelete,
-      });
+      } satisfies Omit<SysRelation, 'id'>);
       await writer.addConstraint(change.table, {
         kind: 'foreign_key',
         name: names.foreignKey(relationId),
@@ -363,14 +402,14 @@ export async function runStep(
       const first = await relationOn(writer, throughId, change.column);
       const second = await relationOn(writer, throughId, change.targetColumn);
       await writer.insert(system(LINKS), {
-        near_relation_id: first.id,
-        far_relation_id: second.id,
+        source_relation_id: first.id,
+        target_relation_id: second.id,
         name: change.name,
       });
       if (change.reverseName === undefined) break;
       await writer.insert(system(LINKS), {
-        near_relation_id: second.id,
-        far_relation_id: first.id,
+        source_relation_id: second.id,
+        target_relation_id: first.id,
         name: change.reverseName,
       });
       return [tableId, second.target];
@@ -388,7 +427,14 @@ export async function raiseVersions(
     // A table deleted later in the same change has no row and needs none.
     const [record] = await writer.find(TABLES, { id });
     if (record === undefined) continue;
-    await writer.update(system(TABLES), { id }, { version: Number(record['version']) + 1 });
+    await writer.update(
+      system(TABLES),
+      { id },
+      {
+        version: Number(record['version']) + 1,
+        ...changedNow(),
+      },
+    );
   }
 }
 
@@ -414,7 +460,7 @@ export async function record(
     actor_id: actorId,
     created_at: startedAt,
     finished_at: new Date().toISOString(),
-  });
+  } satisfies Omit<SysSchemaChange, 'id'>);
   for (const [index, { change, cost, destructive }] of plan.steps.entries()) {
     // After a failure the whole transaction is undone, so no step stays applied.
     const failed = failure?.step === index;
@@ -427,7 +473,7 @@ export async function record(
       loses_data: destructive,
       status: failure === undefined ? 'applied' : unapplied,
       error: failed ? failure.message : null,
-    });
+    } satisfies Omit<SysSchemaChangeStep, 'id'>);
   }
   return changeId;
 }

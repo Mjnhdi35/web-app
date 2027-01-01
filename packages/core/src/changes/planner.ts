@@ -1,6 +1,7 @@
 /** Checks changes against the definitions and the data, and says what each step costs. */
+import type { stepCosts } from '@web-app/validation';
 import type { SchemaReader } from '../database/adapter.ts';
-import { altered, modelOf, type Change } from './requests.ts';
+import { altered, modelOf, namesRecords, type Change } from './requests.ts';
 import { checkValues, keepsStorage, sameType } from '../schema/column-types.ts';
 import { SchemaError } from '../errors.ts';
 import { filterColumns, renameColumns, storedColumnIds } from '../records/filter.ts';
@@ -18,7 +19,7 @@ import {
 import { USERS } from '../security/identity.ts';
 
 /** What the database does with the existing records. */
-export type Cost = 'instant' | 'scan' | 'rewrite';
+export type Cost = (typeof stepCosts)[number];
 
 export interface Step {
   readonly change: Change;
@@ -60,8 +61,8 @@ interface Table {
 
 /** The id of the last change that was applied; 0 before the first. */
 export async function readVersion(reader: SchemaReader): Promise<number> {
-  const applied = await reader.find(CHANGES, { status: 'applied' });
-  return Number(applied.at(-1)?.['id'] ?? 0);
+  const applied = await reader.latest(CHANGES, { status: 'applied' });
+  return Number(applied?.['id'] ?? 0);
 }
 
 const records = (count: number) => `${String(count)} record(s)`;
@@ -281,13 +282,13 @@ export async function buildPlan(reader: SchemaReader, changes: readonly Change[]
       change.kind === 'describe';
     if (!onColumn || change.column === undefined) throw refused;
     const { model } = columnIn(await existing(USERS), USERS, change.column);
-    if (model.identity || model.system === true) {
+    if (model.identity || model.is_system === true) {
       throw new SchemaError(`${USERS}.${model.name}: a system column cannot be changed`);
     }
   };
   /** Creating a user sends only what the user service knows. */
   const fillable = (table: string, model: ColumnModel) => {
-    if (table === USERS && !model.nullable && model.default === null) {
+    if (table === USERS && !model.is_nullable && model.default === null) {
       throw new SchemaError(`${table}.${model.name}: must be nullable or have a default`);
     }
   };
@@ -315,7 +316,10 @@ export async function buildPlan(reader: SchemaReader, changes: readonly Change[]
         await free(change.table);
         const id: Column = {
           origin: null,
-          model: { ...modelOf({ name: 'id', type: 'integer', nullable: false }), identity: true },
+          model: {
+            ...modelOf({ name: 'id', type: 'integer', is_nullable: false }),
+            identity: true,
+          },
         };
         const table: Table = {
           origin: null,
@@ -360,7 +364,7 @@ export async function buildPlan(reader: SchemaReader, changes: readonly Change[]
         fillable(change.table, model);
         noAuto(change.table, model);
         const holdsRecords = table.origin !== null && (await reader.countRows(table.origin)) > 0;
-        if (holdsRecords && !model.nullable && model.default === null) {
+        if (holdsRecords && !model.is_nullable && model.default === null) {
           throw new SchemaError(
             `${change.table}.${model.name}: a required column needs a default while there are records`,
           );
@@ -372,6 +376,14 @@ export async function buildPlan(reader: SchemaReader, changes: readonly Change[]
       case 'describe': {
         const table = await existing(change.table);
         if (change.column !== undefined) changeable(table, change.table, change.column);
+        if (typeof change.displayColumn === 'string') {
+          const { model } = columnIn(table, change.table, change.displayColumn);
+          if (!namesRecords(model)) {
+            throw new SchemaError(
+              `${change.table}.${model.name}: records are named by a string or text field`,
+            );
+          }
+        }
         step(change);
         break;
       }
@@ -429,7 +441,7 @@ export async function buildPlan(reader: SchemaReader, changes: readonly Change[]
           table.origin !== null && column.origin !== null
             ? { table: table.origin, column: column.origin }
             : undefined;
-        if (data && from.nullable && !to.nullable) {
+        if (data && from.is_nullable && !to.is_nullable) {
           const empty =
             (await reader.countRows(data.table)) -
             (await reader.countRows(data.table, data.column));
@@ -457,7 +469,7 @@ export async function buildPlan(reader: SchemaReader, changes: readonly Change[]
           }
         }
         column.model = to;
-        const scans = from.nullable && !to.nullable;
+        const scans = from.is_nullable && !to.is_nullable;
         step(change, keepsStorage(from, to) ? (scans ? 'scan' : 'instant') : 'rewrite', lost);
         break;
       }
@@ -529,7 +541,7 @@ export async function buildPlan(reader: SchemaReader, changes: readonly Change[]
         if (inForeignKey(table, column)) {
           throw new SchemaError(`${where}: the column already has a relation`);
         }
-        if (change.onDelete === 'set_null' && !column.model.nullable) {
+        if (change.onDelete === 'set_null' && !column.model.is_nullable) {
           throw new SchemaError(`${where}: set_null needs a column that may be empty`);
         }
         freeName(table, change.table, change.name);

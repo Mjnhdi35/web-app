@@ -26,8 +26,8 @@ export type MachineToken = z.infer<typeof machineToken>;
 export const user = z.object({
   id: z.number(),
   email: z.string(),
-  disabled: z.boolean(),
-  administrator: z.boolean(),
+  is_disabled: z.boolean(),
+  is_administrator: z.boolean(),
   fields: row.optional(),
 });
 export type User = z.infer<typeof user>;
@@ -38,12 +38,12 @@ const field = z.object({
   length: z.number().nullable(),
   precision: z.number().nullable(),
   scale: z.number().nullable(),
-  nullable: z.boolean(),
+  is_nullable: z.boolean(),
   default: z.unknown(),
   identity: z.boolean(),
-  unique: z.boolean(),
-  hidden: z.boolean().optional(),
-  system: z.boolean().optional(),
+  is_unique: z.boolean(),
+  is_hidden: z.boolean().optional(),
+  is_system: z.boolean().optional(),
   min: z.number().optional(),
   max: z.number().optional(),
   format: z.enum(formats).optional(),
@@ -82,6 +82,8 @@ export type Relation = z.infer<typeof relation>;
 export const table = z.object({
   name: z.string(),
   description: z.string().optional(),
+  label: z.string().optional(),
+  displayColumn: z.string().optional(),
   columns: z.array(field),
   relations: z.array(relation),
 });

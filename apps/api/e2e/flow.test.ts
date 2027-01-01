@@ -101,7 +101,7 @@ describe('the first run', () => {
     return { status, answer: { error: { message } } };
   };
 
-  const column = (name: string, type: string, nullable = true) => ({ name, type, nullable });
+  const column = (name: string, type: string, is_nullable = true) => ({ name, type, is_nullable });
   const signIn = (secret: string) => call('POST', '/auth/sign-in', '', { email, password: secret });
 
   let session = '';
@@ -109,11 +109,11 @@ describe('the first run', () => {
 
   it('UC1 installs: migrates an empty database and starts', async () => {
     const early = await run('main.js', env);
-    expect(early.output).toContain('the database lacks 001-system-tables');
+    expect(early.output).toContain('the database lacks 001-baseline');
     expect(early.code).toBe(1);
 
     const migrated = await run('commands/migrate.js', env);
-    expect(migrated.output).toContain('001-system-tables');
+    expect(migrated.output).toContain('001-baseline');
     expect(migrated.code).toBe(0);
 
     server = spawn(process.execPath, [built('main.js')], {
@@ -178,7 +178,7 @@ describe('the first run', () => {
       name: 'category',
       target: 'category',
       reverseName: 'products',
-      nullable: true,
+      is_nullable: true,
     });
     expect(related.status).toBe(200);
     const linked = await admin('PATCH', '/data/product/1', { category_id: 1 });
@@ -188,7 +188,7 @@ describe('the first run', () => {
       table: 'product',
       name: 'maker',
       target: 'nowhere',
-      nullable: true,
+      is_nullable: true,
     });
     expect(refused.status).toBe(404);
   });
@@ -297,7 +297,9 @@ describe('a start with AUTO_MIGRATE', () => {
       for (let attempt = 0; !output.includes('listening') && attempt < 100; attempt += 1) {
         await sleep(100);
       }
-      expect(output).toContain('applied: 001-system-tables, 002-users, 003-roles');
+      expect(output).toContain(
+        'applied: 001-baseline, 002-schema-history-names, 003-boolean-column-names, 004-field-options, 005-token-and-link-names, 006-schema-change-relations',
+      );
       const health = await fetch(`http://127.0.0.1:${String(port)}/health`);
       expect(health.status).toBe(200);
     } finally {

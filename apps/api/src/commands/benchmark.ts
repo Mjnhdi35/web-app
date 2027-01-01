@@ -32,8 +32,8 @@ try {
       kind: 'create_table',
       table: 'item',
       columns: [
-        { name: 'group_id', type: 'integer', nullable: false },
-        { name: 'label', type: 'string', length: 40, nullable: false },
+        { name: 'group_id', type: 'integer', is_nullable: false },
+        { name: 'label', type: 'string', length: 40, is_nullable: false },
       ],
     },
     { kind: 'add_index', table: 'item', columns: [{ name: 'group_id' }] },
@@ -66,14 +66,14 @@ try {
     {
       kind: 'create_table',
       table: 'tag',
-      columns: [{ name: 'label', type: 'string', length: 40, nullable: false }],
+      columns: [{ name: 'label', type: 'string', length: 40, is_nullable: false }],
     },
     {
       kind: 'create_table',
       table: 'item_tag',
       columns: [
-        { name: 'item_id', type: 'integer', nullable: false },
-        { name: 'tag_id', type: 'integer', nullable: false },
+        { name: 'item_id', type: 'integer', is_nullable: false },
+        { name: 'tag_id', type: 'integer', is_nullable: false },
       ],
     },
     { kind: 'add_relation', table: 'item_tag', column: 'item_id', target: 'item', name: 'item' },

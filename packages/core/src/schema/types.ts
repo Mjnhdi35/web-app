@@ -3,7 +3,15 @@ import {
   columnTypes,
   describeProblems,
   formats,
+  onDeleteActions,
   parse as parseOr,
+  sysCheck,
+  sysField,
+  sysIndex,
+  sysIndexField,
+  sysManyToMany,
+  sysRelation,
+  sysTable,
   valueSchema,
   widgets,
   z,
@@ -20,14 +28,13 @@ import { matches, storedFilter, type Filter } from '../records/filter.ts';
  */
 export const TABLES = 'sys_tables';
 export const FIELDS = 'sys_fields';
-export const FIELD_OPTIONS = 'sys_field_options';
 export const RELATIONS = 'sys_relations';
-export const LINKS = 'sys_links';
+export const LINKS = 'sys_many_to_many';
 export const INDEXES = 'sys_indexes';
 export const INDEX_FIELDS = 'sys_index_fields';
 export const CHECKS = 'sys_checks';
-export const CHANGES = 'sys_changes';
-export const CHANGE_STEPS = 'sys_change_steps';
+export const CHANGES = 'sys_schema_changes';
+export const CHANGE_STEPS = 'sys_schema_change_steps';
 export const PERMISSIONS = 'sys_permissions';
 export const PERMISSION_FIELDS = 'sys_permission_fields';
 export const ENDPOINTS = 'sys_endpoints';
@@ -62,13 +69,13 @@ export interface ColumnModel {
   readonly length: number | null;
   readonly precision: number | null;
   readonly scale: number | null;
-  readonly nullable: boolean;
+  readonly is_nullable: boolean;
   /** The value of a record that names none; null when there is no default. */
   readonly default: unknown;
   /** The database numbers the rows. */
   readonly identity: boolean;
   /** Never returned, filtered or sorted on. */
-  readonly hidden?: boolean;
+  readonly is_hidden?: boolean;
   readonly min?: number;
   readonly max?: number;
   readonly format?: Format;
@@ -80,11 +87,11 @@ export interface ColumnModel {
   readonly widget?: Widget;
   readonly auto?: Auto;
   /** Made by a migration, so it changes only through one. */
-  readonly system?: boolean;
+  readonly is_system?: boolean;
   readonly description?: string;
 }
 
-export type OnDelete = 'cascade' | 'restrict' | 'set_null' | 'no_action';
+export type OnDelete = (typeof onDeleteActions)[number];
 
 export type ConstraintModel =
   | {
@@ -103,7 +110,7 @@ export type ConstraintModel =
 
 export interface IndexModel {
   readonly name: string;
-  readonly unique: boolean;
+  readonly is_unique: boolean;
   readonly columns: readonly { readonly name: string; readonly descending: boolean }[];
 }
 
@@ -149,7 +156,6 @@ export interface TableModel extends TableDefinition {
 export interface TableRecords {
   readonly table: Row;
   readonly fields: readonly Row[];
-  readonly options: readonly Row[];
   /** Relations that start at a field of this table. */
   readonly relations: readonly Row[];
   /** Relations that point at this table. */
@@ -165,55 +171,23 @@ export interface TableRecords {
   readonly otherTables: readonly Row[];
 }
 
-const nameSchema = z.string().regex(/^[a-z][a-z0-9_]{0,62}$/);
-const namedRecord = z.object({ id: z.int(), name: nameSchema });
+const namedRecord = sysTable.pick({ id: true, name: true });
 const described = (value: string | null | undefined) =>
   typeof value === 'string' ? { description: value } : {};
 const records = z.array(z.record(z.string(), z.unknown()));
-
-const fieldRecord = namedRecord.extend({
-  table_id: z.int(),
-  position: z.int(),
-  type: z.enum(columnTypes, { error: 'unknown type' }),
-  nullable: z.boolean({ error: 'nullable must be a boolean' }),
-  is_unique: z.boolean(),
-  is_indexed: z.boolean(),
-  is_system: z.boolean(),
-  hidden: z.boolean(),
-  description: z.string().nullish(),
+const linkRecord = sysManyToMany.pick({
+  source_relation_id: true,
+  target_relation_id: true,
+  name: true,
 });
-const size = z.int().min(0);
-const optionRecord = z.discriminatedUnion('key', [
-  z.object({ field_id: z.int(), key: z.enum(['length', 'precision', 'scale']), value: size }),
-  z.object({ field_id: z.int(), key: z.literal('default'), value: z.unknown() }),
-  z.object({ field_id: z.int(), key: z.enum(['min', 'max']), value: z.number() }),
-  z.object({ field_id: z.int(), key: z.literal('format'), value: z.enum(formats) }),
-  z.object({ field_id: z.int(), key: z.literal('choices'), value: z.array(z.string()).min(1) }),
-  z.object({ field_id: z.int(), key: z.literal('label'), value: z.string() }),
-  z.object({ field_id: z.int(), key: z.literal('widget'), value: z.enum(widgets) }),
-  z.object({ field_id: z.int(), key: z.literal('auto'), value: z.enum(autoValues) }),
-]);
-const relationRecord = z.object({
-  id: z.int(),
-  field_id: z.int(),
-  target_table_id: z.int(),
-  name: nameSchema.nullish(),
-  reverse_name: nameSchema.nullish(),
-  on_delete: z.enum(['cascade', 'restrict', 'set_null', 'no_action']),
+const indexRecord = sysIndex.pick({ id: true, is_unique: true });
+const indexFieldRecord = sysIndexField.pick({
+  index_id: true,
+  field_id: true,
+  position: true,
+  descending: true,
 });
-const linkRecord = z.object({
-  near_relation_id: z.int(),
-  far_relation_id: z.int(),
-  name: nameSchema,
-});
-const indexRecord = z.object({ id: z.int(), is_unique: z.boolean() });
-const indexFieldRecord = z.object({
-  index_id: z.int(),
-  field_id: z.int().nullish(),
-  position: z.int(),
-  descending: z.boolean(),
-});
-const checkRecord = z.object({ id: z.int(), condition: z.unknown() });
+const checkRecord = sysCheck.pick({ id: true, condition: true });
 
 /** Parses, or throws an error that names what was wrong and where. */
 function parse<T>(schema: z.ZodType<T>, value: unknown, where: string): T {
@@ -240,7 +214,7 @@ const idColumn: ColumnModel = {
   length: null,
   precision: null,
   scale: null,
-  nullable: false,
+  is_nullable: false,
   default: null,
   identity: true,
 };
@@ -248,34 +222,28 @@ const idColumn: ColumnModel = {
 /** Turns the records of one table into its definition. */
 export function buildTable(source: TableRecords): TableDefinition {
   const { id: tableId, name } = parse(namedRecord, source.table, TABLES);
-  const fields = byPosition(source.fields.map((row) => parse(fieldRecord, row, `${name} field`)));
+  const fields = byPosition(source.fields.map((row) => parse(sysField, row, `${name} field`)));
   const field = byId(fields, `${name} field`);
   const columnName = (id: number) => (id === ID_FIELD ? idColumn.name : field(id).name);
-  const options = source.options.map((row) => parse(optionRecord, row, `${name} option`));
   const columns = fields.map((own): ColumnModel => {
-    const settings = options.filter((option) => option.field_id === own.id);
-    const sizeOf = (key: 'length' | 'precision' | 'scale'): number | null => {
-      const found = settings.find((option) => option.key === key);
-      return found === undefined ? null : parse(size, found.value, `${name}.${own.name}.${key}`);
-    };
-    // eslint-disable-next-line @typescript-eslint/consistent-type-assertions -- each value was checked against its key
-    const extras = Object.fromEntries(
-      settings
-        .filter((option) => !['length', 'precision', 'scale', 'default'].includes(option.key))
-        .map((option) => [option.key, option.value]),
-    ) as Pick<ColumnModel, 'min' | 'max' | 'format' | 'choices' | 'label' | 'widget' | 'auto'>;
+    const { length, precision, scale, default: fallback, ...others } = own.options;
+    // eslint-disable-next-line @typescript-eslint/consistent-type-assertions -- the schema checked each key; this drops the absent ones from the type
+    const extras = Object.fromEntries(Object.entries(others)) as Pick<
+      ColumnModel,
+      'min' | 'max' | 'format' | 'choices' | 'label' | 'widget' | 'auto'
+    >;
     return {
       ...extras,
       name: own.name,
       type: own.type,
-      length: sizeOf('length'),
-      precision: sizeOf('precision'),
-      scale: sizeOf('scale'),
-      nullable: own.nullable,
-      default: settings.find((option) => option.key === 'default')?.value ?? null,
+      length: length ?? null,
+      precision: precision ?? null,
+      scale: scale ?? null,
+      is_nullable: own.is_nullable,
+      default: fallback ?? null,
       identity: false,
-      ...(own.hidden ? { hidden: true } : {}),
-      ...(own.is_system ? { system: true } : {}),
+      ...(own.is_hidden ? { is_hidden: true } : {}),
+      ...(own.is_system ? { is_system: true } : {}),
       ...described(own.description),
     };
   });
@@ -291,9 +259,7 @@ export function buildTable(source: TableRecords): TableDefinition {
     `${name} referenced field`,
   );
   const relationsOf = (rows: readonly Row[]) =>
-    rows
-      .map((row) => parse(relationRecord, row, `${name} relation`))
-      .toSorted((a, b) => a.id - b.id);
+    rows.map((row) => parse(sysRelation, row, `${name} relation`)).toSorted((a, b) => a.id - b.id);
   const outgoing = relationsOf(source.relations);
   const incoming = relationsOf(source.incoming);
 
@@ -309,7 +275,7 @@ export function buildTable(source: TableRecords): TableDefinition {
         descending: part.descending,
       }));
     if (own.length === 0) throw new Error(`${names.index(record.id)}: no columns`);
-    return { name: names.index(record.id), unique: record.is_unique, columns: own };
+    return { name: names.index(record.id), is_unique: record.is_unique, columns: own };
   });
 
   const constraints: ConstraintModel[] = [
@@ -322,7 +288,7 @@ export function buildTable(source: TableRecords): TableDefinition {
         columns: [own.name],
       })),
     ...wide
-      .filter((index) => index.unique)
+      .filter((index) => index.is_unique)
       .map((index): ConstraintModel => ({
         kind: 'unique',
         name: index.name,
@@ -348,10 +314,10 @@ export function buildTable(source: TableRecords): TableDefinition {
       .filter((own) => own.is_indexed)
       .map((own) => ({
         name: names.indexedField(own.id),
-        unique: false,
+        is_unique: false,
         columns: [{ name: own.name, descending: false }],
       })),
-    ...wide.filter((index) => !index.unique),
+    ...wide.filter((index) => !index.is_unique),
   ];
 
   const relations: RelationModel[] = [];
@@ -378,8 +344,8 @@ export function buildTable(source: TableRecords): TableDefinition {
   const far = byId(relationsOf(source.farRelations), `${name} link`);
   for (const row of source.links) {
     const link = parse(linkRecord, row, `${name} link`);
-    const first = otherFields(near(link.near_relation_id).field_id);
-    const second = far(link.far_relation_id);
+    const first = otherFields(near(link.source_relation_id).field_id);
+    const second = far(link.target_relation_id);
     relations.push({
       kind: 'many_to_many',
       name: link.name,
@@ -397,7 +363,7 @@ export function buildTable(source: TableRecords): TableDefinition {
 function recordSchema(table: TableDefinition): z.ZodType {
   const shape = table.columns.map((column) => {
     const value = valueSchema(column);
-    return [column.name, column.nullable ? value.nullish() : value] as const;
+    return [column.name, column.is_nullable ? value.nullish() : value] as const;
   });
   return z.strictObject(Object.fromEntries(shape), {
     error: (issue) =>
@@ -452,7 +418,6 @@ export function parseSchema(input: unknown): TableModel[] {
   const rowsOf = (table: string) => parse(records, source[table], table);
   const tableRows = rowsOf(TABLES);
   const fields = rowsOf(FIELDS);
-  const options = rowsOf(FIELD_OPTIONS);
   const relations = rowsOf(RELATIONS);
   const links = rowsOf(LINKS);
   const indexes = rowsOf(INDEXES);
@@ -469,13 +434,12 @@ export function parseSchema(input: unknown): TableModel[] {
     const ownIndexes = own(indexes);
     const outgoing = among(relations, 'field_id', ownFields);
     const incoming = relations.filter((row) => row['target_table_id'] === table['id']);
-    const ownLinks = among(links, 'near_relation_id', incoming);
-    const farRelations = among(relations, 'id', ownLinks, 'far_relation_id');
+    const ownLinks = among(links, 'source_relation_id', incoming);
+    const farRelations = among(relations, 'id', ownLinks, 'target_relation_id');
     const otherFields = among(fields, 'id', [...incoming, ...farRelations], 'field_id');
     const definition = buildTable({
       table,
       fields: ownFields,
-      options: among(options, 'field_id', ownFields),
       relations: outgoing,
       incoming,
       links: ownLinks,

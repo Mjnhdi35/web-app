@@ -61,14 +61,14 @@ describe.skipIf(url === undefined)('migrate', () => {
   it('brings an empty database to the current model', async () => {
     await emptySchema();
     await expect(migrate(trx)).resolves.toEqual([
-      '001-system-tables',
-      '002-users',
-      '003-roles',
-      '004-field-bounds',
-      '005-float',
-      '006-administrator-role',
-      '007-content-fields',
-      '008-endpoints',
+      '001-baseline',
+      '002-schema-history-names',
+      '003-boolean-column-names',
+      '004-field-options',
+      '005-token-and-link-names',
+      '006-schema-change-relations',
+      '007-record-times',
+      '008-table-labels',
     ]);
     for (const { name, columns, constraints, indexes, relations, rows } of model) {
       const definition = { name, columns, constraints, indexes, relations };
@@ -77,6 +77,125 @@ describe.skipIf(url === undefined)('migrate', () => {
       expect(stored).toMatchObject(rows);
     }
     await expect(migrate(trx)).resolves.toEqual([]);
+  });
+
+  it('keeps the history of schema changes under the new table names', async () => {
+    await emptySchema();
+    await migrate(trx, migrations.slice(0, 1));
+    await trx('sys_changes').insert({
+      request: '{}',
+      status: 'applied',
+      created_at: new Date(),
+    });
+
+    await expect(migrate(trx, migrations.slice(0, 2))).resolves.toEqual([
+      '002-schema-history-names',
+    ]);
+
+    const kept: unknown[] = await trx('sys_schema_changes').pluck('status');
+    expect(kept).toEqual(['applied']);
+    await expect(trx.schema.hasTable('sys_changes')).resolves.toBe(false);
+  });
+
+  it('keeps the values of the renamed boolean columns', async () => {
+    await emptySchema();
+    await migrate(trx, migrations.slice(0, 2));
+    await trx('sys_roles').insert({ name: 'owner', administrator: true });
+
+    await expect(migrate(trx, migrations.slice(0, 3))).resolves.toEqual([
+      '003-boolean-column-names',
+    ]);
+
+    const kept: unknown[] = await trx('sys_roles').pluck('is_administrator');
+    expect(kept).toEqual([true]);
+  });
+
+  it('keeps every setting of a field, falsy defaults included', async () => {
+    await emptySchema();
+    await migrate(trx, migrations.slice(0, 3));
+    const settings = [false, 0, ''].map((value, i) => ({ name: `x${String(i)}`, value }));
+    for (const [i, { name, value }] of settings.entries()) {
+      const added: unknown[] = await trx('sys_fields')
+        .insert({
+          table_id: 1,
+          name,
+          position: 90 + i,
+          type: 'text',
+          is_nullable: true,
+          is_unique: false,
+          is_indexed: false,
+          is_system: false,
+          is_hidden: false,
+        })
+        .returning('id');
+      const [row] = added;
+      await trx('sys_field_options').insert({
+        field_id: (row as { id: number }).id, // eslint-disable-line @typescript-eslint/consistent-type-assertions -- the returned row
+        key: 'default',
+        value: JSON.stringify(value),
+      });
+    }
+
+    await expect(migrate(trx, migrations.slice(0, 4))).resolves.toEqual(['004-field-options']);
+
+    const kept: unknown[] = await trx('sys_fields')
+      .whereIn('name', ['x0', 'x1', 'x2'])
+      .orderBy('name')
+      .pluck('options');
+    expect(kept).toEqual([{ default: false }, { default: 0 }, { default: '' }]);
+    await expect(trx.schema.hasTable('sys_field_options')).resolves.toBe(false);
+  });
+
+  it('keeps machine tokens, and drops an actor that no user is', async () => {
+    await emptySchema();
+    await migrate(trx, migrations.slice(0, 4));
+    const users: { id: number }[] = await trx('sys_users')
+      .insert({ email: 'a@b.test', password_hash: 'x', is_disabled: false, failed_sign_ins: 0 })
+      .returning('id');
+    await trx('sys_tokens').insert({ user_id: users[0]?.id, name: 'ci', token_digest: 'd' });
+    await trx('sys_schema_changes').insert({
+      actor_id: 999,
+      request: '{}',
+      status: 'applied',
+      created_at: new Date(),
+    });
+
+    await migrate(trx);
+
+    await expect(trx('sys_api_tokens').pluck('name')).resolves.toEqual(['ci']);
+    await expect(trx('sys_schema_changes').pluck('actor_id')).resolves.toEqual([null]);
+  });
+
+  it('keeps records and leaves their times and labels empty', async () => {
+    await emptySchema();
+    await migrate(trx, migrations.slice(0, 6));
+    await trx('sys_roles').insert({ name: 'owner', is_administrator: true });
+
+    await expect(migrate(trx)).resolves.toEqual(['007-record-times', '008-table-labels']);
+
+    await expect(trx('sys_roles').select('name', 'created_at', 'updated_at')).resolves.toEqual([
+      { name: 'owner', created_at: null, updated_at: null },
+    ]);
+    const labelled: unknown[] = await trx('sys_tables').whereNotNull('label');
+    expect(labelled).toEqual([]);
+  });
+
+  it('refuses a field of a developer that has the name of a new one', async () => {
+    await emptySchema();
+    await migrate(trx, migrations.slice(0, 6));
+    await trx('sys_fields').insert({
+      table_id: 12,
+      name: 'created_at',
+      position: 90,
+      type: 'text',
+      is_nullable: true,
+      is_unique: false,
+      is_indexed: false,
+      is_system: false,
+      is_hidden: false,
+      options: '{}',
+    });
+    await expect(migrate(trx)).rejects.toThrow('sys_users.created_at exists already');
   });
 
   it('brings an older database to the same schema as an empty one', async () => {
@@ -90,44 +209,12 @@ describe.skipIf(url === undefined)('migrate', () => {
     await expect(shapeOf(fresh)).resolves.toEqual(olderShape);
   });
 
-  it('adds the user tables to a database that already holds user tables', async () => {
+  it('names a database that the replaced migrations made, and changes nothing in it', async () => {
     await emptySchema();
-    await migrate(trx, migrations.slice(0, 1));
-    // Takes the ids a fresh database would give to sys_users.
-    await trx('sys_tables').insert(
-      ['product', 'order'].map((name) => ({ name, version: 0, is_system: false })),
-    );
-    // And an id of a column, so no new record gets the one it was described with.
-    await trx.raw(`select nextval(pg_get_serial_sequence('sys_fields', 'id'))
-      from generate_series(1, 20)`);
-    await expect(migrate(trx)).resolves.toEqual([
-      '002-users',
-      '003-roles',
-      '004-field-bounds',
-      '005-float',
-      '006-administrator-role',
-      '007-content-fields',
-      '008-endpoints',
-    ]);
-    const added = ['sys_roles', 'sys_users', 'sys_sessions', 'sys_tokens'];
-    const endpoints = model.map((table) => table.name).filter((n) => n.startsWith('sys_endpoint'));
-    for (const name of [...added, 'sys_permissions', 'sys_permission_fields', ...endpoints]) {
-      const expected = model.find((table) => table.name === name);
-      const loaded = await loadTable(trx, name);
-      expect(loaded?.columns).toEqual(expected?.columns);
-      // The names follow the ids, which are others in this database.
-      const unnamed = (constraints: typeof loaded) =>
-        constraints?.constraints.map((constraint) => ({ ...constraint, name: '' }));
-      expect(unnamed(loaded)).toEqual(unnamed(expected));
-    }
-  });
-
-  it('names a database that an older model made, and changes nothing in it', async () => {
-    await emptySchema();
-    // What the model before third normal form left behind: the same history, other tables.
     await trx.raw('create table sys_migrations (id serial, name text)');
     await trx('sys_migrations').insert({ name: '001-system-tables' });
     await trx.raw('create table sys_tables (id integer)');
+    await trx.raw('create table sys_fields (id integer)');
 
     await expect(pendingMigrations(trx)).rejects.toThrow('older, unreleased version');
     await expect(migrate(trx)).rejects.toThrow('older, unreleased version');
@@ -143,27 +230,25 @@ describe.skipIf(url === undefined)('migrate', () => {
 
 // A database that ran a file keeps what it made, so a later edit never reaches it.
 describe('the migration files', () => {
-  it.each([
-    ['001-system-tables', 'b7d9ad2457b122ce422fd5369a71cdeee22dbccbf100cc4fa27db46aa5f0600d'],
-    ['002-users', 'a974684499b42bb373bd9b8029064c9d1c67846badf1c3ef202ac43e94b5c07e'],
-    ['003-roles', 'db58a986f78e2ed083a733ca01c96e4dc7f9e25ea7ac92741adcc75441d9305b'],
-    ['008-endpoints', '2cede54651b272eadb007fa2c300f4ed8d6d26afc2e7c7a02a8d812b49ee4924'],
-  ])('%s is as it was released; add a new migration instead', async (name, digest) => {
-    const file = new URL(`../../migrations/${name}.json`, import.meta.url);
-    const content = (await readFile(file, 'utf8')).replaceAll('\r\n', '\n');
-    expect(createHash('sha256').update(content).digest('hex')).toBe(digest);
-  });
+  it.each([['001-baseline', '7baeda58c000cfd8249566e4dc0e1a551d4f53e8c76a761bfb90937dabcf5cdb']])(
+    '%s is as it was released; add a new migration instead',
+    async (name, digest) => {
+      const file = new URL(`../../migrations/${name}.json`, import.meta.url);
+      const content = (await readFile(file, 'utf8')).replaceAll('\r\n', '\n');
+      expect(createHash('sha256').update(content).digest('hex')).toBe(digest);
+    },
+  );
 
-  it('are the migrations that read one; the others are code', () => {
+  it('are all pinned when they read one', () => {
     expect(migrations.map((migration) => migration.name)).toEqual([
-      '001-system-tables',
-      '002-users',
-      '003-roles',
-      '004-field-bounds',
-      '005-float',
-      '006-administrator-role',
-      '007-content-fields',
-      '008-endpoints',
+      '001-baseline',
+      '002-schema-history-names',
+      '003-boolean-column-names',
+      '004-field-options',
+      '005-token-and-link-names',
+      '006-schema-change-relations',
+      '007-record-times',
+      '008-table-labels',
     ]);
   });
 });

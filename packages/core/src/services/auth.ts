@@ -1,6 +1,14 @@
 /** Signing in and out, and who a token belongs to (ADR 0006). */
 import { randomBytes } from 'node:crypto';
-import { z } from '@web-app/validation';
+import {
+  sysRole,
+  sysSession,
+  sysApiToken,
+  sysUser,
+  z,
+  type SysSession,
+  type SysUser,
+} from '@web-app/validation';
 import type { Adapter } from '../database/adapter.ts';
 import type { DefinitionCache } from '../schema/cache.ts';
 import { SchemaError } from '../errors.ts';
@@ -33,8 +41,8 @@ const credentials = z.strictObject({ email: z.string().toLowerCase(), password }
 export interface User {
   readonly id: number;
   readonly email: string;
-  readonly disabled: boolean;
-  readonly administrator: boolean;
+  readonly is_disabled: boolean;
+  readonly is_administrator: boolean;
   /** The fields a developer added; absent while there are none. */
   readonly fields?: Row;
 }
@@ -70,24 +78,27 @@ export class AuthService {
     const given = parse(credentials, input, 'an email and a password');
     const user = await this.#countAttempt(given.email);
     if (user === undefined) return this.#refuse(given.password);
-    const matches = await passwordMatches(given.password, String(user['password_hash']));
-    if (!matches || user['disabled'] === true) return undefined;
+    const matches = await passwordMatches(given.password, user.password_hash);
+    if (!matches || user.is_disabled) return undefined;
 
-    const id = Number(user['id']);
+    const { id } = user;
     const token = newToken();
     const now = this.#now();
     const expiresAt = new Date(now.getTime() + this.#sessionDays * DAY_MS).toISOString();
     const users = await this.#tableOf(USERS);
     const sessions = await this.#tableOf(SESSIONS);
     await this.#adapter.writeRecords(async (writer) => {
-      await writer.update(users, equals('id', id), { failed_sign_ins: 0, locked_until: null });
+      await writer.update(users, equals('id', id), {
+        failed_sign_ins: 0,
+        locked_until: null,
+      } satisfies Partial<SysUser>);
       const expired: Filter = { column: 'expires_at', op: 'lte', value: now.toISOString() };
       await writer.delete(sessions, { and: [equals('user_id', id), expired] });
       await writer.insert(sessions, {
         user_id: id,
         token_digest: digestOf(token),
         expires_at: expiresAt,
-      });
+      } satisfies Omit<SysSession, 'id'>);
     });
     return { token, expiresAt };
   }
@@ -96,28 +107,33 @@ export class AuthService {
   async authenticate(token: string): Promise<Principal | undefined> {
     const digest = equals('token_digest', digestOf(token));
     const session = await this.#findOne(SESSIONS, digest);
-    const found = session ?? (await this.#findOne(TOKENS, digest));
-    if (found === undefined) return undefined;
-    const until = found['expires_at'];
+    const row = session ?? (await this.#findOne(TOKENS, digest));
+    if (row === undefined) return undefined;
+    const found = session === undefined ? sysApiToken.parse(row) : sysSession.parse(row);
+    const until = found.expires_at;
     if (typeof until === 'string' && new Date(until) <= this.#now()) return undefined;
-    const userId = Number(found['user_id']);
-    const user = await this.#findOne(USERS, equals('id', userId));
-    if (user === undefined || user['disabled'] === true) return undefined;
+    const userId = found.user_id;
+    const user = await this.#findUser(equals('id', userId));
+    if (user === undefined || user.is_disabled) return undefined;
     // A machine token never carries it: a long-lived secret would hold every right.
     if (session === undefined) return { userId };
     const administrates = await this.#administrates(user);
     return {
       userId,
-      sessionId: Number(session['id']),
+      sessionId: found.id,
       ...(administrates ? { administrator: true as const } : {}),
     };
   }
 
-  async #administrates(user: Row): Promise<boolean> {
-    const roleId = user['role_id'];
+  async #administrates({ role_id: roleId }: SysUser): Promise<boolean> {
     if (typeof roleId !== 'number') return false;
     const role = await this.#findOne(ROLES, equals('id', roleId));
-    return role?.['administrator'] === true;
+    return role !== undefined && sysRole.parse(role).is_administrator;
+  }
+
+  async #findUser(condition: Filter): Promise<SysUser | undefined> {
+    const row = await this.#findOne(USERS, condition);
+    return row === undefined ? undefined : sysUser.parse(row);
   }
 
   async signOut(caller: Caller): Promise<void> {
@@ -129,17 +145,15 @@ export class AuthService {
 
   async me(caller: Caller): Promise<User> {
     const row =
-      caller === administrator
-        ? undefined
-        : await this.#findOne(USERS, equals('id', caller.userId));
+      caller === administrator ? undefined : await this.#findUser(equals('id', caller.userId));
     if (row === undefined) throw new SchemaError('the administrator is no user', 'not_found');
     const own = ownColumns(await this.#tableOf(USERS));
     return {
-      id: Number(row['id']),
-      email: String(row['email']),
-      disabled: row['disabled'] === true,
+      id: row.id,
+      email: row.email,
+      is_disabled: row.is_disabled,
       // From the role, so a machine token also sees what its user is.
-      administrator: await this.#administrates(row),
+      is_administrator: await this.#administrates(row),
       ...(own.length === 0
         ? {}
         : { fields: Object.fromEntries(own.map((c) => [c.name, row[c.name]])) }),
@@ -164,18 +178,18 @@ export class AuthService {
    * Counts the attempt before the password is checked, so that guesses sent together cannot
    * all pass the limit. Answers the user when the attempt is allowed.
    */
-  async #countAttempt(address: string): Promise<Row | undefined> {
+  async #countAttempt(address: string): Promise<SysUser | undefined> {
     const users = await this.#tableOf(USERS);
     // A lost race means another attempt was counted, so after MAX_FAILURES all are refused.
     for (let race = 0; race <= MAX_FAILURES; race += 1) {
-      const user = await this.#findOne(USERS, equals('email', address));
+      const user = await this.#findUser(equals('email', address));
       if (user === undefined) return undefined;
-      const until = user['locked_until'];
+      const until = user.locked_until;
       if (typeof until === 'string' && new Date(until) > this.#now()) return undefined;
-      const failed = Number(user['failed_sign_ins']);
+      const failed = user.failed_sign_ins;
       const next = (typeof until === 'string' ? 0 : failed) + 1;
       const unchanged: Filter[] = [
-        equals('id', Number(user['id'])),
+        equals('id', user.id),
         equals('failed_sign_ins', failed),
         typeof until === 'string'
           ? equals('locked_until', until)

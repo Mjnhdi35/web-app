@@ -70,14 +70,14 @@ describe.skipIf(url === undefined)('the public site', () => {
     await answering(api, `${apiUrl}/health`);
 
     const admin = createClient({ baseUrl: apiUrl, token: adminToken });
-    const column = (name: string) => ({ name, type: 'string', nullable: true });
+    const column = (name: string) => ({ name, type: 'string', is_nullable: true });
     const plan = await admin.schema.plan([
       { kind: 'create_table', table: 'post', columns: [column('title'), column('secret')] },
     ]);
     await admin.schema.apply(plan);
     await admin.records.create('post', [{ title: 'First post', secret: 'not for the site' }]);
     await admin.endpoints.create({ name: 'posts', table: 'post' });
-    await admin.endpoints.setMethod('posts', 'get', { public: true, fields: ['title'] });
+    await admin.endpoints.setMethod('posts', 'get', { is_public: true, fields: ['title'] });
 
     const sitePort = await freePort();
     siteUrl = `http://127.0.0.1:${String(sitePort)}`;
