@@ -1,4 +1,4 @@
-export { AccessCheck, columnsOf, forUser } from './access-check.ts';
+export { AccessCheck, columnsIn, columnsOf, forUser } from './access-check.ts';
 export {
   type Access,
   type Action,

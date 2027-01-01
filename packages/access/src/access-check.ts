@@ -1,6 +1,6 @@
 /** The access that the role of a user gives (ADR 0011). */
 import { type Row, SchemaError, storedFilter, type TableDefinition } from '@web-app/model';
-import type { Adapter } from '@web-app/database';
+import type { Adapter, SchemaReader } from '@web-app/database';
 import { FIELDS, ID_FIELD, PERMISSION_FIELDS, PERMISSIONS, TABLES, USERS } from '@web-app/metadata';
 import {
   type Access,
@@ -21,14 +21,20 @@ export function forUser(value: unknown, userId: number): unknown {
 }
 
 /** The columns as they are now, so that no name is matched with a stale id. */
-export async function columnsOf(
+export function columnsOf(
   adapter: Adapter,
   table: string,
 ): Promise<{ tableId: number; columns: Row[] }> {
-  const [record] = await adapter.readSchema((reader) => reader.find(TABLES, { name: table }));
-  const tableId = Number(record?.['id']);
-  const fields = await adapter.readSchema((reader) => reader.find(FIELDS, { table_id: tableId }));
-  return { tableId, columns: [{ id: ID_FIELD, name: 'id' }, ...fields] };
+  return adapter.readSchema(async (reader) => {
+    const [record] = await reader.find(TABLES, { name: table });
+    const tableId = Number(record?.['id']);
+    return { tableId, columns: await columnsIn(reader, tableId) };
+  });
+}
+
+/** The same in a read that has begun, for a table whose id is known. */
+export async function columnsIn(reader: SchemaReader, tableId: number): Promise<Row[]> {
+  return [{ id: ID_FIELD, name: 'id' }, ...(await reader.find(FIELDS, { table_id: tableId }))];
 }
 
 export class AccessCheck {

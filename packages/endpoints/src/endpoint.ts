@@ -40,6 +40,7 @@ import {
   byColumnId,
   type Caller,
   checkedFilter,
+  columnsIn,
   columnsOf,
   forUser,
   isAdministrator,
@@ -122,6 +123,15 @@ async function roleOf(reader: SchemaReader, caller: Caller): Promise<number | un
   const [user] = await reader.find(USERS, { id: caller.userId });
   const role = user?.['role_id'];
   return typeof role === 'number' ? role : undefined;
+}
+
+/** A method with all that a call needs to know, as it was at one moment. */
+interface Reach {
+  readonly table: string;
+  readonly method: Method;
+  readonly columns: readonly Row[];
+  /** The ids of the fields it lists. */
+  readonly listed: ReadonlySet<number>;
 }
 
 /** Whether the method lets the caller through. */
@@ -311,8 +321,14 @@ export class EndpointService {
       if (row === undefined) return undefined;
       const own = methodOf(row);
       if (!(await allows(reader, own, caller))) return { allowed: false as const };
-      const [table] = await reader.find(TABLES, { id: Number(endpoint['table_id']) });
-      return { allowed: true as const, own, table: String(table?.['name']) };
+      const tableId = Number(endpoint['table_id']);
+      const [table] = await reader.find(TABLES, { id: tableId });
+      const columns = await columnsIn(reader, tableId);
+      const listed = await listedFields(reader, own.id);
+      return {
+        allowed: true as const,
+        reach: { method: own, table: String(table?.['name']), columns, listed },
+      };
     });
     if (found === undefined || !found.allowed) {
       if (caller === anonymous) return undefined;
@@ -321,7 +337,7 @@ export class EndpointService {
       }
       throw new SchemaError('your role may not call this', 'forbidden');
     }
-    return this.#call(found.table, found.own, caller);
+    return this.#call(found.reach, caller);
   }
 
   /** The endpoints the caller may call, with what each method reaches. */
@@ -362,9 +378,7 @@ export class EndpointService {
     return result;
   }
 
-  async #call(table: string, method: Method, caller: Caller): Promise<Call> {
-    const { columns } = await columnsOf(this.#adapter, table);
-    const listed = await this.#adapter.readSchema((reader) => listedFields(reader, method.id));
+  #call({ table, method, columns, listed }: Reach, caller: Caller): Call {
     const fields = new Set(
       columns.filter((c) => listed.has(Number(c['id']))).map((c) => String(c['name'])),
     );
