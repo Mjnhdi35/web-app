@@ -24,7 +24,7 @@ export function identifier(token: string, auth?: AuthService): Identify {
   };
 }
 
-/** Lets through every accepted caller, and keeps the principal for the routes. */
+/** Lets through every accepted caller, and keeps who it is for the routes. */
 export function requireToken(identify: Identify): RequestHandler {
   return async (request, response, next) => {
     const caller = await identify(request.headers.authorization);
@@ -33,7 +33,7 @@ export function requireToken(identify: Identify): RequestHandler {
       sendError(response, 401);
       return;
     }
-    if (caller !== administrator) response.locals['principal'] = caller;
+    response.locals['caller'] = caller;
     next();
   };
 }

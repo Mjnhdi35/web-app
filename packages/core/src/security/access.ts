@@ -29,6 +29,9 @@ export function narrowed(table: TableDefinition, { fields }: Grant): TableDefini
 /** The holder of the token from the environment, who is no user. */
 export const administrator = 'administrator';
 
+/** A request without a token. It has no right of its own: only a public endpoint lets it in. */
+export const anonymous = 'anonymous';
+
 export interface Principal {
   readonly userId: number;
   /** Set for a session, which its owner can end; a machine token is revoked instead. */
@@ -37,11 +40,11 @@ export interface Principal {
   readonly administrator?: true;
 }
 
-export type Caller = typeof administrator | Principal;
+export type Caller = typeof administrator | typeof anonymous | Principal;
 
 /** The environment token, or a signed-in administrator. */
 export function isAdministrator(caller: Caller): boolean {
-  return caller === administrator || caller.administrator === true;
+  return caller === administrator || (typeof caller !== 'string' && caller.administrator === true);
 }
 
 export function requireAdministrator(caller: Caller): void {

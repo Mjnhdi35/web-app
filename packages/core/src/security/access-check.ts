@@ -11,7 +11,14 @@ import {
   type Row,
   type TableDefinition,
 } from '../schema/types.ts';
-import { administrator, everything, type Access, type Caller, type Grant } from './access.ts';
+import {
+  anonymous,
+  everything,
+  isAdministrator,
+  type Access,
+  type Caller,
+  type Grant,
+} from './access.ts';
 
 const USERS = 'sys_users';
 
@@ -44,7 +51,13 @@ export class AccessCheck {
 
   /** Reads the grants when they are asked for, so make one for each request. */
   for(caller: Caller): Access {
-    if (caller === administrator || caller.administrator === true) return everything;
+    if (isAdministrator(caller)) return everything;
+    if (caller === anonymous) {
+      return (table, wanted) =>
+        Promise.reject(new SchemaError(`${table.name}: ${wanted} is not granted`, 'forbidden'));
+    }
+    // The environment token is an administrator, so what is left is a signed-in user.
+    if (typeof caller === 'string') throw new Error(`no access is defined for ${caller}`);
     const { userId } = caller;
     let role: Promise<Row | undefined> | undefined;
     const grants = new Map<string, Promise<Grant>>();
