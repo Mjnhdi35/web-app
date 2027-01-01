@@ -1,6 +1,6 @@
 # 0034. Jobs in the database, done by a worker
 
-- Status: Proposed (2027-01-02). No code before the owner accepts it
+- Status: Accepted (2027-01-02). Asked to approve it, the owner answered with the rule of [ADR 0035](0035-free-software-only.md) and left the choice of tools to the agent; this one needs none
 - Plan: [0019](../plans/0019-whole-project-in-lots.md), lot 8
 
 ## Context

@@ -74,6 +74,8 @@ So written code runs in an isolate, inside a process of its own that holds no da
 
 ### 3.2 Packages to approve when their lot starts
 
+[ADR 0035](../adr/0035-free-software-only.md) holds the rule and the choices; where the table below differs, the ADR counts.
+
 | Package                | Licence    | Remark                                                                                                    |
 | ---------------------- | ---------- | --------------------------------------------------------------------------------------------------------- |
 | `redis`                | MIT        | Proposed in design 0010                                                                                   |
