@@ -249,7 +249,8 @@ export async function buildPlan(reader: SchemaReader, changes: readonly Change[]
   /** The record writer sets these, and the tables that take own columns are not written by it. */
   const noAuto = (table: string, model: ColumnModel) => {
     if (takesColumns.has(table) && model.auto !== undefined) {
-      throw new SchemaError(`${table}.${model.name}: ${table} takes no automatic field`);
+      const refused = table === USERS ? 'users take' : `${table} takes`;
+      throw new SchemaError(`${table}.${model.name}: ${refused} no automatic field`);
     }
   };
   /** Stored values must pass what the field will ask of them. */
