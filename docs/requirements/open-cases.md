@@ -1,0 +1,68 @@
+# Open cases: what goes wrong in real use
+
+- Status: a list to come back to, not a plan. Opened on 2027-01-01.
+- The owner: "Đó là condition race, còn nhiều case kỹ thuật khác, case thực tế khác, nhiều thứ khác nữa. Hãy lưu lại cái này. Sau này ta quay lại sửa thêm." (that is a race condition; there are many more technical and real cases; save this, later we come back and fix more)
+
+How to use it: a lot that touches a part reads its rows first, takes the ones that fit and writes the failing test. A closed row names its commit. New cases are added at the end of their table. What competitors met is in [research 0013](../research/0013-lessons-from-years-of-fixes.md); this list is about our own code.
+
+**Seen** means found by reading our code, not reproduced. **Check** means a suspicion: a test comes first. Lots are those of [plan 0019](../plans/0019-whole-project-in-lots.md); the choice of lot is a proposal.
+
+## Closed
+
+| Case                                          | How                                                             | Commit    |
+| --------------------------------------------- | --------------------------------------------------------------- | --------- |
+| Two people change one field of one record     | `expected` with the update, compared in the same statement: 409 | `c9f4744` |
+| The session ends while somebody types         | Sign-in over the page, then the call is repeated                | `c9f4744` |
+| A link or a closed tab throws away typed text | The page asks first                                             | `c9f4744` |
+| A record with an id of its own is sent twice  | 409, nothing saved; only for tables with `uuid`                 | `74c3bd2` |
+| Two schema changes at once                    | One lock for the database; the plan is made again under it      | Before    |
+| Guesses of a password sent together           | Each attempt is counted before the password is checked          | Before    |
+
+## R. Two things at the same time
+
+| #   | Case                                                                                | State | What happens now                                                                                  | Direction                                                          | Lot |
+| --- | ----------------------------------------------------------------------------------- | ----- | ------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------ | --- |
+| R1  | Two buyers take the last item                                                       | Seen  | A caller reads the stock and writes the new number; `expected` protects only callers who send it  | `increment` and "only if" in one statement                         | 6   |
+| R2  | "Save" is pressed twice, or a phone repeats a request whose answer was lost         | Seen  | On a table with numbers a second record is made                                                   | A key per request, its answer kept for a while                     | 7   |
+| R3  | A password is changed while somebody signs in with the old one                      | Seen  | The sign-in compares first and writes its session later, so that session can outlive the change   | Write the session only if the password hash is still the same      | 7   |
+| R4  | A token is issued while its user is being disabled                                  | Seen  | The token is refused while the user is disabled, and works once the user is enabled again         | Check the user in the transaction that writes the token            | 7   |
+| R5  | Two administrators change the grants of one role                                    | Seen  | The last one wins without a word; whether both at once can clash is to be tested                  | `expected`, as for records                                         | 13  |
+| R6  | Two bulk writes touch the same records in another order                             | Seen  | PostgreSQL ends one as a deadlock; we report it as an unknown database error and do not try again | An own kind of error, and a limited retry of the whole transaction | 7   |
+| R7  | A right is taken away while a write is on its way                                   | Seen  | Rights are read before the transaction, so that one write still goes through                      | Say so in the documentation, or read them inside                   | 13  |
+| R8  | A column is deleted or renamed while another process still holds the old definition | Check | Up to 2 seconds old; a write may end as an unknown database error                                 | Load the definition again and try once                             | 7b  |
+| R9  | Pages are turned while others add or delete                                         | Seen  | A record is shown twice or never                                                                  | Paging by the last key                                             | 7   |
+| R10 | A slow answer arrives after a newer one                                             | Check | Lists use React Query, which keeps the newest key; forms were not looked at                       | A browser test with a delayed answer                               | 6   |
+| R11 | The same form is open in two tabs, and one signs out or changes the user            | Check | The dialog asks for the same address, but another user may have signed in in the other tab        | Compare the user after signing in again                            | 2   |
+| R12 | A hook or a job runs twice after a crash                                            | Seen  | No jobs yet; a hook that calls another server is not undone by a rollback                         | A key per job; work outside the database only after the commit     | 8   |
+| R13 | Two bookings overlap                                                                | Seen  | Nothing refuses it                                                                                | A rule on ranges in the database                                   | 13  |
+| R14 | Many requests ask for a definition that is not in memory                            | Check | Each may load it                                                                                  | One loads, the others wait                                         | 1b  |
+
+## T. Technical
+
+| #   | Case                                                                 | State | What happens now                                                                  | Direction                                             | Lot |
+| --- | -------------------------------------------------------------------- | ----- | --------------------------------------------------------------------------------- | ----------------------------------------------------- | --- |
+| T1  | A query never ends                                                   | Seen  | No time limit for a statement or for a connection that is waited for              | Limits by settings, 503 when reached                  | 7   |
+| T2  | More requests than connections                                       | Seen  | They wait in the pool, whose size cannot be set                                   | Pool size, a bounded queue, early refusal             | 7b  |
+| T3  | The database goes away and comes back                                | Check | Reported as unavailable; whether every pooled connection recovers was not tried   | A test that stops a scratch database                  | 7   |
+| T4  | A schema change on a large table                                     | Seen  | The table is locked for as long as the rewrite takes, and nobody is told how long | Show the size before, a limit on waiting for the lock | 8   |
+| T5  | The disk is full or a unique index fails halfway                     | Check | The transaction is undone; the message to the person was not looked at            | A kind of error of its own                            | 16  |
+| T6  | Time zones: a `date` in `extra` comes back one day early east of UTC | Seen  | Known since commit `8508f5f`                                                      | Read dates as text in the adapter                     | 4   |
+| T7  | Whole numbers above 2^53 in JSON                                     | Check | How a `bigint` is sent was not checked here                                       | Text in answers, tested at the limit                  | 4   |
+| T8  | The clocks of two servers differ                                     | Seen  | Automatic times are set by the server, not by the database                        | State it; compare times only from one source          | 7b  |
+| T9  | `expected` on a `json` field                                         | Seen  | Compared as text                                                                  | Test objects whose keys are in another order          | 6   |
+| T10 | Back in the browser inside the admin throws away typed text          | Seen  | Not asked: a page cannot hold it up                                               | Keep a draft in the tab                               | 6   |
+
+## P. People and daily use
+
+| #   | Case                                                                      | State | What happens now                                                     | Direction                                          | Lot |
+| --- | ------------------------------------------------------------------------- | ----- | -------------------------------------------------------------------- | -------------------------------------------------- | --- |
+| P1  | A record is deleted by mistake                                            | Seen  | Gone, with everything that cascades                                  | Show what goes with it; a bin                      | 6   |
+| P2  | "Who changed this, and what was it before?"                               | Seen  | Only the history of the schema is kept                               | History of records                                 | 6   |
+| P3  | The last administrator loses the role                                     | Seen  | Nothing refuses it; the token of the environment still opens the API | Refuse it, counted in the same transaction         | 13  |
+| P4  | A forgotten password                                                      | Seen  | An administrator sets a new one                                      | A link by mail                                     | 13  |
+| P5  | A stranger locks somebody out by guessing                                 | Seen  | Ten wrong attempts lock the account for 15 minutes                   | Limit by address and account together              | 7   |
+| P6  | Text pasted from Word or a phone: invisible characters, two forms of "ế"  | Check | Two values that look alike may both be unique                        | One Unicode form when saving                       | 6   |
+| P7  | An import of ten thousand rows with one wrong value                       | Seen  | 1,000 records at once, all or none                                   | A file, a report per row                           | 12  |
+| P8  | Work without a connection, saved later                                    | Seen  | The save fails and the text stays in the form                        | Ids made on the device, a queue on the device      | 17  |
+| P9  | A name that a person wants is taken by the system or differs only in case | Check | `sys_` and `pg_` are refused                                         | A proposal of another name                         | 3   |
+| P10 | A required column is added to a table with records                        | Seen  | Refused, with the reason                                             | Ask for the value of the old records on the screen | 4   |

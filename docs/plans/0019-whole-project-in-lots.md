@@ -203,4 +203,4 @@ Most speed comes from fewer and better database queries, not from clever structu
 
 ## 7. State on 2027-01-01
 
-Branch `feat/record-ids`, nothing committed. The primary key by description passed format, lint, types, build, smoke, 753 tests and 37 browser tests. The code of lot 1 was written after that and has not been run.
+Branch `feat/record-ids`. Committed: the documents, the primary key by description (`74c3bd2`) and lot 1 (`c9f4744`); `verify` passed on both together with 761 tests and 40 browser tests. Lot 1b has begun. Races and other cases found on the way are kept in [open cases](../requirements/open-cases.md); each lot reads its rows first.
