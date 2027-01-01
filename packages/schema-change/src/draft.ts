@@ -97,18 +97,18 @@ export class Draft {
       }
     }
     if ((await this.find(name)) !== null) {
-      const other = await this.#freeLike(name);
-      const hint = other === undefined ? '' : `; ${other} is free`;
-      throw refusal(name, `the table already exists${hint}`, input);
+      throw refusal(name, `the table already exists; ${await this.freeName(name)} is free`, input);
     }
   }
 
-  async #freeLike(name: string): Promise<string | undefined> {
-    for (let number = 2; number < 10; number += 1) {
-      const other = `${name.slice(0, 61)}_${String(number)}`;
-      if ((await this.find(other)) === null) return other;
+  /** The name, or the first like it that no table has. */
+  async freeName(wanted: string): Promise<string> {
+    let name = wanted;
+    for (let number = 2; (await this.find(name)) !== null; number += 1) {
+      const ending = `_${String(number)}`;
+      name = `${wanted.slice(0, 63 - ending.length)}${ending}`;
     }
-    return undefined;
+    return name;
   }
 
   /** A key for a constraint or index that has no name before it is made. */

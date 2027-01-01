@@ -67,7 +67,7 @@ export function TableModel({ name }: { readonly name: string }) {
               variant="ghost"
               aria-label={`Delete field ${String(row['name'])}`}
               onClick={() => {
-                request({ kind: 'delete_column', column: row['name'] });
+                request({ kind: 'delete_column', column: row['name'], withRules: true });
               }}
             >
               Delete

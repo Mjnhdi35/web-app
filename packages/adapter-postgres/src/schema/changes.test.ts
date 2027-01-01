@@ -467,6 +467,78 @@ describe.skipIf(url === undefined)('schema changes', () => {
     ]);
   });
 
+  const relationsOf = async (table: string) =>
+    (await adapterFor(trx).loadTable(table))?.definition.relations;
+
+  it.each([
+    ['another table', 'tag', ['book_id', 'tag_id']],
+    ['the same table', 'book', ['book_id', 'other_book_id']],
+  ])(
+    'links a table with %s in one change, beside a table of the same name',
+    async (_, target, columns) => {
+      await apply([
+        { kind: 'create_table', table: 'book', idType: 'uuid', columns: [] },
+        { kind: 'create_table', table: 'tag', columns: [] },
+        { kind: 'create_table', table: 'book_linked', columns: [] },
+      ]);
+      await apply([
+        { kind: 'link_tables', table: 'book', name: 'linked', target, reverseName: 'linking' },
+      ]);
+      await expect(columnsOf('book_linked_2')).resolves.toEqual(['id', ...columns]);
+      await expect(relationsOf('book')).resolves.toContainEqual({
+        kind: 'many_to_many',
+        name: 'linked',
+        target,
+        through: 'book_linked_2',
+        column: columns[0],
+        targetColumn: columns[1],
+      });
+      await expect(relationsOf(target)).resolves.toContainEqual(
+        expect.objectContaining({ kind: 'many_to_many', name: 'linking', target: 'book' }),
+      );
+
+      // The same pair twice is refused, and the links go with either end.
+      const book = '01890a5d-ac96-774b-bcce-b302099a8057';
+      await trx('book').insert({ id: book });
+      await trx('tag').insert({});
+      const [first = '', second = ''] = columns;
+      const link = { [first]: book, [second]: target === 'tag' ? 1 : book };
+      await trx('book_linked_2').insert(link);
+      await expect(trx.transaction((inner) => inner('book_linked_2').insert(link))).rejects.toThrow(
+        'duplicate',
+      );
+      await trx('book').delete();
+      await expect(trx('book_linked_2').select('id')).resolves.toEqual([]);
+
+      await apply([{ kind: 'delete_table', table: 'book_linked_2' }], true);
+      await expect(relationsOf('book')).resolves.toEqual([]);
+    },
+  );
+
+  it('deletes a column with the rules it alone carries, and not with a shared one', async () => {
+    await relate();
+    const drop = (column: string): SchemaChange[] => [
+      { kind: 'delete_column', table: 'order_item', column, withRules: true },
+    ];
+    const plan = await schema.plan(drop('order_id'));
+    expect(plan).toMatchObject({ destructive: true });
+    await apply(drop('order_id'), true);
+    await expect(columnsOf('order_item')).resolves.toEqual(['id', 'product_id']);
+    await expect(relationsOf('order_item')).resolves.not.toContainEqual(
+      expect.objectContaining({ name: 'order' }),
+    );
+
+    await apply([
+      { kind: 'add_column', table: 'order_item', column: column('code') },
+      {
+        kind: 'add_constraint',
+        table: 'order_item',
+        constraint: { kind: 'unique', columns: ['code', 'product_id'] },
+      },
+    ]);
+    await expect(schema.plan(drop('code'))).rejects.toThrow('a constraint or index uses');
+  });
+
   it('U6: keeps the state of a failed change readable', async () => {
     await apply(shop);
     await expect(

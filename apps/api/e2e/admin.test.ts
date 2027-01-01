@@ -465,16 +465,65 @@ describe.skipIf(url === undefined)('signing in to the admin', () => {
     });
   });
 
-  it('says why a field that something uses cannot be deleted', async () => {
+  it('deletes a field with its own rule, and says why a table that is referred to stays', async () => {
     const operator = createClient({ baseUrl: apiUrl, token: adminToken });
     const column = { name: 'code', type: 'string', is_nullable: true, is_unique: true };
     await operator.schema.apply(
-      await operator.schema.plan([{ kind: 'create_table', table: 'coupon', columns: [column] }]),
+      await operator.schema.plan([
+        { kind: 'create_table', table: 'coupon', columns: [column] },
+        { kind: 'create_table', table: 'sale', columns: [] },
+        {
+          kind: 'add_reference',
+          table: 'sale',
+          name: 'coupon',
+          target: 'coupon',
+          is_nullable: true,
+        },
+      ]),
     );
     await open('Data model', 'Data model');
     await main().getByRole('link', { name: 'coupon', exact: true }).click();
+    await page.getByRole('button', { name: 'Delete table' }).click();
+    await expect(problem()).resolves.toContain('sale refers to it');
     await page.getByRole('button', { name: 'Delete field code' }).click();
-    await expect(problem()).resolves.toContain('a constraint or index uses the column');
+    await plan().getByLabel('I accept losing this data').check();
+    await apply();
+    await cell('code').first().waitFor({ state: 'detached' });
+  });
+
+  it('makes each kind of relation without a technical name, and takes one away', async () => {
+    const operator = createClient({ baseUrl: apiUrl, token: adminToken });
+    await operator.schema.apply(
+      await operator.schema.plan([
+        { kind: 'create_table', table: 'sach', label: 'Sách', columns: [] },
+        { kind: 'create_table', table: 'ke', label: 'Kệ', columns: [] },
+      ]),
+    );
+    await open('Data model', 'Data model');
+    await main().getByRole('link', { name: 'sach', exact: true }).click();
+    await main().getByRole('link', { name: 'Relations' }).click();
+    const add = async (sentence: string, label: string) => {
+      await main().getByLabel('The other table').selectOption('ke');
+      await main().getByLabel(sentence, { exact: true }).check();
+      await form('New relation').getByLabel('What is it called in Sách?').fill(label);
+      await form('New relation').getByRole('button', { name: 'Add relation' }).click();
+    };
+    await add('Each Sách has one Kệ', 'Kệ chính');
+    await cell('Kệ chính').waitFor();
+    await add('Each Sách has many Kệ, each Kệ has one Sách', 'Kệ phụ');
+    await cell('ke_phu').waitFor();
+    await add('Each Sách has many Kệ, each Kệ has many Sách', 'Kệ chung');
+    await cell('ke_chung').waitFor();
+    const { relations } = await operator.schema.table('sach');
+    expect(relations.map(({ kind, name }) => `${kind} ${name}`).sort()).toEqual([
+      'many_to_many ke_chung',
+      'many_to_one ke_chinh',
+      'one_to_many ke_phu',
+    ]);
+    await page.getByRole('button', { name: 'Delete relation Kệ chính' }).click();
+    await plan().getByLabel('I accept losing this data').check();
+    await apply();
+    await cell('Kệ chính').waitFor({ state: 'detached' });
   });
 
   it('marks a name that is taken, keeps the rest, and proposes another', async () => {
@@ -522,7 +571,7 @@ describe.skipIf(url === undefined)('signing in to the admin', () => {
     await plan().getByRole('button', { name: 'Apply' }).waitFor();
     await accept();
     await apply();
-    await cell('body').waitFor({ state: 'detached' });
+    await cell('body').first().waitFor({ state: 'detached' });
   });
 
   it('gives a new user a role and a token that may do what the role grants', async () => {

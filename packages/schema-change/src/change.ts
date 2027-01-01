@@ -16,7 +16,8 @@ import { type Caller, requireAdministrator } from '@web-app/access';
 import { type Outcome, raiseVersions, readVersion, record } from './history.ts';
 import { applyChange } from './kinds/index.ts';
 import { buildPlan, type Plan } from './planner.ts';
-import { type Asked, parseChanges, type SchemaChange } from './requests.ts';
+import type { SchemaChange } from './requests.ts';
+import { type Asked, parseChanges } from './shorthands.ts';
 import { systemTables } from './site.ts';
 
 /** Only the changes and the version are used; everything else is worked out again. */
@@ -36,7 +37,7 @@ const lockable = new Set([USERS, TABLES, FIELDS]);
 function tablesOf(asked: readonly Asked[]): string[] {
   const names = asked.flatMap(({ change }) => [
     change.table,
-    ...(change.kind === 'add_relation' || change.kind === 'add_reference' ? [change.target] : []),
+    ...('target' in change ? [change.target] : []),
     ...(change.kind === 'add_many_to_many' ? [change.through] : []),
   ]);
   // One order for everyone, so two lockers cannot wait for each other. A reader of a definition

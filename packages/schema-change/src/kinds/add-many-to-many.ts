@@ -33,7 +33,7 @@ export const addManyToMany: Kind<'add_many_to_many'> = {
       const target =
         typeof second.target === 'string' ? await draft.existing(second.target) : second.target;
       if (target === undefined) throw new SchemaError(`${change.through}: no target`);
-      requireFreeName(target, change.through, change.reverseName);
+      requireFreeName(target, change.through, change.reverseName, 'reverseName');
       target.relations.add(change.reverseName);
     }
     return verdict();

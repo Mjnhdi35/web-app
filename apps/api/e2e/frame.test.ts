@@ -12,6 +12,7 @@ const screens = [
   '',
   '/model',
   '/model/new',
+  '/model/product/relations',
   '/model/product',
   '/content/product',
   '/content/product/new',

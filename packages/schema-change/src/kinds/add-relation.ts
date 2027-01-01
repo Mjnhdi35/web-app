@@ -67,7 +67,7 @@ export const addRelation: Kind<'add_relation'> = {
     requireFreeName(table, change.table, change.name);
     table.relations.add(change.name);
     if (change.reverseName !== undefined) {
-      requireFreeName(target, change.target, change.reverseName);
+      requireFreeName(target, change.target, change.reverseName, 'reverseName');
       target.relations.add(change.reverseName);
     }
     await requireTargets(draft, change, table, target, column);

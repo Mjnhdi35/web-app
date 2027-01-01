@@ -1,5 +1,5 @@
 /** The changes a developer can ask for, checked once where they enter the core. */
-import { describeProblems, fits, outsideBounds, parse, ruleProblem, z } from '@web-app/validation';
+import { fits, outsideBounds, ruleProblem, z } from '@web-app/validation';
 import {
   type Auto,
   autoValues,
@@ -58,7 +58,7 @@ const columnSpec = z.strictObject({
 
 const onDelete = z.enum(['restrict', 'cascade', 'set_null']).default('restrict');
 
-const requestedChange = z.discriminatedUnion('kind', [
+export const requestedChange = z.discriminatedUnion('kind', [
   z.strictObject({
     kind: z.literal('create_table'),
     table: name,
@@ -71,7 +71,13 @@ const requestedChange = z.discriminatedUnion('kind', [
   z.strictObject({ kind: z.literal('delete_table'), table: name }),
   z.strictObject({ kind: z.literal('add_column'), table: name, column: columnSpec }),
   z.strictObject({ kind: z.literal('rename_column'), table: name, column: name, to: columnName }),
-  z.strictObject({ kind: z.literal('delete_column'), table: name, column: name }),
+  z.strictObject({
+    kind: z.literal('delete_column'),
+    table: name,
+    column: name,
+    // Also the rules, the index and the relation that this column alone carries.
+    withRules: z.boolean().optional(),
+  }),
   // What is left out stays as it is; `default: null` removes the default.
   z.strictObject({
     kind: z.literal('alter_column'),
@@ -129,8 +135,18 @@ const requestedChange = z.discriminatedUnion('kind', [
     name: name.max(60),
     target: name,
     reverseName: name.optional(),
+    label: label.optional(),
     is_nullable: z.boolean(),
     onDelete,
+  }),
+  // Many on both sides, with the table in between made for it.
+  z.strictObject({
+    kind: z.literal('link_tables'),
+    table: name,
+    name,
+    target: name,
+    reverseName: name.optional(),
+    label: label.optional(),
   }),
   // A foreign key on an existing column, with a name in one or both directions.
   z.strictObject({
@@ -157,73 +173,9 @@ const requestedChange = z.discriminatedUnion('kind', [
 /** What was asked for. A reference takes the type of its column from the target. */
 export type Requested = z.output<typeof requestedChange>;
 export type SchemaChange = z.input<typeof requestedChange>;
-/** A change with the index of the one it was sent as. */
-export interface Asked {
-  readonly at: number;
-  readonly change: Requested;
-}
 /** What the planner and the steps work on: the shorthands are written out. */
-export type Change = Exclude<Requested, { kind: 'add_reference' }>;
+export type Change = Exclude<Requested, { kind: 'add_reference' | 'link_tables' }>;
 export type ColumnSpec = z.output<typeof columnSpec>;
-
-const uniqueOn = (table: string, ...columns: string[]): Change => ({
-  kind: 'add_constraint',
-  table,
-  constraint: { kind: 'unique', columns },
-});
-
-/** A reference written out: a column of the type the target is identified by, and its relation. */
-export function referenceSteps(
-  change: Extract<Requested, { kind: 'add_reference' }>,
-  type: ColumnModel['type'],
-): Change[] {
-  const { table, target, reverseName, is_nullable, onDelete } = change;
-  const column = `${change.name}_id`;
-  return [
-    { kind: 'add_column', table, column: { name: column, type, is_nullable } },
-    { kind: 'add_relation', table, column, target, name: change.name, reverseName, onDelete },
-  ];
-}
-
-function refuseEmptyDescription(change: Extract<Requested, { kind: 'describe' }>): void {
-  const { table, column, description, label, displayColumn, values } = change;
-  const ofTable = label !== undefined || displayColumn !== undefined;
-  if (column !== undefined && ofTable) {
-    throw new SchemaError(`${table}: label and displayColumn are of a table, not a column`);
-  }
-  if (description === undefined && !ofTable && values === undefined) {
-    throw new SchemaError(`${table}: give a description, a label, a displayColumn or values`);
-  }
-}
-
-/** Writes out the shorthands that need no look at the tables. */
-function expand(change: Requested): Requested[] {
-  if (change.kind === 'create_table') {
-    const columns = change.columns.map((c) => ({ ...c, is_unique: undefined }));
-    const unique = change.columns.filter((c) => c.is_unique === true);
-    return [{ ...change, columns }, ...unique.map((c) => uniqueOn(change.table, c.name))];
-  }
-  if (change.kind === 'add_column' && change.column.is_unique === true) {
-    const added = { ...change, column: { ...change.column, is_unique: undefined } };
-    return [added, uniqueOn(change.table, change.column.name)];
-  }
-  if (change.kind === 'add_index' && change.is_unique) {
-    if (change.columns.some((c) => c.descending)) {
-      throw new SchemaError(`${change.table}: a unique rule has no direction`);
-    }
-    return [uniqueOn(change.table, ...change.columns.map((c) => c.name))];
-  }
-  if (change.kind === 'describe') refuseEmptyDescription(change);
-  return [change];
-}
-
-export function parseChanges(changes: readonly unknown[]): Asked[] {
-  return parse(
-    z.array(requestedChange).min(1),
-    changes,
-    (problems) => new SchemaError(describeProblems(problems), 'invalid', problems),
-  ).flatMap((sent, at) => expand(sent).map((change) => ({ at, change })));
-}
 
 function checked(column: ColumnModel): ColumnModel {
   if (column.default !== null && !fits(column, column.default)) {
