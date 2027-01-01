@@ -51,6 +51,15 @@ describe.skipIf(url === undefined)('one address', () => {
     await page.getByRole('button', { name: 'Sign in' }).click();
     await page.getByRole('link', { name: 'Create table' }).first().waitFor();
     expect(new URL(page.url()).origin).toBe(base);
+    // The API does the jobs itself unless told otherwise, and the screen shows them.
+    await page.getByRole('link', { name: 'Jobs' }).click();
+    await page.getByLabel('State').selectOption('done');
+    await expect
+      .poll(async () => {
+        await page.getByRole('button', { name: 'Refresh' }).click();
+        return page.getByRole('cell', { name: 'clean_up' }).count();
+      })
+      .toBeGreaterThan(0);
     await expect(fetch(`${base}/health`)).resolves.toMatchObject({ status: 200 });
     await expect(fetch(`${base}/system/data/sys_users`)).resolves.toMatchObject({ status: 401 });
     await page.close();

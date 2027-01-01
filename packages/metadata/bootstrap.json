@@ -146,6 +146,13 @@
       "description": "What was created under a key, so that a repeat creates nothing",
       "version": 0,
       "is_system": true
+    },
+    {
+      "id": 23,
+      "name": "sys_jobs",
+      "description": "What must still be done, and what was",
+      "version": 0,
+      "is_system": true
     }
   ],
   "sys_fields": [
@@ -1472,6 +1479,129 @@
       "is_system": true,
       "is_hidden": false,
       "options": {}
+    },
+    {
+      "id": 104,
+      "table_id": 23,
+      "name": "kind",
+      "position": 1,
+      "type": "string",
+      "is_nullable": false,
+      "is_unique": false,
+      "is_indexed": false,
+      "is_system": true,
+      "is_hidden": false,
+      "options": {
+        "length": 63
+      }
+    },
+    {
+      "id": 105,
+      "table_id": 23,
+      "name": "input",
+      "position": 2,
+      "type": "json",
+      "is_nullable": false,
+      "is_unique": false,
+      "is_indexed": false,
+      "is_system": true,
+      "is_hidden": false,
+      "options": {}
+    },
+    {
+      "id": 106,
+      "table_id": 23,
+      "name": "state",
+      "position": 3,
+      "type": "string",
+      "is_nullable": false,
+      "is_unique": false,
+      "is_indexed": false,
+      "is_system": true,
+      "is_hidden": false,
+      "options": {
+        "length": 63
+      }
+    },
+    {
+      "id": 107,
+      "table_id": 23,
+      "name": "attempts",
+      "position": 4,
+      "type": "integer",
+      "is_nullable": false,
+      "is_unique": false,
+      "is_indexed": false,
+      "is_system": true,
+      "is_hidden": false,
+      "options": {}
+    },
+    {
+      "id": 108,
+      "table_id": 23,
+      "name": "due_at",
+      "position": 5,
+      "type": "datetime",
+      "is_nullable": true,
+      "is_unique": false,
+      "is_indexed": true,
+      "is_system": true,
+      "is_hidden": false,
+      "options": {}
+    },
+    {
+      "id": 109,
+      "table_id": 23,
+      "name": "once_key",
+      "position": 6,
+      "type": "string",
+      "is_nullable": true,
+      "is_unique": true,
+      "is_indexed": false,
+      "is_system": true,
+      "is_hidden": false,
+      "options": {
+        "length": 200
+      }
+    },
+    {
+      "id": 110,
+      "table_id": 23,
+      "name": "last_error",
+      "position": 7,
+      "type": "text",
+      "is_nullable": true,
+      "is_unique": false,
+      "is_indexed": false,
+      "is_system": true,
+      "is_hidden": false,
+      "options": {}
+    },
+    {
+      "id": 111,
+      "table_id": 23,
+      "name": "created_at",
+      "position": 8,
+      "type": "datetime",
+      "is_nullable": false,
+      "is_unique": false,
+      "is_indexed": false,
+      "is_system": true,
+      "is_hidden": false,
+      "options": {}
+    },
+    {
+      "id": 112,
+      "table_id": 23,
+      "name": "ended_at",
+      "position": 9,
+      "type": "datetime",
+      "is_nullable": true,
+      "is_unique": false,
+      "is_indexed": true,
+      "is_system": true,
+      "is_hidden": false,
+      "options": {}
     }
   ],
   "sys_relations": [
@@ -2012,6 +2142,15 @@
         "op": "in",
         "value": ["get", "post", "patch", "delete"]
       }
+    },
+    {
+      "id": 12,
+      "table_id": 23,
+      "condition": {
+        "column_id": 106,
+        "op": "in",
+        "value": ["waiting", "running", "done", "failed"]
+      }
     }
   ],
   "sys_schema_changes": [],
@@ -2027,5 +2166,6 @@
   "sys_endpoint_fields": [],
   "sys_endpoint_roles": [],
   "sys_sign_in_attempts": [],
-  "sys_write_keys": []
+  "sys_write_keys": [],
+  "sys_jobs": []
 }

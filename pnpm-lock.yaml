@@ -263,6 +263,9 @@ importers:
       '@web-app/identity':
         specifier: workspace:*
         version: link:../../packages/identity
+      '@web-app/jobs':
+        specifier: workspace:*
+        version: link:../../packages/jobs
       '@web-app/kernel':
         specifier: workspace:*
         version: link:../../packages/kernel
@@ -272,6 +275,9 @@ importers:
       '@web-app/model':
         specifier: workspace:*
         version: link:../../packages/model
+      '@web-app/program':
+        specifier: workspace:*
+        version: link:../../packages/program
       '@web-app/records':
         specifier: workspace:*
         version: link:../../packages/records
@@ -349,6 +355,28 @@ importers:
       tailwindcss:
         specifier: 'catalog:'
         version: 4.3.5
+      typescript:
+        specifier: 'catalog:'
+        version: 6.0.3
+
+  apps/worker:
+    dependencies:
+      '@web-app/adapter-postgres':
+        specifier: workspace:*
+        version: link:../../packages/adapter-postgres
+      '@web-app/jobs':
+        specifier: workspace:*
+        version: link:../../packages/jobs
+      '@web-app/metadata':
+        specifier: workspace:*
+        version: link:../../packages/metadata
+      '@web-app/program':
+        specifier: workspace:*
+        version: link:../../packages/program
+    devDependencies:
+      '@web-app/tsconfig':
+        specifier: workspace:*
+        version: link:../../tooling/typescript
       typescript:
         specifier: 'catalog:'
         version: 6.0.3
@@ -496,6 +524,37 @@ importers:
         specifier: 'catalog:'
         version: 6.0.3
 
+  packages/jobs:
+    dependencies:
+      '@web-app/access':
+        specifier: workspace:*
+        version: link:../access
+      '@web-app/database':
+        specifier: workspace:*
+        version: link:../database
+      '@web-app/flow-control':
+        specifier: workspace:*
+        version: link:../flow-control
+      '@web-app/metadata':
+        specifier: workspace:*
+        version: link:../metadata
+      '@web-app/model':
+        specifier: workspace:*
+        version: link:../model
+      '@web-app/records':
+        specifier: workspace:*
+        version: link:../records
+      '@web-app/validation':
+        specifier: workspace:*
+        version: link:../validation
+    devDependencies:
+      '@web-app/tsconfig':
+        specifier: workspace:*
+        version: link:../../tooling/typescript
+      typescript:
+        specifier: 'catalog:'
+        version: 6.0.3
+
   packages/kernel:
     dependencies:
       '@web-app/records':
@@ -538,6 +597,19 @@ importers:
         version: 6.0.3
 
   packages/model:
+    dependencies:
+      '@web-app/validation':
+        specifier: workspace:*
+        version: link:../validation
+    devDependencies:
+      '@web-app/tsconfig':
+        specifier: workspace:*
+        version: link:../../tooling/typescript
+      typescript:
+        specifier: 'catalog:'
+        version: 6.0.3
+
+  packages/program:
     dependencies:
       '@web-app/validation':
         specifier: workspace:*

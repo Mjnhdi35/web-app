@@ -10,6 +10,19 @@ There is no staging or production environment yet. What follows for them is what
 - A table changed through one process is known to the others within 2 seconds.
 - Automatic times come from the clock of the process that writes, not from the database. Keep the clocks of the machines in step, and do not decide an order by times that two machines wrote.
 
+## Jobs in the background
+
+Work that should not hold up a request is kept in `sys_jobs` and done by a worker (ADR 0034). By default that is the API itself. To do it apart, set `WORKER=apart` for the API and start the program:
+
+```sh
+DATABASE_URL=... node apps/worker/dist/main.js
+```
+
+- As many workers may run as are needed; none takes the job of another. It needs the migrations, which the API or `db:migrate` applies.
+- With `WORKER=apart` and no worker running, jobs only pile up.
+- A job whose worker died is done again after a minute, so a job can run twice. After 5 failed attempts it waits on the screen Jobs for somebody to press "Try again".
+- Every hour one job deletes ended sessions, old sign-in counts, old idempotency keys, and jobs done more than 7 days ago.
+
 ## One address
 
 With `WEB_URL` the API answers `/api`, `/system`, `/health`, `/ready` and `/openapi.json` itself and passes everything else on to the web app. Without it nothing changes.

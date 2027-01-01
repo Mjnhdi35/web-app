@@ -1,4 +1,5 @@
 import { setTimeout as sleep } from 'node:timers/promises';
+import { logAs, onStop, readDatabaseLimits, readDatabaseUrl } from '@web-app/program';
 import { Gateway } from '@web-app/gateway';
 import { createPostgresAdapter } from '@web-app/adapter-postgres';
 import { createApp } from './http/app.ts';
@@ -6,12 +7,11 @@ import {
   readAutoMigrate,
   readConfig,
   readCorsOrigins,
-  readDatabaseLimits,
-  readDatabaseUrl,
   readDrainSeconds,
   readSessionDays,
   readTrustedProxies,
   readWebUrl,
+  readWorker,
 } from './config.ts';
 import { addApiRoutes } from './routes/api.ts';
 import { createServices } from './services.ts';
@@ -20,15 +20,11 @@ import { shutdown } from './http/shutdown.ts';
 
 // Docker waits 10 seconds after SIGTERM before it kills the process.
 const SHUTDOWN_TIMEOUT_MS = 8000;
-const SIGNALS = ['SIGTERM', 'SIGINT'] as const;
 
 const { port, adminToken } = readConfig(process.env);
 const drainMs = readDrainSeconds(process.env) * 1000;
 
-// Several processes may write to one log.
-const log = (line: string) => {
-  console.log(`api ${String(process.pid)} ${line}`);
-};
+const log = logAs('api');
 
 const adapter = createPostgresAdapter(
   readDatabaseUrl(process.env),
@@ -62,6 +58,9 @@ await services.start().catch((error: unknown) => {
   process.exit(1);
 });
 
+const worker = readWorker(process.env) === 'inside' ? services.worker(log) : undefined;
+worker?.start();
+
 const server = app.listen(port, (error) => {
   if (error) throw error;
   log(`API listening on port ${String(port)}`);
@@ -74,30 +73,18 @@ if (gateway !== undefined) {
   });
 }
 
-async function stop(signal: string): Promise<void> {
-  // A second signal then gets the default behaviour and ends the process at once.
-  for (const name of SIGNALS) process.removeListener(name, onSignal);
-  process.removeListener('message', onMessage);
-  log(`${signal} received, shutting down`);
+onStop(async (reason) => {
+  log(`${reason} received, shutting down`);
   readiness.stop();
   await sleep(drainMs);
-  if (!(await shutdown(server, SHUTDOWN_TIMEOUT_MS))) {
+  const [answered, worked] = await Promise.all([
+    shutdown(server, SHUTDOWN_TIMEOUT_MS),
+    worker?.stop(SHUTDOWN_TIMEOUT_MS) ?? true,
+  ]);
+  if (!answered) {
     console.error('Shutdown timed out; open connections were cut');
     process.exitCode = 1;
   }
+  if (!worked) log('jobs were left unfinished; they run again in a minute');
   await services.close();
-  // The channel to a parent would keep the process alive.
-  if (process.connected) process.disconnect?.();
-}
-
-function onSignal(signal: NodeJS.Signals): void {
-  void stop(signal);
-}
-
-/** Windows has no signal to stop a program with; process managers send this word instead. */
-function onMessage(message: unknown): void {
-  if (message === 'shutdown') void stop('shutdown');
-}
-
-for (const name of SIGNALS) process.on(name, onSignal);
-process.on('message', onMessage);
+});

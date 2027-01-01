@@ -12,7 +12,8 @@ import {
 import type { Adapter, RecordId, RecordWriter } from '@web-app/database';
 import { type DefinitionCache, findOne, tableOf, WRITE_KEYS } from '@web-app/metadata';
 
-const KEPT_MS = 24 * 60 * 60 * 1000;
+/** A key is forgotten after this time. */
+export const WRITE_KEY_KEPT_MS = 24 * 60 * 60 * 1000;
 const writeKey = z.string().min(8).max(200);
 
 export interface Repeatable {
@@ -46,7 +47,7 @@ export async function once(
   try {
     return await adapter.writeRecords(async (writer) => {
       const now = Date.now();
-      const old = new Date(now - KEPT_MS).toISOString();
+      const old = new Date(now - WRITE_KEY_KEPT_MS).toISOString();
       await writer.delete(keys, { column: 'created_at', op: 'lte', value: old });
       await reserve(writer, keys, {
         key_digest: digest(actor, table, given),
@@ -91,7 +92,7 @@ async function written(
   const row = await findOne(adapter, keys, mine);
   if (row === undefined) return undefined;
   const found = sysWriteKey.parse(row);
-  if (new Date(found.created_at).getTime() <= Date.now() - KEPT_MS) return undefined;
+  if (new Date(found.created_at).getTime() <= Date.now() - WRITE_KEY_KEPT_MS) return undefined;
   if (found.request_digest !== request) {
     throw new SchemaError('the idempotency key was used for something else', 'conflict');
   }

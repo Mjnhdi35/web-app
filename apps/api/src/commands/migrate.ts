@@ -1,5 +1,5 @@
 import { createPostgresAdapter } from '@web-app/adapter-postgres';
-import { readDatabaseUrl } from '../config.ts';
+import { readDatabaseUrl } from '@web-app/program';
 
 const adapter = createPostgresAdapter(readDatabaseUrl(process.env));
 try {

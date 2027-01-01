@@ -1,6 +1,7 @@
 import type { Express } from 'express';
 import { dataRoutes } from './data.ts';
 import { endpointRoutes } from './endpoints.ts';
+import { jobRoutes } from './jobs.ts';
 import { roleRoutes } from './roles.ts';
 import { schemaRoutes } from './schema.ts';
 import { userRoutes } from './users.ts';
@@ -15,6 +16,7 @@ export function addApiRoutes(services: Services): (app: Express) => void {
       '/system',
       userRoutes(services),
       roleRoutes(services),
+      jobRoutes(services),
       endpointRoutes(services.endpoints),
     );
   };

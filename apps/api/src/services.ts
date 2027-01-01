@@ -6,6 +6,7 @@ import { RecordService, type Registry, type WriteHooks } from '@web-app/records'
 import { type AuthOptions, AuthService, UsersModel } from '@web-app/identity';
 import { EndpointService } from '@web-app/endpoints';
 import { ChangeService, DefinitionService } from '@web-app/schema-change';
+import { createWorker, JobQueue, type Worker } from '@web-app/jobs';
 import { Kernel, type Module } from '@web-app/kernel';
 import { asClass, asFunction, asValue, createContainer, InjectionMode } from 'awilix';
 import { databaseModule, type DatabaseOptions, modelsModule } from './modules.ts';
@@ -24,6 +25,7 @@ interface Cradle {
   readonly registry: Registry;
   readonly roleService: RoleService;
   readonly endpointService: EndpointService;
+  readonly jobQueue: JobQueue;
 }
 
 export interface Services {
@@ -34,6 +36,9 @@ export interface Services {
   readonly users: UsersModel;
   readonly roles: RoleService;
   readonly endpoints: EndpointService;
+  readonly jobs: JobQueue;
+  /** Does the jobs in this process, once started. */
+  worker(log: (line: string) => void): Worker;
   /** Refuses a database that is away or lags behind. */
   start(): Promise<void>;
   /** Closes the adapter. */
@@ -65,6 +70,9 @@ export function createServices(
     registry: asValue(kernel.registry),
     roleService: asClass(RoleService).singleton(),
     endpointService: asClass(EndpointService).singleton(),
+    jobQueue: asFunction(
+      ({ adapter, definitions }: Cradle) => new JobQueue({ adapter, definitions }),
+    ).singleton(),
   });
   // Resolved now, so that a missing registration stops the start and not a later request.
   const { cradle } = container;
@@ -78,6 +86,8 @@ export function createServices(
     users: cradle.usersModel,
     roles: cradle.roleService,
     endpoints: cradle.endpointService,
+    jobs: cradle.jobQueue,
+    worker: (log) => createWorker(cradle.adapter, cradle.definitions, log),
     start: () => kernel.start(),
     close: () => kernel.stop(),
   };

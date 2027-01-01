@@ -5,13 +5,13 @@ import { join } from 'node:path';
 /** From the lowest layer up. Packages on one layer do not know each other. */
 export const packageLayers: readonly (readonly string[])[] = [
   ['structures', 'flow-control', 'gateway', 'validation', 'ui'],
-  ['model', 'sdk'],
+  ['model', 'sdk', 'program'],
   ['database'],
   ['metadata'],
   // An adapter implements the contract and knows no use case.
   ['access', 'adapter-postgres'],
   ['records'],
-  ['identity', 'endpoints', 'schema-change'],
+  ['identity', 'endpoints', 'schema-change', 'jobs'],
   ['kernel'],
 ];
 

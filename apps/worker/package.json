@@ -1,0 +1,22 @@
+{
+  "name": "@web-app/worker",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "typecheck": "tsc -p tsconfig.json",
+    "clean": "node ../../scripts/clean-dist.ts",
+    "build": "pnpm run clean && tsc -p tsconfig.build.json",
+    "start": "node dist/main.js"
+  },
+  "dependencies": {
+    "@web-app/adapter-postgres": "workspace:*",
+    "@web-app/jobs": "workspace:*",
+    "@web-app/metadata": "workspace:*",
+    "@web-app/program": "workspace:*"
+  },
+  "devDependencies": {
+    "@web-app/tsconfig": "workspace:*",
+    "typescript": "catalog:"
+  }
+}

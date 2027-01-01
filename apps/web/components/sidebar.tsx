@@ -16,6 +16,7 @@ const system = [
   { href: '/admin/endpoints', label: 'Endpoints', icon: 'endpoint' },
   { href: '/admin/users', label: 'Users', icon: 'user' },
   { href: '/admin/roles', label: 'Roles', icon: 'role' },
+  { href: '/admin/jobs', label: 'Jobs', icon: 'job' },
 ] as const;
 
 /** From this many tables on, a field finds them by name. */

@@ -17,6 +17,8 @@ export interface Capabilities {
   readonly transactions: boolean;
   readonly transactionalSchemaChanges: boolean;
   readonly joins: boolean;
+  /** `holdFirst` passes over what another transaction holds, without waiting for it. */
+  readonly skipsHeldRecords: boolean;
 }
 
 /** Column values that must all match; null matches a missing value. */
@@ -102,6 +104,11 @@ export interface RecordWriter {
   delete(table: TableDefinition, filter: Filter): Promise<RecordId[]>;
   /** The ids of the records that match, as this transaction has left them. */
   matching(table: TableDefinition, filter: Filter): Promise<RecordId[]>;
+  /**
+   * The matching record with the lowest value in `by`, which nobody else can hold or change until
+   * this transaction ends. Records that another one holds are passed over.
+   */
+  holdFirst(table: TableDefinition, filter: Filter, by: string): Promise<Row | undefined>;
 }
 
 /** What the core asks of a database (ADR 0005). An operation is added with its first caller. */

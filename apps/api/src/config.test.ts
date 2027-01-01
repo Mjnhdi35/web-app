@@ -3,10 +3,10 @@ import {
   readAutoMigrate,
   readConfig,
   readCorsOrigins,
-  readDatabaseLimits,
   readDrainSeconds,
   readTrustedProxies,
   readWebUrl,
+  readWorker,
 } from './config.ts';
 
 const ADMIN_TOKEN = 'a'.repeat(32);
@@ -26,20 +26,6 @@ describe('readConfig', () => {
 
   it.each([undefined, '', 'short', `${'a'.repeat(31)} `])('rejects ADMIN_TOKEN=%j', (value) => {
     expect(() => readConfig({ ADMIN_TOKEN: value })).toThrow('ADMIN_TOKEN');
-  });
-});
-
-describe('readDatabaseLimits', () => {
-  it('has safe values when nothing is set, and takes others', () => {
-    expect(readDatabaseLimits({})).toEqual({ pool: 10, statementSeconds: 15 });
-    expect(readDatabaseLimits({ DATABASE_POOL: '3', DATABASE_TIMEOUT: '60' })).toEqual({
-      pool: 3,
-      statementSeconds: 60,
-    });
-  });
-
-  it.each(['DATABASE_POOL', 'DATABASE_TIMEOUT'])('refuses %s=0', (name) => {
-    expect(() => readDatabaseLimits({ [name]: '0' })).toThrow(name);
   });
 });
 
@@ -66,6 +52,14 @@ describe('readWebUrl', () => {
       expect(() => readWebUrl({ WEB_URL: value })).toThrow('WEB_URL');
     },
   );
+});
+
+describe('readWorker', () => {
+  it('does the jobs inside unless told otherwise, and refuses another word', () => {
+    expect(readWorker({})).toBe('inside');
+    expect(readWorker({ WORKER: 'apart' })).toBe('apart');
+    expect(() => readWorker({ WORKER: 'no' })).toThrow('WORKER');
+  });
 });
 
 describe('readAutoMigrate', () => {

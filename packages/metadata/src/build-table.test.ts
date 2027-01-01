@@ -111,6 +111,18 @@ describe('parseSchema', () => {
       sys_endpoint_roles: ['id', 'endpoint_method_id', 'role_id'],
       sys_sign_in_attempts: ['id', 'user_id', 'address', 'failures', 'until'],
       sys_write_keys: ['id', 'key_digest', 'request_digest', 'record_ids', 'created_at'],
+      sys_jobs: [
+        'id',
+        'kind',
+        'input',
+        'state',
+        'attempts',
+        'due_at',
+        'once_key',
+        'last_error',
+        'created_at',
+        'ended_at',
+      ],
     });
   });
 

@@ -6,7 +6,7 @@ import { createPostgresAdapter } from '@web-app/adapter-postgres';
 import { createScratchDatabase } from '@web-app/adapter-postgres/testing';
 import { administrator } from '@web-app/access';
 import { performance } from 'node:perf_hooks';
-import { readDatabaseUrl } from '../config.ts';
+import { readDatabaseUrl } from '@web-app/program';
 import { createServices } from '../services.ts';
 
 const LIMIT_MS = 50;

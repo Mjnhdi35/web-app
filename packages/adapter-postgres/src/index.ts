@@ -38,7 +38,12 @@ export function adapterFor(db: Knex, pool?: number): Adapter {
   const { run, repeated } = transactionsOf(db, pool);
 
   return {
-    capabilities: { transactions: true, transactionalSchemaChanges: true, joins: true },
+    capabilities: {
+      transactions: true,
+      transactionalSchemaChanges: true,
+      joins: true,
+      skipsHeldRecords: true,
+    },
     migrate: () =>
       db.transaction(async (trx) => {
         await trx.raw(NO_TIME_LIMIT);

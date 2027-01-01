@@ -33,6 +33,14 @@ function idIn(row: Row): RecordId {
   throw new Error('a record came back without its id');
 }
 
+const withTextTimes = (row: Row): Row =>
+  Object.fromEntries(
+    Object.entries(row).map(([key, value]) => [
+      key,
+      value instanceof Date ? value.toISOString() : value,
+    ]),
+  );
+
 /** One table has ids of one type, so a number never meets a UUID here. */
 const byId = (a: RecordId, b: RecordId) =>
   typeof a === 'number' && typeof b === 'number' ? a - b : String(a) < String(b) ? -1 : 1;
@@ -108,6 +116,15 @@ export function recordWriter(db: Knex): RecordWriter {
     delete: (table, filter) =>
       ids(table.name, matching(table.name, filter).delete().returning('id')),
     matching: (table, filter) => ids(table.name, matching(table.name, filter).select('id')),
+    holdFirst: async (table, filter, by) => {
+      const query = matching(table.name, filter).orderBy(by).limit(1).forUpdate().skipLocked();
+      try {
+        const [row] = await selectRows(query, table.name);
+        return row === undefined ? undefined : withTextTimes(row);
+      } catch (error) {
+        throw toAdapterError(error);
+      }
+    },
   };
 }
 
@@ -182,14 +199,7 @@ export function recordReader(db: Knex): RecordReader {
         .offset(offset);
       try {
         const rows = await selectRows(query, table.name);
-        return rows.map((row) =>
-          Object.fromEntries(
-            Object.entries(row).map(([key, value]) => [
-              key,
-              value instanceof Date ? value.toISOString() : value,
-            ]),
-          ),
-        );
+        return rows.map(withTextTimes);
       } catch (error) {
         throw toAdapterError(error);
       }

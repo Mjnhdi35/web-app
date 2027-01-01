@@ -87,7 +87,7 @@ Each part has its own entry (`@web-app/structures/graph`), so importing one brin
 
 | Package         | Answers                                              | Layer | Lot |
 | --------------- | ---------------------------------------------------- | ----- | --- |
-| `program`       | How does a program start, say it is ready, and stop? | 0     | 8   |
+| `program`       | How does a program start, say it is ready, and stop? | 1     | 8   |
 | `gateway`       | Which part answers this address?                     | 5     | 7c  |
 | `jobs`          | What must still be done, and who does it?            | 4     | 8   |
 | `adapter-redis` | How does Redis keep a cache and carry a notice?      | 5     | 9   |

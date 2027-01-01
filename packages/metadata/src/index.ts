@@ -24,6 +24,7 @@ export {
   ID_FIELD,
   INDEX_FIELDS,
   INDEXES,
+  JOBS,
   LINKS,
   names,
   PERMISSION_FIELDS,

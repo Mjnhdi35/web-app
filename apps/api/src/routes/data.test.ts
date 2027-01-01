@@ -99,7 +99,14 @@ describe.skipIf(url === undefined)('data API', () => {
         createServices({
           ...adapter,
           writeRecords: (work) =>
-            work({ insert: fail, insertMany: fail, update: fail, delete: fail, matching: fail }),
+            work({
+              insert: fail,
+              insertMany: fail,
+              update: fail,
+              delete: fail,
+              matching: fail,
+              holdFirst: fail,
+            }),
         }),
       ),
     );

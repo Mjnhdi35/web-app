@@ -4,6 +4,10 @@
   "private": true,
   "type": "module",
   "exports": {
+    "./pause": {
+      "source": "./src/pause.ts",
+      "default": "./dist/pause.js"
+    },
     "./single-flight": {
       "source": "./src/single-flight.ts",
       "default": "./dist/single-flight.js"

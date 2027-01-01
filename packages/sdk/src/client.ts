@@ -219,6 +219,10 @@ export function createClient({ baseUrl, token, fetch: send = fetch }: ClientOpti
         remove: async (id: answers.RecordId) => run('DELETE', `${path()}/${segment(id)}`),
       };
     },
+    jobs: {
+      /** Gives a failed job all its attempts again. */
+      retry: async (id: number) => run('POST', `${SYSTEM}/jobs/${segment(id)}/retry`),
+    },
     roles: {
       create: async (input: {
         readonly name: string;

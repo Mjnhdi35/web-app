@@ -161,6 +161,21 @@ export const sysWriteKey = z.object({
   created_at: time,
 });
 
+export const jobStates = ['waiting', 'running', 'done', 'failed'] as const;
+
+export const sysJob = z.object({
+  id,
+  kind: text,
+  input: json,
+  state: z.enum(jobStates),
+  attempts: z.int(),
+  due_at: time.nullish(),
+  once_key: text.nullish(),
+  last_error: text.nullish(),
+  created_at: time,
+  ended_at: time.nullish(),
+});
+
 export const sysApiToken = z.object({
   id,
   user_id: id,
@@ -225,6 +240,7 @@ export const systemRecords = {
   sys_endpoint_roles: sysEndpointRole,
   sys_sign_in_attempts: sysSignInAttempt,
   sys_write_keys: sysWriteKey,
+  sys_jobs: sysJob,
 } as const;
 
 // The columns every database has, without those a developer added.
