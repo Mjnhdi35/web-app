@@ -203,4 +203,4 @@ Most speed comes from fewer and better database queries, not from clever structu
 
 ## 7. State on 2027-01-01
 
-Branch `feat/record-ids`. Committed: the documents, the primary key by description (`74c3bd2`) and lot 1 (`c9f4744`); `verify` passed on both together with 761 tests and 40 browser tests. Lot 1b has begun. Races and other cases found on the way are kept in [open cases](../requirements/open-cases.md); each lot reads its rows first.
+Branch `feat/record-ids`. Committed: the documents, the primary key by description (`74c3bd2`) and lot 1 (`c9f4744`); `verify` passed on both together with 761 tests and 40 browser tests. Of lot 1b, steps 1 to 4 of design 0017 are committed (`d72cadb` to `545b907`), with 792 tests and 40 browser tests passed. Step 5, which lifts the folders of `core` into packages, waits for the owner: it changes `CLAUDE.md`. Fifteen files are still on the lint list of oversized functions. Races and other cases found on the way are kept in [open cases](../requirements/open-cases.md); each lot reads its rows first.

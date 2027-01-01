@@ -9,14 +9,15 @@ How to use it: a lot that touches a part reads its rows first, takes the ones th
 
 ## Closed
 
-| Case                                          | How                                                             | Commit    |
-| --------------------------------------------- | --------------------------------------------------------------- | --------- |
-| Two people change one field of one record     | `expected` with the update, compared in the same statement: 409 | `c9f4744` |
-| The session ends while somebody types         | Sign-in over the page, then the call is repeated                | `c9f4744` |
-| A link or a closed tab throws away typed text | The page asks first                                             | `c9f4744` |
-| A record with an id of its own is sent twice  | 409, nothing saved; only for tables with `uuid`                 | `74c3bd2` |
-| Two schema changes at once                    | One lock for the database; the plan is made again under it      | Before    |
-| Guesses of a password sent together           | Each attempt is counted before the password is checked          | Before    |
+| Case                                                                                      | How                                                                                           | Commit    |
+| ----------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------- | --------- |
+| Two people change one field of one record                                                 | `expected` with the update, compared in the same statement: 409                               | `c9f4744` |
+| The session ends while somebody types                                                     | Sign-in over the page, then the call is repeated                                              | `c9f4744` |
+| A link or a closed tab throws away typed text                                             | The page asks first                                                                           | `c9f4744` |
+| A record with an id of its own is sent twice                                              | 409, nothing saved; only for tables with `uuid`                                               | `74c3bd2` |
+| Two schema changes at once                                                                | One lock for the database; the plan is made again under it                                    | Before    |
+| Guesses of a password sent together                                                       | Each attempt is counted before the password is checked                                        | Before    |
+| Many requests ask for a definition that is not in memory, or while the schema is changing | One loads and the others wait; a load that began before the change is neither joined nor kept | `545b907` |
 
 ## R. Two things at the same time
 
@@ -35,7 +36,6 @@ How to use it: a lot that touches a part reads its rows first, takes the ones th
 | R11 | The same form is open in two tabs, and one signs out or changes the user            | Check | The dialog asks for the same address, but another user may have signed in in the other tab        | Compare the user after signing in again                            | 2   |
 | R12 | A hook or a job runs twice after a crash                                            | Seen  | No jobs yet; a hook that calls another server is not undone by a rollback                         | A key per job; work outside the database only after the commit     | 8   |
 | R13 | Two bookings overlap                                                                | Seen  | Nothing refuses it                                                                                | A rule on ranges in the database                                   | 13  |
-| R14 | Many requests ask for a definition that is not in memory                            | Check | Each may load it                                                                                  | One loads, the others wait                                         | 1b  |
 
 ## T. Technical
 
