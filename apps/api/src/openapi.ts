@@ -49,8 +49,6 @@ function objectOf(columns: readonly ColumnModel[], required: readonly string[] =
 
 const content = (schema: Schema) => ({ content: { 'application/json': { schema } } });
 const answer = (description: string, schema: Schema) => ({ description, ...content(schema) });
-const identified = { type: 'object', properties: { id: { type: 'integer' } }, required: ['id'] };
-const idParameter = { name: 'id', in: 'path', required: true, schema: { type: 'integer' } };
 const pageParameters = ['limit', 'offset'].map((name) => ({
   name,
   in: 'query',
@@ -60,10 +58,13 @@ const pageParameters = ['limit', 'offset'].map((name) => ({
 
 function operationsOf(name: string, published: Published) {
   const { method, columns } = published;
+  const uuids = columns.some((column) => column.identity && column.type === 'uuid');
+  const id = uuids ? types.uuid : { type: 'integer' };
+  const identified = { type: 'object', properties: { id }, required: ['id'] };
   const written = columns.filter((column) => !column.identity && column.auto === undefined);
   const security = published.is_public ? [] : [{ token: [] }];
   const common = { tags: [name], security };
-  const one = [idParameter];
+  const one = [{ name: 'id', in: 'path', required: true, schema: id }];
   switch (method) {
     case 'get':
       return {
@@ -89,6 +90,8 @@ function operationsOf(name: string, published: Published) {
         },
       };
     case 'post': {
+      // A caller may choose a UUID for a new record; numbers come from the database.
+      const created = [...(uuids ? columns.filter((column) => column.identity) : []), ...written];
       const required = written
         .filter((column) => !column.is_nullable && column.default === null)
         .map((column) => column.name);
@@ -96,7 +99,7 @@ function operationsOf(name: string, published: Published) {
         list: {
           post: {
             ...common,
-            requestBody: { required: true, ...content(objectOf(written, required)) },
+            requestBody: { required: true, ...content(objectOf(created, required)) },
             responses: { '201': answer('The id of the new record', identified) },
           },
         },

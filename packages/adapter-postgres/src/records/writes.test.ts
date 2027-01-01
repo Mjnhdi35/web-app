@@ -4,6 +4,7 @@ import {
   administrator,
   ChangeService,
   RecordService,
+  type RecordId,
   ValidationError,
   type SchemaChange,
   type Target,
@@ -197,7 +198,7 @@ describe.skipIf(url === undefined)('writes', () => {
   });
 
   it('links nested records to the record around them and tells the hooks each id', async () => {
-    const made: [string, readonly number[] | undefined][] = [];
+    const made: [string, readonly RecordId[] | undefined][] = [];
     const writer = writerWith({ after: (event) => void made.push([event.table, event.ids]) });
     await writer.create('product', [{ title: 'tea' }]);
     made.length = 0;

@@ -17,7 +17,7 @@ export interface PageOptions {
 }
 
 /** Which records a bulk write means. */
-export type Target = { readonly ids: readonly number[] } | { readonly filter: unknown };
+export type Target = { readonly ids: readonly answers.RecordId[] } | { readonly filter: unknown };
 
 export interface GrantInput {
   readonly filter?: unknown;
@@ -135,7 +135,7 @@ export function createClient({ baseUrl, token, fetch: send = fetch }: ClientOpti
         read(answers.page, 'GET', `${data(table)}${search({ ...options })}`),
       query: async (table: string, query: Readonly<Record<string, unknown>>) =>
         read(answers.page, 'POST', `${data(table)}/query`, query),
-      get: async (table: string, id: number) =>
+      get: async (table: string, id: answers.RecordId) =>
         read(answers.row, 'GET', `${data(table)}/${segment(id)}`),
       create: async (table: string, records: readonly unknown[]) =>
         (await read(answers.createdIds, 'POST', data(table), { records })).ids,
@@ -198,12 +198,12 @@ export function createClient({ baseUrl, token, fetch: send = fetch }: ClientOpti
       return {
         list: async (options: PageOptions = {}) =>
           (await read(answers.rows, 'GET', `${path()}${search({ ...options })}`)).data,
-        get: async (id: number) => read(answers.row, 'GET', `${path()}/${segment(id)}`),
+        get: async (id: answers.RecordId) => read(answers.row, 'GET', `${path()}/${segment(id)}`),
         create: async (record: unknown) =>
-          (await read(answers.createdId, 'POST', path(), record)).id,
-        update: async (id: number, values: unknown) =>
+          (await read(answers.createdRecord, 'POST', path(), record)).id,
+        update: async (id: answers.RecordId, values: unknown) =>
           run('PATCH', `${path()}/${segment(id)}`, values),
-        remove: async (id: number) => run('DELETE', `${path()}/${segment(id)}`),
+        remove: async (id: answers.RecordId) => run('DELETE', `${path()}/${segment(id)}`),
       };
     },
     roles: {

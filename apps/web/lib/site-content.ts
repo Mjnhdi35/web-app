@@ -18,7 +18,7 @@ export async function listContent(page: number): Promise<Row[]> {
 }
 
 /** `null` when there is no such record. */
-export async function getContent(id: number): Promise<Row | null> {
+export async function getContent(id: string | number): Promise<Row | null> {
   'use cache';
   cacheLife('minutes');
   // Caught here: an error loses its class on the way out of a cached function.

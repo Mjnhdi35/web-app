@@ -1,8 +1,9 @@
 /** Checks records against their definitions and writes them completely or not at all. */
+import { randomUUIDv7 } from 'node:crypto';
 import { check, fits, ruleProblem, z } from '@web-app/validation';
 import { narrowed, type Access, type Grant } from '../security/access.ts';
 import { namesOf } from '../schema/names.ts';
-import type { Adapter, RecordWriter } from '../database/adapter.ts';
+import type { Adapter, RecordId, RecordWriter } from '../database/adapter.ts';
 import { condition } from '../changes/requests.ts';
 import { checkValues } from '../schema/column-types.ts';
 import type { DefinitionCache } from '../schema/cache.ts';
@@ -20,18 +21,18 @@ import {
   tooManyConditions,
   type Filter,
 } from './filter.ts';
-import type { Row, TableDefinition } from '../schema/types.ts';
+import type { IdType, Row, TableDefinition } from '../schema/types.ts';
 
 const MAX_RECORDS = 1000;
 const MAX_DEPTH = 3;
 
-export type Target = { readonly ids: readonly number[] } | { readonly filter: Filter };
+export type Target = { readonly ids: readonly RecordId[] } | { readonly filter: Filter };
 
 export interface WriteEvent {
   readonly table: string;
   readonly action: 'create' | 'update' | 'delete';
   readonly values?: Row | undefined;
-  readonly ids?: readonly number[] | undefined;
+  readonly ids?: readonly RecordId[] | undefined;
 }
 
 /** Run inside the transaction of the write, so a thrown error undoes all of it. */
@@ -48,19 +49,24 @@ export interface Writer {
     records: readonly unknown[],
     access: Access,
     actor?: number | null,
-  ): Promise<number[]>;
+  ): Promise<RecordId[]>;
   update(
     table: string,
     target: Target,
     values: unknown,
     access: Access,
     actor?: number | null,
-  ): Promise<number[]>;
-  delete(table: string, target: Target, access: Access): Promise<number[]>;
+  ): Promise<RecordId[]>;
+  delete(table: string, target: Target, access: Access): Promise<RecordId[]>;
 }
 
 const targetSchema = z.union([
-  z.strictObject({ ids: z.array(z.int()).min(1).max(MAX_RECORDS) }),
+  z.strictObject({
+    ids: z
+      .array(z.union([z.int(), z.uuid()]))
+      .min(1)
+      .max(MAX_RECORDS),
+  }),
   z.strictObject({ filter: condition }),
 ]);
 const object = z.record(z.string(), z.unknown());
@@ -90,6 +96,9 @@ interface Draft {
   readonly children: Draft[];
 }
 
+const identifiedBy = (definition: TableDefinition): IdType =>
+  definition.columns.some((c) => c.identity && c.type === 'uuid') ? 'uuid' : 'integer';
+
 /** Problems with the values of one record; `partial` for an update. */
 export function problems(
   definition: TableDefinition,
@@ -102,7 +111,8 @@ export function problems(
   for (const [field, value] of Object.entries(values)) {
     const column = namesOf(definition).columns.get(field);
     if (column === undefined) report(field, 'no such field');
-    else if (column.identity) report(field, 'is set by the database');
+    else if (column.identity && column.type !== 'uuid') report(field, 'is set by the database');
+    else if (column.identity && partial) report(field, 'cannot be changed');
     else if (column.auto !== undefined) report(field, 'is set by the server');
     else if (field === parentColumn) report(field, 'is set by the relation');
     else if (value === null) {
@@ -129,7 +139,7 @@ async function requireMatch(
   writer: RecordWriter,
   definition: TableDefinition,
   filter: Filter,
-  ids: readonly number[],
+  ids: readonly RecordId[],
 ): Promise<void> {
   for (let start = 0; start < ids.length; start += MAX_RECORDS) {
     const part = ids.slice(start, start + MAX_RECORDS);
@@ -273,12 +283,12 @@ export function createWriter(
   interface Pending {
     readonly draft: Draft;
     /** The record this one is nested in, once that has been inserted. */
-    readonly parentId?: number;
+    readonly parentId?: RecordId;
   }
 
   interface Created {
     readonly draft: Draft;
-    readonly id: number;
+    readonly id: RecordId;
   }
 
   interface Stamp {
@@ -296,8 +306,11 @@ export function createWriter(
     stamp: Stamp,
   ): Promise<Created[]> => {
     const table = definition.name;
-    const prepared: { draft: Draft; values: Row; row: Row }[] = [];
-    for (const { draft: record, parentId } of records) {
+    const prepared: { draft: Draft; id: string | undefined; values: Row; row: Row }[] = [];
+    // Ids made in one millisecond are in no order; sorted, they follow the order of the records.
+    const fresh =
+      identifiedBy(definition) === 'uuid' ? records.map(() => randomUUIDv7()).sort() : [];
+    for (const [index, { draft: record, parentId }] of records.entries()) {
       const { parentColumn } = record;
       const values = await before(
         { table, action: 'create', values: record.values },
@@ -307,22 +320,34 @@ export function createWriter(
       );
       const link = parentColumn === undefined ? {} : { [parentColumn]: parentId };
       const own = automatic(definition, 'create', stamp.actor, stamp.now);
-      prepared.push({ draft: record, values, row: { ...values, ...own, ...link } });
+      const given = values['id'];
+      // Lower case is the form the database gives back.
+      const id = typeof given === 'string' ? given.toLowerCase() : fresh[index];
+      const named = id === undefined ? {} : { id };
+      prepared.push({ draft: record, id, values, row: { ...values, ...own, ...link, ...named } });
     }
-    let ids: readonly number[];
+    let numbers: readonly RecordId[];
     try {
-      ids = await writer.insertMany(
+      numbers = await writer.insertMany(
         definition,
         prepared.map(({ row }) => row),
       );
     } catch (error) {
       const at = error instanceof AdapterError ? (error.row ?? 0) : 0;
       const failed = prepared[at]?.draft;
-      throw failed === undefined ? error : inFields(error, definition, pathIn(failed));
+      if (failed === undefined) throw error;
+      // Told apart from a wrong value: whoever sends a record again learns that it was saved.
+      if (error instanceof AdapterError && error.kind === 'duplicate_value') {
+        const broken = definition.constraints.find((c) => c.name === error.constraint);
+        if (broken?.kind === 'primary_key') {
+          throw new SchemaError(`${failed.path}: a record with this id exists`, 'conflict');
+        }
+      }
+      throw inFields(error, definition, pathIn(failed));
     }
     const created: Created[] = [];
-    for (const [index, { draft: record, values }] of prepared.entries()) {
-      const id = ids[index];
+    for (const [index, { draft: record, id: own, values }] of prepared.entries()) {
+      const id = own ?? numbers[index];
       if (id === undefined) throw new Error(`${table}: the database returned too few ids`);
       await hooks.after?.({ table, action: 'create', values, ids: [id] });
       created.push({ draft: record, id });
@@ -331,7 +356,7 @@ export function createWriter(
   };
 
   /**
-   * Inserts level by level, because a nested record needs the id of the one around it.
+   * Inserts level by level, because a nested record refers to the one around it.
    * The records given come first and in their order.
    */
   const insertAll = async (
@@ -377,7 +402,14 @@ export function createWriter(
     if (!parsed.ok) {
       throw new ValidationError([], 'give the ids of the records, or a filter');
     }
-    if ('ids' in parsed.value) return { column: 'id', op: 'in', value: parsed.value.ids };
+    if ('ids' in parsed.value) {
+      const { ids } = parsed.value;
+      const type = identifiedBy(definition);
+      if (ids.some((id) => (typeof id === 'string') !== (type === 'uuid'))) {
+        throw new ValidationError([], `the ids of ${definition.name} are of type ${type}`);
+      }
+      return { column: 'id', op: 'in', value: ids };
+    }
     if (countConditions(parsed.value.filter) > MAX_CONDITIONS) {
       throw new ValidationError([], tooManyConditions);
     }
@@ -436,7 +468,7 @@ export function createWriter(
       return adapter.writeRecords(async (writer) => {
         const event = { table, action: 'update', values: parsed.value } as const;
         const values = await before(event, definition, field, { partial: true });
-        let ids: number[];
+        let ids: RecordId[];
         try {
           const own = automatic(definition, 'update', actor, new Date().toISOString());
           ids = await writer.update(definition, filter, { ...values, ...own });
@@ -457,7 +489,7 @@ export function createWriter(
       const filter = await targeted(definition, target, grant, access);
       return adapter.writeRecords(async (writer) => {
         await hooks.before?.({ table, action: 'delete' });
-        let ids: number[];
+        let ids: RecordId[];
         try {
           ids = await writer.delete(definition, filter);
         } catch (error) {

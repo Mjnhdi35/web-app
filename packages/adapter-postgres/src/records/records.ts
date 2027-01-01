@@ -1,6 +1,7 @@
 import {
   AdapterError,
   type Filter,
+  type RecordId,
   type RecordReader,
   type RecordWriter,
   type Row,
@@ -24,28 +25,39 @@ const atRow = (error: unknown, row: number): unknown =>
       })
     : error;
 
+function idIn(row: Row): RecordId {
+  const { id } = row;
+  if (typeof id === 'string' || typeof id === 'number') return id;
+  throw new Error('a record came back without its id');
+}
+
+/** One table has ids of one type, so a number never meets a UUID here. */
+const byId = (a: RecordId, b: RecordId) =>
+  typeof a === 'number' && typeof b === 'number' ? a - b : String(a) < String(b) ? -1 : 1;
+
 export function recordWriter(db: Knex): RecordWriter {
-  const ids = async (table: string, query: Knex.QueryBuilder): Promise<number[]> => {
+  const ids = async (table: string, query: Knex.QueryBuilder): Promise<RecordId[]> => {
     try {
       const rows = await selectRows(query, table);
-      return rows.map((row) => Number(row['id'])).sort((a, b) => a - b);
+      return rows.map(idIn).sort(byId);
     } catch (error) {
       throw toAdapterError(error);
     }
   };
-  const insert = async (table: TableDefinition, record: Row): Promise<number> => {
+  const insertOne = async (table: TableDefinition, record: Row): Promise<RecordId> => {
     const [id] = await ids(
       table.name,
       db(table.name).insert(toDriver(table, record)).returning('id'),
     );
-    return Number(id);
+    if (id === undefined) throw new Error(`${table.name}: no id came back`);
+    return id;
   };
   /** `first` is the index of the first of these rows among all that were given. */
   const insertPart = async (
     table: TableDefinition,
     rows: readonly Row[],
     first: number,
-  ): Promise<number[]> => {
+  ): Promise<RecordId[]> => {
     // A statement cannot insert several rows that all name no column.
     if (rows.length > 1 && rows.some((row) => Object.keys(row).length > 0)) {
       try {
@@ -64,10 +76,10 @@ export function recordWriter(db: Knex): RecordWriter {
       }
     }
     // One by one, which finds the refused row: the statement above does not name it.
-    const made: number[] = [];
+    const made: RecordId[] = [];
     for (const [index, row] of rows.entries()) {
       try {
-        made.push(await insert(table, row));
+        made.push(await insertOne(table, row));
       } catch (error) {
         throw atRow(error, first + index);
       }
@@ -80,10 +92,10 @@ export function recordWriter(db: Knex): RecordWriter {
     });
 
   return {
-    insert,
+    insert: async (table, record) => Number(await insertOne(table, record)),
     insertMany: async (table, rows) => {
       const size = Math.floor(MAX_PARAMETERS / Math.max(1, table.columns.length));
-      const made: number[] = [];
+      const made: RecordId[] = [];
       for (let start = 0; start < rows.length; start += size) {
         made.push(...(await insertPart(table, rows.slice(start, start + size), start)));
       }

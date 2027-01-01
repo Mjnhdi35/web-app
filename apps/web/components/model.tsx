@@ -35,6 +35,16 @@ export function Model() {
         submitLabel="Plan"
         fields={[
           { name: 'table', label: 'Table name', control: 'text', required: true },
+          {
+            name: 'idType',
+            label: 'Primary key',
+            control: 'select',
+            options: [
+              { value: 'integer', label: 'Number, counted up by the database' },
+              { value: 'uuid', label: 'UUID, which an app can also make itself' },
+            ],
+            help: 'A number when not set. It cannot be changed later.',
+          },
           { name: 'description', label: 'Description', control: 'text' },
         ]}
         onSubmit={(values) => plan.propose([{ kind: 'create_table', columns: [], ...values }])}

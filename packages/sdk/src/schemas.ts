@@ -11,7 +11,12 @@ export const page = z.object({ data: z.array(row), total: z.number().optional() 
 export type Page = z.infer<typeof page>;
 
 export const rows = z.object({ data: z.array(row) });
-export const createdIds = z.object({ ids: z.array(z.number()) });
+/** A number or a UUID, as the table says. */
+const recordId = z.union([z.number(), z.string()]);
+export type RecordId = z.infer<typeof recordId>;
+
+export const createdIds = z.object({ ids: z.array(recordId) });
+export const createdRecord = z.object({ id: recordId });
 export const createdId = z.object({ id: z.number() });
 export const issued = z.object({ token: z.string(), expiresAt: z.string() });
 export type Issued = z.infer<typeof issued>;

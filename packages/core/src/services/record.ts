@@ -1,4 +1,5 @@
 /** The records of any table, each through the model class of its table. */
+import type { RecordId } from '../database/adapter.ts';
 import { Registry } from '../kernel/registry.ts';
 import type { ModelDependencies, ModelService } from '../records/model.ts';
 import type { Page } from '../records/query.ts';
@@ -35,19 +36,24 @@ export class RecordService {
     return this.#model(table).list(caller, query);
   }
 
-  async get(caller: Caller, table: string, id: number): Promise<Row> {
+  async get(caller: Caller, table: string, id: RecordId): Promise<Row> {
     return this.#model(table).get(caller, id);
   }
 
-  async create(caller: Caller, table: string, records: readonly unknown[]): Promise<number[]> {
+  async create(caller: Caller, table: string, records: readonly unknown[]): Promise<RecordId[]> {
     return this.#model(table).create(caller, records);
   }
 
-  async update(caller: Caller, table: string, target: Target, values: unknown): Promise<number[]> {
+  async update(
+    caller: Caller,
+    table: string,
+    target: Target,
+    values: unknown,
+  ): Promise<RecordId[]> {
     return this.#model(table).update(caller, target, values);
   }
 
-  async delete(caller: Caller, table: string, target: Target): Promise<number[]> {
+  async delete(caller: Caller, table: string, target: Target): Promise<RecordId[]> {
     return this.#model(table).delete(caller, target);
   }
 

@@ -33,4 +33,10 @@ describe('the input of a relation field', () => {
     const [none] = tableFields(book);
     expect([cut?.control, none?.control]).toEqual(['number', 'number']);
   });
+
+  it('is typed as text when the target is identified by UUIDs', () => {
+    const columns = book.columns.map((column) => ({ ...column, type: 'uuid' as const }));
+    const [field] = tableFields({ ...book, columns });
+    expect(field?.control).toBe('text');
+  });
 });

@@ -1359,6 +1359,21 @@
       "is_system": true,
       "is_hidden": false,
       "options": {}
+    },
+    {
+      "id": 95,
+      "table_id": 1,
+      "name": "id_type",
+      "position": 9,
+      "type": "string",
+      "is_nullable": true,
+      "is_unique": false,
+      "is_indexed": false,
+      "is_system": true,
+      "is_hidden": false,
+      "options": {
+        "length": 20
+      }
     }
   ],
   "sys_relations": [

@@ -2,6 +2,7 @@ export type {
   Adapter,
   Capabilities,
   LoadedTable,
+  RecordId,
   RecordReader,
   Selection,
   RecordWriter,

@@ -17,7 +17,7 @@ export function RecordForm({
 }: {
   readonly definition: Table;
   /** Both set for a change, neither for a new record. */
-  readonly id?: number;
+  readonly id?: string | number;
   readonly record?: Readonly<Record<string, unknown>>;
 }) {
   const router = useRouter();

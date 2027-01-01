@@ -1,7 +1,7 @@
 /** Turns a query on definitions into reads of one table at a time. */
 import { check, describeProblems, z } from '@web-app/validation';
 import { narrowed, type Access } from '../security/access.ts';
-import type { Adapter, RecordReader } from '../database/adapter.ts';
+import type { Adapter, RecordId, RecordReader } from '../database/adapter.ts';
 import { checkValues } from '../schema/column-types.ts';
 import type { DefinitionCache } from '../schema/cache.ts';
 import { namesOf } from '../schema/names.ts';
@@ -177,7 +177,7 @@ export function createQueries(adapter: Adapter, definitions: DefinitionCache): Q
     reader: RecordReader,
     table: TableDefinition,
     column: string,
-    values: readonly number[],
+    values: readonly RecordId[],
     columns: readonly string[],
     filter: Condition | undefined,
   ): Promise<Row[]> => {
@@ -197,8 +197,13 @@ export function createQueries(adapter: Adapter, definitions: DefinitionCache): Q
     return rows;
   };
 
-  const idsIn = (rows: readonly Row[], column: string): number[] => [
-    ...new Set(rows.flatMap((row) => (typeof row[column] === 'number' ? [row[column]] : []))),
+  const idsIn = (rows: readonly Row[], column: string): RecordId[] => [
+    ...new Set(
+      rows.flatMap((row) => {
+        const id = row[column];
+        return typeof id === 'string' || typeof id === 'number' ? [id] : [];
+      }),
+    ),
   ];
 
   /**
@@ -255,7 +260,7 @@ export function createQueries(adapter: Adapter, definitions: DefinitionCache): Q
     }));
 
     for (const { name, relation, through, node } of branches) {
-      const load = (column: string, values: number[], childKeys: readonly string[]) =>
+      const load = (column: string, values: RecordId[], childKeys: readonly string[]) =>
         shape(
           reader,
           node,

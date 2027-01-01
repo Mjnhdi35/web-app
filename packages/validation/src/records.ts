@@ -29,6 +29,8 @@ export const fieldOptions = z.strictObject({
   auto: z.enum(autoValues).optional(),
 });
 
+/** What identifies a record: a number the database counts up, or a UUID anyone can make. */
+export const idTypes = ['integer', 'uuid'] as const;
 export const onDeleteActions = ['cascade', 'restrict', 'set_null', 'no_action'] as const;
 export const changeStatuses = ['planned', 'applying', 'applied', 'failed'] as const;
 export const stepCosts = ['instant', 'scan', 'rewrite'] as const;
@@ -46,6 +48,8 @@ const tableRecord = z.object({
   updated_at: time.nullish(),
   label: text.nullish(),
   display_field_id: id.nullish(),
+  // Empty for the system tables and for tables older than the choice: a number.
+  id_type: z.enum(idTypes).nullish(),
 });
 
 export const sysTable = tableRecord.loose();

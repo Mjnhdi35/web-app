@@ -42,6 +42,7 @@ describe('parseSchema', () => {
         'updated_at',
         'label',
         'display_field_id',
+        'id_type',
       ],
       sys_fields: [
         'id',

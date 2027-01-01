@@ -370,6 +370,56 @@ describe.skipIf(url === undefined)('signing in to the admin', () => {
     expect(table.columns.map((column) => column.name)).not.toContain('label');
   });
 
+  it('makes a table identified by UUIDs and keeps its records', async () => {
+    await open('Data model', 'Data model');
+    await form('New table').getByLabel('Table name').fill('message');
+    await form('New table').getByLabel('Primary key').selectOption('uuid');
+    await form('New table').getByRole('button', { name: 'Plan' }).click();
+    await plan().getByText('create table: message').waitFor();
+    await apply();
+    await page.getByRole('link', { name: 'message', exact: true }).waitFor();
+
+    const operator = createClient({ baseUrl: apiUrl, token: adminToken });
+    const body = { name: 'body', type: 'string', is_nullable: true };
+    const changes = [
+      { kind: 'add_column', table: 'message', column: body },
+      { kind: 'describe', table: 'message', displayColumn: 'body' },
+      {
+        kind: 'add_reference',
+        table: 'message',
+        name: 'answers',
+        target: 'message',
+        is_nullable: true,
+      },
+    ];
+    await operator.schema.apply(await operator.schema.plan(changes));
+    const [first] = await operator.records.create('message', [{ body: 'hello' }]);
+
+    await page.goto('/content/message/new');
+    await input('body').fill('hi there');
+    await input('answers_id').selectOption({ label: 'hello' });
+    await page.getByRole('button', { name: 'Save' }).click();
+    await cell('hi there').waitFor();
+    const row = page.getByRole('row').filter({ hasText: 'hi there' });
+    await row.getByRole('button', { name: 'Edit' }).click();
+    await input('body').fill('changed');
+    await page.getByRole('button', { name: 'Save' }).click();
+    await cell('changed').waitFor();
+    const { data } = await operator.records.list('message');
+    expect(data).toContainEqual(expect.objectContaining({ body: 'changed', answers_id: first }));
+
+    page.once('dialog', (dialog) => void dialog.accept());
+    await page
+      .getByRole('row')
+      .filter({ hasText: 'changed' })
+      .getByRole('button', { name: 'Delete' })
+      .click();
+    await cell('changed').waitFor({ state: 'detached' });
+    await expect(operator.records.list('message')).resolves.toMatchObject({
+      data: [{ id: first, body: 'hello' }],
+    });
+  });
+
   it('plans again when the schema changed after the plan was made', async () => {
     await open('Data model', 'Data model');
     await form('New table').getByLabel('Table name').fill('note');

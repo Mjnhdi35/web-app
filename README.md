@@ -58,6 +58,8 @@ A change to `/schema/plan` can give a table or column a `description` (changed l
 }
 ```
 
+`create_table` takes an `idType`, which says how the records of the table are identified and cannot be changed later: `integer` (the default), a number the database counts up, or `uuid`, which the API makes unless the caller sends an `id` of its own with a new record. `add_reference` gives its column the type of the target; a column for `add_relation` must have it.
+
 `describe` on a table also takes a `label`, the name people see, and a `displayColumn`: the `string` or `text` column whose value names a record in the admin. `null` removes either.
 
 A query to `POST /data/:table/query` filters with `eq`, `ne`, `gt`, `gte`, `lt`, `lte`, `in` and `is_null`, combined with `and`, `or` and `not`. On a `string` or `text` field it also takes `contains`, `starts_with` and `ends_with`, which ignore case and read `%` and `_` as ordinary characters; filters of permissions and of bulk updates and deletes do not take these three. `"total": true`, or `?total=true` on `GET /data/:table`, adds `total`: how many records match on all pages, among those the caller may read. It costs a second read.

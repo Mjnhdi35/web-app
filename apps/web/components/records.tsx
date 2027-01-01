@@ -12,6 +12,7 @@ import { useMemo, useState, type SyntheticEvent } from 'react';
 import { useReferences } from '../hooks/use-references';
 import { api } from '../lib/client';
 import { editableFields, readInput } from '../lib/fields';
+import { recordIdOf } from '../lib/record-id';
 import { textOf } from '../lib/table-form';
 
 const PAGE = 20;
@@ -67,7 +68,7 @@ export function Records({ definition }: { readonly definition: Definition }) {
   });
 
   const remove = useMutation({
-    mutationFn: (id: number) => api.records.remove(definition.name, { ids: [id] }),
+    mutationFn: (id: string | number) => api.records.remove(definition.name, { ids: [id] }),
     onSuccess: () => cache.invalidateQueries({ queryKey: ['records', definition.name] }),
     onError: (error) => {
       setProblem(error.message);
@@ -160,7 +161,8 @@ export function Records({ definition }: { readonly definition: Definition }) {
           },
         }}
         actions={(row) => {
-          const id = Number(row['id']);
+          const id = recordIdOf(String(row['id']));
+          if (id === undefined) return null;
           return (
             <>
               <Button

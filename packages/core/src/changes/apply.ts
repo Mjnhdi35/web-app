@@ -21,6 +21,7 @@ import {
   CHECKS,
   FIELDS,
   ID_FIELD,
+  idColumn,
   INDEX_FIELDS,
   INDEXES,
   LINKS,
@@ -205,19 +206,20 @@ async function createTable(
   system: SystemTables,
   change: Extract<Change, { kind: 'create_table' }>,
 ): Promise<number> {
-  const id: ColumnModel = {
-    ...modelOf({ name: 'id', type: 'integer', is_nullable: false }),
-    identity: true,
-  };
   const columns = change.columns.map(modelOf);
   const tableId = await writer.insert(system(TABLES), {
     name: change.table,
     description: change.description ?? null,
     version: 0,
     is_system: false,
+    id_type: change.idType,
     ...createdNow(),
   } satisfies Omit<SysTable, 'id'>);
-  await writer.createTable(change.table, [id, ...columns], names.primaryKey(tableId));
+  await writer.createTable(
+    change.table,
+    [idColumn(change.idType), ...columns],
+    names.primaryKey(tableId),
+  );
   for (const [index, column] of columns.entries()) {
     await insertField(writer, system, tableId, column, index + 1);
   }

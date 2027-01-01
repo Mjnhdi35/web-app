@@ -1,5 +1,5 @@
 /** One table served from its model (ADR 0015). A subclass adds what only its table has. */
-import type { Adapter } from '../database/adapter.ts';
+import type { Adapter, RecordId } from '../database/adapter.ts';
 import { SchemaError } from '../errors.ts';
 import type { DefinitionCache } from '../schema/cache.ts';
 import type { Row } from '../schema/types.ts';
@@ -46,7 +46,7 @@ export class ModelService {
     return (await this.page(caller, query)).records;
   }
 
-  async get(caller: Caller, id: number): Promise<Row> {
+  async get(caller: Caller, id: RecordId): Promise<Row> {
     const [record] = await this.list(caller, {
       filter: { column: 'id', op: 'eq', value: id },
     });
@@ -54,16 +54,16 @@ export class ModelService {
     return record;
   }
 
-  async create(caller: Caller, records: readonly unknown[]): Promise<number[]> {
+  async create(caller: Caller, records: readonly unknown[]): Promise<RecordId[]> {
     return this.#writer.create(this.table, records, this.#access.for(caller), userOf(caller));
   }
 
-  async update(caller: Caller, target: Target, values: unknown): Promise<number[]> {
+  async update(caller: Caller, target: Target, values: unknown): Promise<RecordId[]> {
     const access = this.#access.for(caller);
     return this.#writer.update(this.table, target, values, access, userOf(caller));
   }
 
-  async delete(caller: Caller, target: Target): Promise<number[]> {
+  async delete(caller: Caller, target: Target): Promise<RecordId[]> {
     return this.#writer.delete(this.table, target, this.#access.for(caller));
   }
 }

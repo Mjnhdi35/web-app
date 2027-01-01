@@ -69,6 +69,7 @@ describe.skipIf(url === undefined)('migrate', () => {
       '006-schema-change-relations',
       '007-record-times',
       '008-table-labels',
+      '009-table-id-type',
     ]);
     for (const { name, columns, constraints, indexes, relations, rows } of model) {
       const definition = { name, columns, constraints, indexes, relations };
@@ -171,7 +172,11 @@ describe.skipIf(url === undefined)('migrate', () => {
     await migrate(trx, migrations.slice(0, 6));
     await trx('sys_roles').insert({ name: 'owner', is_administrator: true });
 
-    await expect(migrate(trx)).resolves.toEqual(['007-record-times', '008-table-labels']);
+    await expect(migrate(trx)).resolves.toEqual([
+      '007-record-times',
+      '008-table-labels',
+      '009-table-id-type',
+    ]);
 
     await expect(trx('sys_roles').select('name', 'created_at', 'updated_at')).resolves.toEqual([
       { name: 'owner', created_at: null, updated_at: null },
@@ -249,6 +254,7 @@ describe('the migration files', () => {
       '006-schema-change-relations',
       '007-record-times',
       '008-table-labels',
+      '009-table-id-type',
     ]);
   });
 });

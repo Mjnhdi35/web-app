@@ -1,7 +1,14 @@
 /** Checks changes against the definitions and the data, and says what each step costs. */
 import type { stepCosts } from '@web-app/validation';
 import type { SchemaReader } from '../database/adapter.ts';
-import { altered, modelOf, namesRecords, type Change } from './requests.ts';
+import {
+  altered,
+  modelOf,
+  namesRecords,
+  referenceSteps,
+  type Change,
+  type Requested,
+} from './requests.ts';
 import { checkValues, keepsStorage, sameType } from '../schema/column-types.ts';
 import { SchemaError, ValidationError } from '../errors.ts';
 import { filterColumns, renameColumns, storedColumnIds } from '../records/filter.ts';
@@ -11,6 +18,7 @@ import {
   ENDPOINT_METHODS,
   ENDPOINTS,
   FIELDS,
+  idColumn,
   names,
   PERMISSIONS,
   RELATIONS,
@@ -86,7 +94,10 @@ function comparesAlike(from: ColumnModel, to: ColumnModel): boolean {
 /** The system tables a developer may add columns to. */
 const takesColumns = new Set([USERS, TABLES, FIELDS]);
 
-export async function buildPlan(reader: SchemaReader, changes: readonly Change[]): Promise<Plan> {
+export async function buildPlan(
+  reader: SchemaReader,
+  changes: readonly Requested[],
+): Promise<Plan> {
   const planned = new Map<string, Table | null>();
   let added = 0;
 
@@ -310,11 +321,21 @@ export async function buildPlan(reader: SchemaReader, changes: readonly Change[]
     if (found.length > 0) throw new ValidationError(found);
   };
 
+  /** One at a time, because the target of a reference may be made earlier in the same plan. */
+  const writtenOut = async function* (): AsyncGenerator<Change> {
+    for (const change of changes) {
+      if (change.kind === 'add_reference') {
+        const target = await existing(change.target);
+        yield* referenceSteps(change, columnIn(target, change.target, 'id').model.type);
+      } else yield change;
+    }
+  };
+
   const steps: Step[] = [];
   const step = (change: Change, cost: Cost = 'instant', lost = 0, destructive = lost > 0) =>
     steps.push({ change, cost, destructive, lost });
 
-  for (const change of changes) {
+  for await (const change of writtenOut()) {
     if (change.kind !== 'create_table' && change.table.startsWith('sys_')) {
       await ownColumnChange(change);
     }
@@ -333,10 +354,7 @@ export async function buildPlan(reader: SchemaReader, changes: readonly Change[]
         await free(change.table);
         const id: Column = {
           origin: null,
-          model: {
-            ...modelOf({ name: 'id', type: 'integer', is_nullable: false }),
-            identity: true,
-          },
+          model: idColumn(change.idType),
         };
         const table: Table = {
           origin: null,
@@ -555,8 +573,11 @@ export async function buildPlan(reader: SchemaReader, changes: readonly Change[]
         const target = await existing(change.target);
         const column = changeable(table, change.table, change.column);
         const where = `${change.table}.${change.column}`;
-        if (column.model.type !== 'integer') {
-          throw new SchemaError(`${where}: a relation needs an integer column`);
+        const { type } = columnIn(target, change.target, 'id').model;
+        if (column.model.type !== type) {
+          throw new SchemaError(
+            `${where}: a relation to ${change.target} needs a column of type ${type}`,
+          );
         }
         if (inForeignKey(table, column)) {
           throw new SchemaError(`${where}: the column already has a relation`);

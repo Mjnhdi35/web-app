@@ -53,9 +53,11 @@ export function tableFields(
     const reference = references[field.name];
     const picked = reference?.complete === true ? reference.options : undefined;
     const options = picked ?? field.choices?.map((value) => ({ value, label: value }));
+    const kind = inputKind(field, table);
+    const typed = kind === 'reference' && field.type === 'uuid' ? 'text' : controls[kind];
     return {
       name: field.name,
-      control: picked === undefined ? controls[inputKind(field, table)] : 'select',
+      control: picked === undefined ? typed : 'select',
       ...(field.label === undefined ? {} : { label: field.label }),
       ...(options === undefined ? {} : { options }),
       required: creating && !field.is_nullable && field.default === null,

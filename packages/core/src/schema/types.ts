@@ -3,6 +3,7 @@ import {
   columnTypes,
   describeProblems,
   formats,
+  idTypes,
   onDeleteActions,
   parse as parseOr,
   sysCheck,
@@ -58,7 +59,7 @@ export const names = {
   index: (indexId: number) => `sys_x${String(indexId)}`,
 };
 
-export { autoValues, columnTypes, formats, valueSchema, widgets };
+export { autoValues, columnTypes, formats, idTypes, valueSchema, widgets };
 export type { Auto, ColumnType, Format, Widget };
 
 export type Row = Readonly<Record<string, unknown>>;
@@ -72,7 +73,7 @@ export interface ColumnModel {
   readonly is_nullable: boolean;
   /** The value of a record that names none; null when there is no default. */
   readonly default: unknown;
-  /** The database numbers the rows. */
+  /** The id of the record, which never changes. The database makes it when it is a number. */
   readonly identity: boolean;
   /** Never returned, filtered or sorted on. */
   readonly is_hidden?: boolean;
@@ -92,6 +93,8 @@ export interface ColumnModel {
   /** The values of the columns a developer added to `sys_fields`. */
   readonly extra?: Row;
 }
+
+export type IdType = (typeof idTypes)[number];
 
 export type OnDelete = (typeof onDeleteActions)[number];
 
@@ -176,6 +179,7 @@ export interface TableRecords {
 }
 
 const namedRecord = sysTable.pick({ id: true, name: true });
+const ownRecord = sysTable.pick({ id: true, name: true, id_type: true });
 const described = (value: string | null | undefined) =>
   typeof value === 'string' ? { description: value } : {};
 const records = z.array(z.record(z.string(), z.unknown()));
@@ -218,23 +222,27 @@ function byId<T extends { id: number }>(items: readonly T[], where: string): (id
   };
 }
 
-const idColumn: ColumnModel = {
-  name: 'id',
-  type: 'integer',
-  length: null,
-  precision: null,
-  scale: null,
-  is_nullable: false,
-  default: null,
-  identity: true,
-};
+/** The id column, which has no record of its own: the table says its type (ADR 0030). */
+export function idColumn(type: IdType): ColumnModel {
+  return {
+    name: 'id',
+    type,
+    length: null,
+    precision: null,
+    scale: null,
+    is_nullable: false,
+    default: null,
+    identity: true,
+  };
+}
 
 /** Turns the records of one table into its definition. */
 export function buildTable(source: TableRecords): TableDefinition {
-  const { id: tableId, name } = parse(namedRecord, source.table, TABLES);
+  const { id: tableId, name, id_type } = parse(ownRecord, source.table, TABLES);
+  const idModel = idColumn(id_type ?? 'integer');
   const fields = byPosition(source.fields.map((row) => parse(sysField, row, `${name} field`)));
   const field = byId(fields, `${name} field`);
-  const columnName = (id: number) => (id === ID_FIELD ? idColumn.name : field(id).name);
+  const columnName = (id: number) => (id === ID_FIELD ? idModel.name : field(id).name);
   const columns = fields.map((own): ColumnModel => {
     const { length, precision, scale, default: fallback, ...others } = own.options;
     // eslint-disable-next-line @typescript-eslint/consistent-type-assertions -- the schema checked each key; this drops the absent ones from the type
@@ -290,7 +298,7 @@ export function buildTable(source: TableRecords): TableDefinition {
   });
 
   const constraints: ConstraintModel[] = [
-    { kind: 'primary_key', name: names.primaryKey(tableId), columns: [idColumn.name] },
+    { kind: 'primary_key', name: names.primaryKey(tableId), columns: [idModel.name] },
     ...fields
       .filter((own) => own.is_unique)
       .map((own): ConstraintModel => ({
@@ -309,7 +317,7 @@ export function buildTable(source: TableRecords): TableDefinition {
       kind: 'foreign_key',
       name: names.foreignKey(relation.id),
       columns: [columnName(relation.field_id)],
-      references: { table: otherTables(relation.target_table_id).name, columns: [idColumn.name] },
+      references: { table: otherTables(relation.target_table_id).name, columns: [idModel.name] },
       onDelete: relation.on_delete,
     })),
     ...source.checks.map((row): ConstraintModel => {
@@ -369,7 +377,7 @@ export function buildTable(source: TableRecords): TableDefinition {
 
   return {
     name,
-    columns: [idColumn, ...columns],
+    columns: [idModel, ...columns],
     constraints,
     indexes,
     relations,

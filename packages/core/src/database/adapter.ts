@@ -80,19 +80,24 @@ export interface RecordReader {
   count(table: TableDefinition, condition?: Condition): Promise<number>;
 }
 
+/** A number or a UUID, as the table says (ADR 0030). */
+export type RecordId = string | number;
+
 /** Changes to the records of one table, inside one transaction. */
 export interface RecordWriter {
+  /** For a table with numbers as ids: returns the one the database gave the record. */
   insert(table: TableDefinition, record: Row): Promise<number>;
   /**
-   * Returns the ids in the order of the rows. A column a row leaves out takes its default.
-   * An `AdapterError` thrown here names the refused row.
+   * Returns the numbers the database gave, in the order of the rows; for a table identified by
+   * UUIDs the rows bring their ids, and what is returned is in no order. A column a row leaves
+   * out takes its default. An `AdapterError` thrown here names the refused row.
    */
-  insertMany(table: TableDefinition, rows: readonly Row[]): Promise<readonly number[]>;
+  insertMany(table: TableDefinition, rows: readonly Row[]): Promise<RecordId[]>;
   /** Return the ids of the records touched. */
-  update(table: TableDefinition, filter: Filter, values: Row): Promise<number[]>;
-  delete(table: TableDefinition, filter: Filter): Promise<number[]>;
+  update(table: TableDefinition, filter: Filter, values: Row): Promise<RecordId[]>;
+  delete(table: TableDefinition, filter: Filter): Promise<RecordId[]>;
   /** The ids of the records that match, as this transaction has left them. */
-  matching(table: TableDefinition, filter: Filter): Promise<number[]>;
+  matching(table: TableDefinition, filter: Filter): Promise<RecordId[]>;
 }
 
 /** What the core asks of a database (ADR 0005). An operation is added with its first caller. */

@@ -1,5 +1,6 @@
 import type { Knex } from 'knex';
 import { addRecordTimes } from './add-record-times.ts';
+import { addTableIdType } from './add-table-id-type.ts';
 import { addTableLabels } from './add-table-labels.ts';
 import { createBaseline } from './baseline.ts';
 import { mergeFieldOptions } from './merge-field-options.ts';
@@ -27,6 +28,7 @@ export const migrations: readonly Migration[] = [
   { name: '006-schema-change-relations', up: relateSchemaChanges },
   { name: '007-record-times', up: addRecordTimes },
   { name: '008-table-labels', up: addTableLabels },
+  { name: '009-table-id-type', up: addTableIdType },
 ];
 
 const HISTORY = 'sys_migrations';

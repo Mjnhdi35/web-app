@@ -9,7 +9,7 @@ import {
   type SysEndpointRole,
 } from '@web-app/validation';
 import { changedNow, createdNow } from '../schema/system-records.ts';
-import type { Adapter, SchemaReader } from '../database/adapter.ts';
+import type { Adapter, RecordId, SchemaReader } from '../database/adapter.ts';
 import { SchemaError, ValidationError } from '../errors.ts';
 import { Registry } from '../kernel/registry.ts';
 import type { ModelDependencies, ModelService } from '../records/model.ts';
@@ -81,10 +81,10 @@ export interface PublishedEndpoint {
 export interface Call {
   /** `limit` and `offset`, checked here. */
   list(query: unknown): Promise<Row[]>;
-  get(id: number): Promise<Row>;
-  create(record: unknown): Promise<number>;
-  update(id: number, values: unknown): Promise<void>;
-  delete(id: number): Promise<void>;
+  get(id: RecordId): Promise<Row>;
+  create(record: unknown): Promise<RecordId>;
+  update(id: RecordId, values: unknown): Promise<void>;
+  delete(id: RecordId): Promise<void>;
 }
 
 interface Method {
@@ -374,7 +374,8 @@ export class EndpointService {
       get: (id) => model.get(caller, id),
       create: async (record) => {
         const [id] = await model.create(caller, [record]);
-        return Number(id);
+        if (id === undefined) throw new Error(`${table}: no id for the new record`);
+        return id;
       },
       update: async (id, values) => {
         const changed = await model.update(caller, { ids: [id] }, values);

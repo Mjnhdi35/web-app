@@ -1,9 +1,15 @@
-import { SchemaError, ValidationError, type Caller, type Target } from '@web-app/core';
+import {
+  SchemaError,
+  ValidationError,
+  type Caller,
+  type RecordId,
+  type Target,
+} from '@web-app/core';
 import { Router } from 'express';
 import { check, z } from '@web-app/validation';
 import { callerOf } from './auth.ts';
 import { bodyOf } from '../http/body.ts';
-import { idOf } from '../http/id.ts';
+import { recordIdOf } from '../http/id.ts';
 import type { Services } from '../services.ts';
 
 const createBody = z.strictObject({ records: z.array(z.unknown()) });
@@ -48,12 +54,12 @@ export function dataRoutes({ records }: Services): Router {
   const missing = () => new SchemaError('no record with that id', 'not_found');
 
   router.get('/:table/:id', async (request, response) => {
-    const id = idOf(request.params.id);
+    const id = recordIdOf(request.params.id);
     response.json(await records.get(callerOf(response), request.params.table, id));
   });
 
   /** The write is committed, so a caller who cannot read the record is not refused now. */
-  const written = (caller: Caller, table: string, id: number) =>
+  const written = (caller: Caller, table: string, id: RecordId) =>
     records.get(caller, table, id).catch((error: unknown) => {
       if (error instanceof SchemaError) return { ids: [id] };
       throw error;
@@ -62,7 +68,7 @@ export function dataRoutes({ records }: Services): Router {
   // The body is the new values, as REST clients send them.
   router.patch('/:table/:id', async (request, response) => {
     const { table } = request.params;
-    const id = idOf(request.params.id);
+    const id = recordIdOf(request.params.id);
     const caller = callerOf(response);
     const [changed] = await records.update(caller, table, { ids: [id] }, request.body);
     if (changed === undefined) throw missing();
@@ -70,7 +76,7 @@ export function dataRoutes({ records }: Services): Router {
   });
 
   router.delete('/:table/:id', async (request, response) => {
-    const id = idOf(request.params.id);
+    const id = recordIdOf(request.params.id);
     const ids = await records.delete(callerOf(response), request.params.table, { ids: [id] });
     if (ids.length === 0) throw missing();
     response.json({ ids });

@@ -11,7 +11,7 @@ import express, { Router, type Request, type RequestHandler, type Response } fro
 import type { Identify } from '../http/auth.ts';
 import { refuseBadInput } from '../http/body.ts';
 import { sendError } from '../http/errors.ts';
-import { idOf } from '../http/id.ts';
+import { recordIdOf } from '../http/id.ts';
 import { openApiOf } from '../openapi.ts';
 
 const page = z.strictObject({
@@ -82,7 +82,7 @@ export function publicRoutes(endpoints: EndpointService, identify: Identify): Ro
   router.get('/api/:name/:id', async (request, response) => {
     const call = await open(request, response, 'get');
     if (call === undefined) return;
-    response.json(await call.get(idOf(request.params.id)));
+    response.json(await call.get(recordIdOf(request.params.id)));
   });
 
   router.post('/api/:name', gate('post'), json, refuseBadInput, async (request, response) => {
@@ -91,7 +91,7 @@ export function publicRoutes(endpoints: EndpointService, identify: Identify): Ro
   });
 
   router.patch('/api/:name/:id', gate('patch'), json, refuseBadInput, async (request, response) => {
-    const id = idOf(String(request.params['id']));
+    const id = recordIdOf(String(request.params['id']));
     await gated(response).update(id, request.body);
     response.json({ id });
   });
@@ -99,7 +99,7 @@ export function publicRoutes(endpoints: EndpointService, identify: Identify): Ro
   router.delete('/api/:name/:id', async (request, response) => {
     const call = await open(request, response, 'delete');
     if (call === undefined) return;
-    const id = idOf(request.params.id);
+    const id = recordIdOf(request.params.id);
     await call.delete(id);
     response.json({ id });
   });

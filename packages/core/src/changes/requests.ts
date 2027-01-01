@@ -13,6 +13,7 @@ import {
   autoValues,
   columnTypes,
   formats,
+  idTypes,
   widgets,
   type Auto,
   type ColumnModel,
@@ -94,6 +95,7 @@ const requestedChange = z.discriminatedUnion('kind', [
     kind: z.literal('create_table'),
     table: name,
     description: description.optional(),
+    idType: z.enum(idTypes).default('integer'),
     columns: z.array(columnSpec),
   }),
   z.strictObject({ kind: z.literal('rename_table'), table: name, to: name }),
@@ -182,7 +184,8 @@ const requestedChange = z.discriminatedUnion('kind', [
   }),
 ]);
 
-type Requested = z.output<typeof requestedChange>;
+/** What was asked for. A reference takes the type of its column from the target. */
+export type Requested = z.output<typeof requestedChange>;
 export type SchemaChange = z.input<typeof requestedChange>;
 /** What the planner and the steps work on: the shorthands are written out. */
 export type Change = Exclude<Requested, { kind: 'add_reference' }>;
@@ -194,7 +197,20 @@ const uniqueOn = (table: string, column: string): Change => ({
   constraint: { kind: 'unique', columns: [column] },
 });
 
-function expand(change: Requested): Change[] {
+/** A reference written out: a column of the type the target is identified by, and its relation. */
+export function referenceSteps(
+  change: Extract<Requested, { kind: 'add_reference' }>,
+  type: ColumnModel['type'],
+): Change[] {
+  const { table, target, reverseName, is_nullable, onDelete } = change;
+  const column = `${change.name}_id`;
+  return [
+    { kind: 'add_column', table, column: { name: column, type, is_nullable } },
+    { kind: 'add_relation', table, column, target, name: change.name, reverseName, onDelete },
+  ];
+}
+
+function expand(change: Requested): Requested[] {
   switch (change.kind) {
     case 'create_table': {
       const columns = change.columns.map((c) => ({ ...c, is_unique: undefined }));
@@ -205,22 +221,6 @@ function expand(change: Requested): Change[] {
       const added = { ...change, column: { ...change.column, is_unique: undefined } };
       const { name: column, is_unique } = change.column;
       return is_unique === true ? [added, uniqueOn(change.table, column)] : [added];
-    }
-    case 'add_reference': {
-      const { table, target, reverseName, is_nullable, onDelete } = change;
-      const column = `${change.name}_id`;
-      return [
-        { kind: 'add_column', table, column: { name: column, type: 'integer', is_nullable } },
-        {
-          kind: 'add_relation',
-          table,
-          column,
-          target,
-          name: change.name,
-          reverseName,
-          onDelete,
-        },
-      ];
     }
     case 'add_index': {
       if (!change.is_unique) return [change];
@@ -241,6 +241,7 @@ function expand(change: Requested): Change[] {
     case 'drop_constraint':
     case 'drop_index':
     case 'add_relation':
+    case 'add_reference':
     case 'add_many_to_many':
       return [change];
     case 'describe': {
@@ -257,7 +258,7 @@ function expand(change: Requested): Change[] {
   }
 }
 
-export function parseChanges(changes: readonly unknown[]): Change[] {
+export function parseChanges(changes: readonly unknown[]): Requested[] {
   return parse(
     z.array(requestedChange).min(1),
     changes,

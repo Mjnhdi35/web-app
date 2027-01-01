@@ -1,7 +1,7 @@
 /** Plans and applies changes of definitions, and reads their history. */
 import type { Adapter } from '../database/adapter.ts';
 import { raiseVersions, record, runStep, systemTables, type Outcome } from '../changes/apply.ts';
-import { parseChanges, type Change, type SchemaChange } from '../changes/requests.ts';
+import { parseChanges, type Requested, type SchemaChange } from '../changes/requests.ts';
 import { AdapterError, SchemaError } from '../errors.ts';
 import { buildPlan, readVersion, type Plan } from '../changes/planner.ts';
 import type { DefinitionCache } from '../schema/cache.ts';
@@ -24,10 +24,10 @@ export interface ApplyOptions {
 /** The system tables a plan may alter; their records are counted and converted like any other. */
 const lockable = new Set([USERS, TABLES, FIELDS]);
 
-function tablesOf(changes: readonly Change[]): string[] {
+function tablesOf(changes: readonly Requested[]): string[] {
   const names = changes.flatMap((change) => [
     change.table,
-    ...(change.kind === 'add_relation' ? [change.target] : []),
+    ...(change.kind === 'add_relation' || change.kind === 'add_reference' ? [change.target] : []),
     ...(change.kind === 'add_many_to_many' ? [change.through] : []),
   ]);
   // One order for everyone, so two lockers cannot wait for each other. A reader of a definition
@@ -85,7 +85,7 @@ export class ChangeService {
         }
         let system = await systemTables(writer);
         const touched = new Set<number>();
-        for (const [index, change] of changes.entries()) {
+        for (const [index, { change }] of checked.steps.entries()) {
           running = index;
           for (const id of await runStep(writer, system, change)) touched.add(id);
           // The later steps write the records with the columns these tables have now.
