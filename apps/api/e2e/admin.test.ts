@@ -526,6 +526,77 @@ describe.skipIf(url === undefined)('signing in to the admin', () => {
     await cell('Kệ chính').waitFor({ state: 'detached' });
   });
 
+  it('goes from a new table to a record with linked records', async () => {
+    const operator = createClient({ baseUrl: apiUrl, token: adminToken });
+    const text = { name: 'title', type: 'string', is_nullable: true };
+    await operator.schema.apply(
+      await operator.schema.plan([
+        { kind: 'create_table', table: 'genre', label: 'Genre', columns: [text] },
+        { kind: 'describe', table: 'genre', displayColumn: 'title' },
+      ]),
+    );
+    const genres = Array.from({ length: 130 }, (_, n) => ({ title: `genre ${String(n)}` }));
+    await operator.records.create('genre', genres);
+
+    await open('Create table', 'New table');
+    await form('New table').getByLabel('What is it called?').fill('Album');
+    await form('New table').getByRole('button', { name: 'Save and add fields' }).click();
+    await main().getByRole('heading', { name: 'Album' }).waitFor();
+    await form('New field').getByLabel('Name', { exact: true }).fill('Title');
+    await form('New field').getByRole('button', { name: 'Add to the list' }).click();
+    await page.getByRole('button', { name: 'Save 1 field' }).click();
+    await cell('Title').waitFor();
+    await main().getByRole('link', { name: 'Relations' }).click();
+    for (const sentence of [
+      'Each Album has one Genre',
+      'Each Album has many Genre, each Genre has many Album',
+    ]) {
+      await main().getByLabel('The other table').selectOption('genre');
+      await main().getByLabel(sentence, { exact: true }).check();
+      await form('New relation').getByRole('button', { name: 'Add relation' }).click();
+      await cell(sentence.includes('one') ? 'Genre' : 'genre_2')
+        .first()
+        .waitFor();
+    }
+
+    await main().getByRole('link', { name: 'Data', exact: true }).click();
+    await page.getByRole('button', { name: 'New record' }).click();
+    await input('Title').fill('Blue');
+    // More than a list shows, so both are searched on the server.
+    const pick = async (at: number, search: string) => {
+      await main().getByRole('combobox', { name: 'Genre' }).nth(at).fill(search);
+      await page.getByRole('option', { name: search, exact: true }).click();
+    };
+    await pick(0, 'genre 125');
+    await pick(1, 'genre 7');
+    await pick(1, 'genre 128');
+    await page.getByRole('button', { name: 'Save' }).click();
+    await cell('genre 125').waitFor();
+    const read = async () => {
+      const { data } = await operator.records.query('album', {
+        fields: ['title'],
+        include: { genre_2: { fields: ['title'] } },
+      });
+      return data;
+    };
+    await expect(read()).resolves.toMatchObject([
+      { title: 'Blue', genre_2: [{ title: 'genre 7' }, { title: 'genre 128' }] },
+    ]);
+
+    await page.getByRole('button', { name: 'Edit' }).click();
+    await main().getByRole('button', { name: 'Remove genre 7' }).click();
+    await page.getByRole('button', { name: 'Save' }).click();
+    await cell('Blue').waitFor();
+    await expect(read()).resolves.toMatchObject([{ genre_2: [{ title: 'genre 128' }] }]);
+
+    // A hidden column stays hidden after a reload.
+    await main().getByText('Columns', { exact: true }).click();
+    await main().getByRole('checkbox', { name: 'Title' }).uncheck();
+    await page.reload();
+    await cell('genre 125').waitFor();
+    await expect(cell('Blue').count()).resolves.toBe(0);
+  });
+
   it('marks a name that is taken, keeps the rest, and proposes another', async () => {
     await open('Create table', 'New table');
     const name = form('New table').getByLabel('Technical name');

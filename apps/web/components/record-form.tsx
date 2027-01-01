@@ -29,7 +29,7 @@ export function RecordForm({
   const title = id === undefined ? `New ${called}` : `${called} ${String(id)}`;
   // What the record held when it was last read, which a save must find unchanged.
   const [known, setKnown] = useState(record);
-  const { references, pending, failure } = useReferences(definition);
+  const { references, pending, failure } = useReferences(definition, id, record);
   if (pending) return <p>Loading</p>;
 
   return (
@@ -37,16 +37,22 @@ export function RecordForm({
       <ModelForm
         title={title}
         fields={tableFields(definition, { creating: id === undefined, references })}
-        initial={record === undefined ? undefined : tableTexts(definition, record)}
+        initial={record === undefined ? undefined : tableTexts(definition, record, references)}
         onSubmit={async (values) => {
           if (id === undefined) {
             await api.records.create(definition.name, [values]);
           } else if (Object.keys(values).length > 0) {
+            // Links are added and removed one by one, so two people do not undo each other.
             const expected = Object.fromEntries(
-              Object.keys(values).map((name) => [name, known?.[name] ?? null]),
+              definition.columns
+                .filter(({ name }) => name in values)
+                .map(({ name }) => [name, known?.[name] ?? null]),
             );
             try {
-              const target = { ids: [id], expected };
+              const target = {
+                ids: [id],
+                ...(Object.keys(expected).length === 0 ? {} : { expected }),
+              };
               const changed = await api.records.update(definition.name, target, values);
               if (changed.length === 0) throw new Error('This record no longer exists.');
             } catch (error) {

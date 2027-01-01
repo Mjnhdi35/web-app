@@ -13,6 +13,8 @@ import {
 
 export interface Include {
   readonly fields?: readonly string[] | undefined;
+  /** The first so many for each record; all of them without one. */
+  readonly limit?: number | undefined;
   readonly include?: Record<string, Include> | undefined;
 }
 
@@ -24,6 +26,7 @@ export interface ReadNode extends Readable {
 export interface Branch {
   readonly name: string;
   readonly relation: RelationModel;
+  readonly limit: number | undefined;
   /** The junction table of a many-to-many relation. */
   readonly through: Readable | undefined;
   readonly node: ReadNode;
@@ -31,7 +34,11 @@ export interface Branch {
 
 export const fields = z.array(z.string()).optional();
 export const include: z.ZodType<Include> = z.lazy(() =>
-  z.strictObject({ fields, include: z.record(z.string(), include).optional() }),
+  z.strictObject({
+    fields,
+    limit: z.int().min(1).max(1000).optional(),
+    include: z.record(z.string(), include).optional(),
+  }),
 );
 
 /**
@@ -51,13 +58,16 @@ export async function readTree(
   const branches: Branch[] = [];
   for (const [name, child] of includes) {
     const relation = relationOf(table, name);
+    if (relation.kind === 'many_to_one' && child.limit !== undefined) {
+      throw refuse(`${name}: a limit is for a relation to many`);
+    }
     // Following a relation shows what its column holds.
     if (relation.kind === 'many_to_one') columnOf(table, relation.column);
     const target = await look(relation.target);
     if (relation.kind === 'one_to_many') columnOf(target.table, relation.targetColumn);
     const through = relation.kind === 'many_to_many' ? await junctionOf(relation, look) : undefined;
     const node = await readTree(target, child, look, depth + 1);
-    branches.push({ name, relation, through, node });
+    branches.push({ name, relation, limit: child.limit, through, node });
   }
   return { table, filter, wanted, branches };
 }

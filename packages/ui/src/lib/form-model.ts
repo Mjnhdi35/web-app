@@ -16,7 +16,13 @@ export type Control =
   | 'time'
   | 'boolean'
   | 'checkbox'
-  | 'select';
+  | 'select'
+  | 'picker';
+
+export interface Option {
+  readonly value: string;
+  readonly label: string;
+}
 
 export type Read =
   { readonly ok: true; readonly value: unknown } | { readonly ok: false; readonly message: string };
@@ -26,7 +32,12 @@ export interface FormField {
   /** The name is shown when there is none. */
   readonly label?: string;
   readonly control: Control;
-  readonly options?: readonly { readonly value: string; readonly label: string }[];
+  /** What can be chosen; of a picker, what is known without a search. */
+  readonly options?: readonly Option[];
+  /** Of a picker. */
+  readonly search?: (text: string) => Promise<readonly Option[]>;
+  /** Of a picker: the text of the field is then a JSON list of the values. */
+  readonly many?: boolean;
   readonly required?: boolean;
   readonly help?: string;
   /** What a new form starts with. */
@@ -43,6 +54,15 @@ export interface FormField {
 export type Texts = Record<string, string>;
 export type Values = Record<string, unknown>;
 export type Problems = Readonly<Record<string, string>>;
+
+/** The values a field for several holds as its text; empty for none. */
+export const listText = (values: readonly string[]): string =>
+  values.length === 0 ? '' : JSON.stringify(values);
+
+export function listIn(text: string): string[] {
+  const values: unknown = text === '' ? [] : JSON.parse(text);
+  return Array.isArray(values) ? values.map(String) : [];
+}
 
 export type ReadForm =
   | { readonly ok: true; readonly values: Values }

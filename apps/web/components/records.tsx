@@ -8,7 +8,8 @@ import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { useMemo, useState } from 'react';
 import { useRecords } from '../hooks/use-records';
-import { useReferences } from '../hooks/use-references';
+import { useHiddenColumns } from '../hooks/use-hidden-columns';
+import { useNames } from '../hooks/use-references';
 import { editableFields } from '../lib/fields';
 import { recordIdOf } from '../lib/record-id';
 import { textOf } from '../lib/table-form';
@@ -33,7 +34,7 @@ export function Records({ definition }: { readonly definition: Definition }) {
     [definition],
   );
   const path = `/admin/content/${encodeURIComponent(definition.name)}`;
-  const { references, failure: unnamed } = useReferences(definition);
+  const { hidden, toggle } = useHiddenColumns(definition.name);
 
   const show = (next: { page: number; sort: string; descending: boolean }) => {
     const query = new URLSearchParams({ page: String(next.page), sort: next.sort });
@@ -44,20 +45,22 @@ export function Records({ definition }: { readonly definition: Definition }) {
   const view = { page, pageSize: PAGE, sort, descending, filter };
   const { found, remove } = useRecords(definition.name, view, setProblem);
 
+  const rows = found.data?.data;
+  const { nameOf, failure: unnamed } = useNames(definition, rows ?? []);
   const columns = useMemo(
     () =>
-      fields.map((field) => ({
-        id: field.name,
-        ...(field.label === undefined ? {} : { header: field.label }),
-        cell: (row: Readonly<Record<string, unknown>>) => {
-          const value = row[field.name];
-          const named = references[field.name]?.options.find((o) => o.value === String(value));
-          return (
-            named?.label ?? <FieldValue field={field} text={textOf(field, definition, value)} />
-          );
-        },
-      })),
-    [definition, fields, references],
+      fields
+        .filter((field) => !hidden.includes(field.name))
+        .map((field) => ({
+          id: field.name,
+          ...(field.label === undefined ? {} : { header: field.label }),
+          cell: (row: Readonly<Record<string, unknown>>) => {
+            const value = row[field.name];
+            const named = value === null ? undefined : nameOf(field.name, value);
+            return named ?? <FieldValue field={field} text={textOf(field, definition, value)} />;
+          },
+        })),
+    [definition, fields, hidden, nameOf],
   );
 
   const failure = problem ?? found.error?.message ?? unnamed;
@@ -83,9 +86,10 @@ export function Records({ definition }: { readonly definition: Definition }) {
           show({ page: 1, sort, descending });
         }}
       />
+      <ShownColumns fields={fields} hidden={hidden} onToggle={toggle} />
       <DataTable
         columns={columns}
-        rows={found.data?.data}
+        rows={rows}
         sort={{
           column: sort,
           descending,
@@ -119,6 +123,37 @@ export function Records({ definition }: { readonly definition: Definition }) {
         {editableFields(definition).length === 0 && <span>This table has no fields yet.</span>}
       </div>
     </Page>
+  );
+}
+
+function ShownColumns({
+  fields,
+  hidden,
+  onToggle,
+}: {
+  readonly fields: Definition['columns'];
+  readonly hidden: readonly string[];
+  readonly onToggle: (column: string) => void;
+}) {
+  return (
+    <details className="text-sm">
+      <summary className="cursor-pointer text-muted-foreground">Columns</summary>
+      <div className="flex flex-wrap gap-x-4 gap-y-2 pt-2">
+        {fields.map(({ name, label }) => (
+          <label key={name} className="flex items-center gap-2">
+            <input
+              type="checkbox"
+              className="size-4 accent-primary"
+              checked={!hidden.includes(name)}
+              onChange={() => {
+                onToggle(name);
+              }}
+            />
+            {label ?? name}
+          </label>
+        ))}
+      </div>
+    </details>
   );
 }
 

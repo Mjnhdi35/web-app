@@ -28,6 +28,7 @@ async function related(
   column: string,
   values: readonly RecordId[],
   columns: readonly string[],
+  limit?: number,
 ): Promise<Row[]> {
   if (values.length === 0) return [];
   const rows = await reader.select(table, {
@@ -36,6 +37,7 @@ async function related(
     sort: [{ column: 'id', descending: false }],
     limit: MAX_RELATED + 1,
     offset: 0,
+    perValue: limit === undefined ? undefined : { column, limit },
   });
   if (rows.length > MAX_RELATED) {
     throw refuse(`more than ${String(MAX_RELATED)} related records; query ${table.name} itself`);
@@ -96,11 +98,18 @@ async function linkedTargets(
 
 async function follow(
   reader: RecordReader,
-  { name, relation, through, node }: Branch,
+  { name, relation, limit, through, node }: Branch,
   rows: readonly Row[],
 ): Promise<Related> {
+  // Of a many-to-many relation the links are limited, not the records they lead to.
+  const most = relation.kind === 'one_to_many' ? limit : undefined;
   const load: Load = (column, values, keys) =>
-    readShaped(reader, node, (columns) => related(reader, node, column, values, columns), keys);
+    readShaped(
+      reader,
+      node,
+      (columns) => related(reader, node, column, values, columns, most),
+      keys,
+    );
   switch (relation.kind) {
     case 'many_to_one':
       return oneTarget(relation, rows, load);
@@ -110,7 +119,7 @@ async function follow(
       if (through === undefined) throw new Error(`${name}: no junction table`);
       const { column, targetColumn } = relation;
       const ids = idsIn(rows, 'id');
-      const links = await related(reader, through, column, ids, [column, targetColumn]);
+      const links = await related(reader, through, column, ids, [column, targetColumn], limit);
       return linkedTargets(relation, rows, load, links);
     }
   }

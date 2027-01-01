@@ -43,6 +43,9 @@ export interface ValueRules {
   readonly format?: Format | undefined;
   /** The only texts the field takes. */
   readonly choices?: readonly string[] | undefined;
+  /** Of a decimal: how many digits in all, and how many of them after the point. */
+  readonly precision?: number | null | undefined;
+  readonly scale?: number | null | undefined;
 }
 
 // PostgreSQL has no year 0000, which ISO 8601 allows.
@@ -129,6 +132,27 @@ export function outsideBounds(
   return undefined;
 }
 
+/** The database would round what does not fit after the point, and say nothing. */
+function digitsProblem({ precision, scale }: ValueRules, value: unknown): string | undefined {
+  if (typeof precision !== 'number') return undefined;
+  const text =
+    typeof value === 'number'
+      ? // Without an exponent, and with as many digits as the number has.
+        value.toLocaleString('en', { useGrouping: false, maximumSignificantDigits: 17 })
+      : String(value);
+  const [whole = '', part = ''] = text.replace('-', '').split('.');
+  const after = scale ?? 0;
+  if (part.replace(/0+$/, '').length > after) {
+    return after === 0
+      ? 'must be a whole number'
+      : `must have at most ${String(after)} digits after the point`;
+  }
+  const before = precision - after;
+  return whole.replace(/^0+/, '').length > before
+    ? `must have at most ${String(before)} digits before the point`
+    : undefined;
+}
+
 /** Why a value of the right type is refused; the message never repeats it. */
 export function ruleProblem(rules: ValueRules, value: unknown): string | undefined {
   if (value === null || value === undefined) return undefined;
@@ -138,5 +162,5 @@ export function ruleProblem(rules: ValueRules, value: unknown): string | undefin
   if (rules.format !== undefined && !formatRules[rules.format].schema.safeParse(value).success) {
     return `must be ${formatRules[rules.format].says}`;
   }
-  return outsideBounds(rules, value);
+  return digitsProblem(rules, value) ?? outsideBounds(rules, value);
 }

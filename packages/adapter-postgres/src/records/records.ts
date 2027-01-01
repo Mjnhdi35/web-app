@@ -5,7 +5,7 @@ import {
   type Row,
   type TableDefinition,
 } from '@web-app/model';
-import type { RecordId, RecordReader, RecordWriter } from '@web-app/database';
+import type { RecordId, RecordReader, RecordWriter, Selection } from '@web-app/database';
 import type { Knex } from 'knex';
 import { toDriver } from '../schema/create-tables.ts';
 import { toAdapterError } from '../errors.ts';
@@ -111,6 +111,34 @@ export function recordWriter(db: Knex): RecordWriter {
   };
 }
 
+// No column can have this name: ours start with a letter.
+const PLACE = '_place';
+
+/** Numbers the records that share a value, and keeps the first of each. */
+function firstPerValue(
+  db: Knex,
+  found: Knex.QueryBuilder,
+  {
+    columns,
+    sort,
+    column,
+    limit,
+  }: Pick<Selection, 'columns' | 'sort'> & NonNullable<Selection['perValue']>,
+): Knex.QueryBuilder {
+  const order = sort.map(({ descending }) => `?? ${descending ? 'desc' : 'asc'}`).join(', ');
+  const names = [column, ...sort.map((by) => by.column)].map((name) => `r.${name}`);
+  const numbered = found
+    .select(
+      db.raw(`row_number() over (partition by ?? order by ${order}) as ??`, [...names, PLACE]),
+    )
+    .as('n');
+  return db
+    .select(columns.map((name) => `n.${name}`))
+    .from(numbered)
+    .where(`n.${PLACE}`, '<=', limit)
+    .orderBy([`n.${column}`, `n.${PLACE}`]);
+}
+
 export function recordReader(db: Knex): RecordReader {
   return {
     count: async (table, condition) => {
@@ -127,28 +155,31 @@ export function recordReader(db: Knex): RecordReader {
         throw toAdapterError(error);
       }
     },
-    select: async (table, { columns, condition, sort, limit, offset }) => {
+    select: async (table, { columns, condition, sort, limit, offset, perValue }) => {
       // The driver reads a date as midnight here, which can name another day elsewhere.
       const selected = columns.map((name) =>
         table.columns.find((c) => c.name === name)?.type === 'date'
           ? db.raw('??::text as ??', [`r.${name}`, name])
           : `r.${name}`,
       );
-      const query = db({ r: table.name })
-        .select(selected)
-        .orderBy(
-          sort.map(({ column, descending }) => ({
-            column: `r.${column}`,
-            order: descending ? 'desc' : 'asc',
-          })),
-        )
-        .limit(limit)
-        .offset(offset);
+      const found = db({ r: table.name }).select(selected);
       if (condition !== undefined) {
-        void query.where((inner) => {
+        void found.where((inner) => {
           applyCondition(inner, condition, 'r');
         });
       }
+      const query = (
+        perValue === undefined
+          ? found.orderBy(
+              sort.map(({ column, descending }) => ({
+                column: `r.${column}`,
+                order: descending ? 'desc' : 'asc',
+              })),
+            )
+          : firstPerValue(db, found, { columns, sort, ...perValue })
+      )
+        .limit(limit)
+        .offset(offset);
       try {
         const rows = await selectRows(query, table.name);
         return rows.map((row) =>

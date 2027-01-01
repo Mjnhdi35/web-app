@@ -72,6 +72,8 @@ export interface Selection {
   readonly sort: readonly { readonly column: string; readonly descending: boolean }[];
   readonly limit: number;
   readonly offset: number;
+  /** Only the first so many, by `sort`, of the records that share a value in the column. */
+  readonly perValue?: { readonly column: string; readonly limit: number } | undefined;
 }
 
 /** Reads of records that all see the database at the same moment. */

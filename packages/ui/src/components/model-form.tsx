@@ -6,9 +6,10 @@ import { Label } from '@web-app/ui/components/label';
 import { Problem } from '@web-app/ui/components/page';
 import { Select } from '@web-app/ui/components/select';
 import { Textarea } from '@web-app/ui/components/textarea';
-import { useState, type ReactNode } from 'react';
+import { useState, type ComponentProps, type ReactNode } from 'react';
 import { useModelForm, type ModelFormOptions } from '../hooks/use-model-form.ts';
-import type { Control, FormField } from '../lib/form-model.ts';
+import { listIn, listText, type Control, type FormField } from '../lib/form-model.ts';
+import { Picker } from './picker.tsx';
 
 const inputTypes: Partial<Record<Control, string>> = {
   email: 'email',
@@ -32,6 +33,35 @@ interface Editing {
   readonly onBlur: () => void;
 }
 
+/** Remembers the names of what was found, because the field holds only the values. */
+function PickerField({
+  field,
+  value,
+  change,
+  ...shared
+}: Editing &
+  Omit<ComponentProps<typeof Picker>, 'label' | 'many' | 'chosen' | 'search' | 'onChange'>) {
+  const { many = false, options = [], search } = field;
+  const [known, setKnown] = useState(options);
+  const values: readonly string[] = value === '' ? [] : many ? listIn(value) : [value];
+  return (
+    <Picker
+      {...shared}
+      label={field.label ?? field.name}
+      many={many}
+      chosen={values.map(
+        (each) => known.find((o) => o.value === each) ?? { value: each, label: each },
+      )}
+      search={search ?? (() => Promise.resolve(options))}
+      onChange={(chosen) => {
+        setKnown([...known, ...chosen]);
+        const next = chosen.map((option) => option.value);
+        change(many ? listText(next) : (next[0] ?? ''));
+      }}
+    />
+  );
+}
+
 function Widget({
   field,
   value,
@@ -48,6 +78,9 @@ function Widget({
     change(event.target.value);
   };
   const { control } = field;
+  if (control === 'picker') {
+    return <PickerField {...shared} field={field} value={value} change={change} />;
+  }
   if (control === 'textarea') return <Textarea {...shared} value={value} onChange={onChange} />;
   if (control === 'checkbox') {
     return (

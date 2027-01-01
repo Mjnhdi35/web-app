@@ -102,11 +102,13 @@ export class Inserter {
 
   /**
    * Inserts level by level, because a nested record refers to the one around it.
-   * The records given come first and in their order.
+   * The records given come first and in their order; `parentId` is the one they all belong to.
    */
-  async insert(drafts: readonly Draft[]): Promise<Created[]> {
+  async insert(drafts: readonly Draft[], parentId?: RecordId): Promise<Created[]> {
     const created: Created[] = [];
-    let level: Pending[] = drafts.map((draft) => ({ draft }));
+    let level: Pending[] = drafts.map((draft) =>
+      parentId === undefined ? { draft } : { draft, parentId },
+    );
     while (level.length > 0) {
       const next: Pending[] = [];
       for (const records of Map.groupBy(level, (p) => p.draft.definition.name).values()) {

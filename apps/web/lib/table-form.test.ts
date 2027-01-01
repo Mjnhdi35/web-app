@@ -28,10 +28,10 @@ describe('the input of a relation field', () => {
     expect(field?.read?.('2')).toEqual({ ok: true, value: 2 });
   });
 
-  it('is a typed id when the list is cut short or missing', () => {
+  it('is searched when the list is cut short, and a typed id when there is none', () => {
     const [cut] = tableFields(book, { references: { shelf_id: { options, complete: false } } });
     const [none] = tableFields(book);
-    expect([cut?.control, none?.control]).toEqual(['number', 'number']);
+    expect([cut?.control, none?.control]).toEqual(['picker', 'number']);
   });
 
   it('is typed as text when the target is identified by UUIDs', () => {
