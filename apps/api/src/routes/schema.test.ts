@@ -148,11 +148,25 @@ describe.skipIf(url === undefined)('schema API', () => {
       [table('shelf'), added(text('a', { is_unique: true })), added(text('a'))],
       '2.column.name',
     ],
+    [
+      'a meaning that the type does not have',
+      [table('a', [text('b'), text('c', { meaning: 'money' })])],
+      '0.columns.1.meaning',
+    ],
     ['a wrong default', [table('shelf'), added(text('a', { default: 1 }))], '1.column.default'],
   ])('names the input of %s', async (_what, changes, path) => {
     await expect(call('/plan', { changes })).resolves.toMatchObject({
       status: 400,
       answer: { error: { fields: [{ path }] } },
+    });
+  });
+
+  it('keeps the meaning of a field and its rules', async () => {
+    const site = text('site', { meaning: 'link', format: 'url' });
+    const plan = await call('/plan', { changes: [table('shelf', [site])] });
+    await expect(call('/apply', { plan: plan.answer })).resolves.toMatchObject({ status: 200 });
+    await expect(call('/tables/shelf')).resolves.toMatchObject({
+      answer: { columns: [{ name: 'id' }, { meaning: 'link', format: 'url' }] },
     });
   });
 

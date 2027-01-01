@@ -20,12 +20,19 @@ const types: Readonly<Record<ColumnModel['type'], Schema>> = {
   json: {},
 };
 
+const formats: Readonly<Record<NonNullable<ColumnModel['format']>, Schema>> = {
+  email: { format: 'email' },
+  url: { format: 'uri' },
+  slug: { pattern: '^[a-z0-9]+(-[a-z0-9]+)*$' },
+  phone: { pattern: '^\\+?[0-9 ()-]{5,32}$' },
+  color: { pattern: '^#[0-9a-f]{6}$' },
+};
+
 function propertyOf(column: ColumnModel): Schema {
   const schema: Schema = {
     ...types[column.type],
     ...(column.length === null ? {} : { maxLength: column.length }),
-    ...(column.format === 'email' ? { format: 'email' } : {}),
-    ...(column.format === 'slug' ? { pattern: '^[a-z0-9]+(-[a-z0-9]+)*$' } : {}),
+    ...(column.format === undefined ? {} : formats[column.format]),
     ...(column.choices === undefined ? {} : { enum: column.choices }),
     ...(column.label === undefined ? {} : { title: column.label }),
     ...(column.description === undefined ? {} : { description: column.description }),

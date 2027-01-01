@@ -9,9 +9,9 @@ import type { SystemTables } from './site.ts';
 function optionsOf(column: ColumnModel) {
   const { length, precision, scale } = column;
   const { min = null, max = null, format = null, choices = null } = column;
-  const { label = null, widget = null, auto = null } = column;
+  const { label = null, widget = null, auto = null, meaning = null } = column;
   const sizes = { length, precision, scale, default: column.default };
-  const settings = { ...sizes, min, max, format, choices, label, widget, auto };
+  const settings = { ...sizes, min, max, format, choices, label, widget, auto, meaning };
   return Object.fromEntries(Object.entries(settings).filter(([, value]) => value !== null));
 }
 

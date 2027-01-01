@@ -6,6 +6,8 @@
 export type Control =
   | 'text'
   | 'email'
+  | 'url'
+  | 'tel'
   | 'password'
   | 'number'
   | 'textarea'

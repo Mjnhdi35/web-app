@@ -1,6 +1,6 @@
 # 0029. A column stores what it means
 
-- Status: Proposed
+- Status: Accepted. The owner, 2027-01-01: "Tôi muốn bạn làm hết plan của staff, sau đó báo cáo tôi" (I want you to do all of the staff's plan, then report to me); lot 4 of plan 0019 needs this decision
 - Date: 2027-01-01
 - Design: [0016](../design/0016-create-table-and-columns.md)
 

@@ -55,15 +55,15 @@ How to use it: a lot that touches a part reads its rows first, takes the ones th
 
 ## P. People and daily use
 
-| #   | Case                                                                      | State | What happens now                                                     | Direction                                          | Lot |
-| --- | ------------------------------------------------------------------------- | ----- | -------------------------------------------------------------------- | -------------------------------------------------- | --- |
-| P1  | A record is deleted by mistake                                            | Seen  | Gone, with everything that cascades                                  | Show what goes with it; a bin                      | 6   |
-| P2  | "Who changed this, and what was it before?"                               | Seen  | Only the history of the schema is kept                               | History of records                                 | 6   |
-| P3  | The last administrator loses the role                                     | Seen  | Nothing refuses it; the token of the environment still opens the API | Refuse it, counted in the same transaction         | 13  |
-| P4  | A forgotten password                                                      | Seen  | An administrator sets a new one                                      | A link by mail                                     | 13  |
-| P5  | A stranger locks somebody out by guessing                                 | Seen  | Ten wrong attempts lock the account for 15 minutes                   | Limit by address and account together              | 7   |
-| P6  | Text pasted from Word or a phone: invisible characters, two forms of "ế"  | Check | Two values that look alike may both be unique                        | One Unicode form when saving                       | 6   |
-| P7  | An import of ten thousand rows with one wrong value                       | Seen  | 1,000 records at once, all or none                                   | A file, a report per row                           | 12  |
-| P8  | Work without a connection, saved later                                    | Seen  | The save fails and the text stays in the form                        | Ids made on the device, a queue on the device      | 17  |
-| P9  | A name that a person wants is taken by the system or differs only in case | Done  | Refused at the input; a taken name comes with a free one             | `suggestName` and the screen of lot 3              | 3   |
-| P10 | A required column is added to a table with records                        | Seen  | Refused, with the reason                                             | Ask for the value of the old records on the screen | 4   |
+| #   | Case                                                                      | State | What happens now                                                     | Direction                                            | Lot |
+| --- | ------------------------------------------------------------------------- | ----- | -------------------------------------------------------------------- | ---------------------------------------------------- | --- |
+| P1  | A record is deleted by mistake                                            | Seen  | Gone, with everything that cascades                                  | Show what goes with it; a bin                        | 6   |
+| P2  | "Who changed this, and what was it before?"                               | Seen  | Only the history of the schema is kept                               | History of records                                   | 6   |
+| P3  | The last administrator loses the role                                     | Seen  | Nothing refuses it; the token of the environment still opens the API | Refuse it, counted in the same transaction           | 13  |
+| P4  | A forgotten password                                                      | Seen  | An administrator sets a new one                                      | A link by mail                                       | 13  |
+| P5  | A stranger locks somebody out by guessing                                 | Seen  | Ten wrong attempts lock the account for 15 minutes                   | Limit by address and account together                | 7   |
+| P6  | Text pasted from Word or a phone: invisible characters, two forms of "ế"  | Check | Two values that look alike may both be unique                        | One Unicode form when saving                         | 6   |
+| P7  | An import of ten thousand rows with one wrong value                       | Seen  | 1,000 records at once, all or none                                   | A file, a report per row                             | 12  |
+| P8  | Work without a connection, saved later                                    | Seen  | The save fails and the text stays in the form                        | Ids made on the device, a queue on the device        | 17  |
+| P9  | A name that a person wants is taken by the system or differs only in case | Done  | Refused at the input; a taken name comes with a free one             | `suggestName` and the screen of lot 3                | 3   |
+| P10 | A required column is added to a table with records                        | Done  | Refused, with the reason                                             | The form asks for a value, which old records get too | 4   |

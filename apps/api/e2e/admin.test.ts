@@ -373,13 +373,37 @@ describe.skipIf(url === undefined)('signing in to the admin', () => {
     expect(new URL(page.url()).pathname).toBe('/admin/model/the_mau');
     await sidebar().getByRole('link', { name: 'Thẻ màu' }).waitFor();
 
-    await form('New field').getByLabel('Field name').fill('label');
-    await form('New field').getByLabel('Type').selectOption('string');
-    await form('New field').getByLabel('May be empty').check();
-    await form('New field').getByRole('button', { name: 'Add field' }).click();
-    await cell('label').waitFor();
-
+    const add = async (kind: string, name: string) => {
+      await page.getByText(kind, { exact: true }).click();
+      await form('New field').getByLabel('Name', { exact: true }).fill(name);
+      await form('New field').getByRole('button', { name: 'Add to the list' }).click();
+    };
+    await add('Short text', 'Label');
+    await add('Money', 'Price');
+    await page.getByText('Choice', { exact: true }).click();
+    await form('New field').getByLabel('Choices').fill('new\nused');
+    await add('Choice', 'label');
+    // Two fields with one technical name: none is saved, and the second says why.
+    await page.getByRole('button', { name: 'Save 3 fields' }).click();
+    const waiting = page.getByRole('list', { name: 'Not saved yet' });
+    const refused = waiting.getByRole('listitem').filter({ hasText: 'the name already exists' });
+    await expect(refused.textContent()).resolves.toContain('Choice');
     const operator = createClient({ baseUrl: apiUrl, token: adminToken });
+    await expect(operator.schema.table('the_mau')).resolves.toMatchObject({
+      columns: { length: 5 },
+    });
+    await page.getByRole('button', { name: 'Change label', exact: true }).click();
+    await expect(form('New field').getByLabel('Choices').inputValue()).resolves.toBe('new\nused');
+    await form('New field').getByLabel('Name', { exact: true }).fill('State');
+    await form('New field').getByRole('button', { name: 'Add to the list' }).click();
+    await page.getByRole('button', { name: 'Save 3 fields' }).click();
+    await cell('State').waitFor();
+    await cell('Price').waitFor();
+    await cell('Label').waitFor();
+    await expect(operator.schema.table('the_mau')).resolves.toMatchObject({
+      displayColumn: 'label',
+    });
+
     await operator.records.create('the_mau', [{ label: 'green' }]);
     await page.getByRole('button', { name: 'Delete field label' }).click();
     await plan().getByText('loses data: 1 values').waitFor();
@@ -387,7 +411,7 @@ describe.skipIf(url === undefined)('signing in to the admin', () => {
     await expect(confirm.isDisabled()).resolves.toBe(true);
     await plan().getByLabel('I accept losing this data').check();
     await apply();
-    await cell('label').waitFor({ state: 'detached' });
+    await cell('Label').waitFor({ state: 'detached' });
     const table = await operator.schema.table('the_mau');
     expect(table.columns.map((column) => column.name)).not.toContain('label');
   });

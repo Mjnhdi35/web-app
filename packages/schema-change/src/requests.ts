@@ -1,6 +1,15 @@
 /** The changes a developer can ask for, checked once where they enter the core. */
 import { describeProblems, fits, outsideBounds, parse, ruleProblem, z } from '@web-app/validation';
-import { type Auto, autoValues, columnTypes, formats, idTypes, widgets } from '@web-app/validation';
+import {
+  type Auto,
+  autoValues,
+  columnTypes,
+  formats,
+  idTypes,
+  meanings,
+  meaningProblem,
+  widgets,
+} from '@web-app/validation';
 import { type ColumnModel, condition, name, SchemaError } from '@web-app/model';
 import { refusal } from './refusal.ts';
 
@@ -44,6 +53,7 @@ const columnSpec = z.strictObject({
   label: label.optional(),
   widget: widget.optional(),
   auto: z.enum(autoValues).optional(),
+  meaning: z.enum(meanings).optional(),
 });
 
 const onDelete = z.enum(['restrict', 'cascade', 'set_null']).default('restrict');
@@ -78,6 +88,7 @@ const requestedChange = z.discriminatedUnion('kind', [
     choices: choices.nullable().optional(),
     label: label.nullable().optional(),
     widget: widget.nullable().optional(),
+    meaning: z.enum(meanings).nullable().optional(),
   }),
   z.strictObject({
     kind: z.literal('add_constraint'),
@@ -237,6 +248,8 @@ export const namesRecords = (column: ColumnModel): boolean =>
 /** The settings of ADR 0021. */
 function checkContent(column: ColumnModel): void {
   const refuse: Refuse = (message, path) => refusal(column.name, message, path);
+  const unlike = meaningProblem(column);
+  if (unlike !== undefined) throw refuse(unlike, 'meaning');
   checkText(column, refuse);
   checkAutomatic(column, refuse);
   if (column.default !== null && ruleProblem(column, column.default) !== undefined) {
@@ -291,7 +304,7 @@ function checkBounds(column: ColumnModel): void {
   }
 }
 
-const settings = ['min', 'max', 'format', 'choices', 'label', 'widget'] as const;
+const settings = ['min', 'max', 'format', 'choices', 'label', 'widget', 'meaning'] as const;
 type Settings = Pick<ColumnModel, (typeof settings)[number]>;
 
 /** Left out keeps the old setting, null removes it. */
@@ -328,8 +341,8 @@ export function altered(
   change: Extract<Change, { kind: 'alter_column' }>,
 ): ColumnModel {
   const type = change.type ?? old.type;
-  const { min, max, format: f, choices: c, label: l, widget: w, ...rest } = old;
-  const kept = merged({}, { min, max, format: f, choices: c, label: l, widget: w });
+  const { min, max, format: f, choices: c, label: l, widget: w, meaning: m, ...rest } = old;
+  const kept = merged({}, { min, max, format: f, choices: c, label: l, widget: w, meaning: m });
   return checked({
     ...rest,
     ...merged(kept, change),

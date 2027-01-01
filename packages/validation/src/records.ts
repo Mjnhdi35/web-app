@@ -3,6 +3,7 @@
  * stays the model the database is made from; a test there holds the two equal. A column that
  * may be empty is also accepted when left out, as the records of that file are written.
  */
+import { meanings } from './column-meanings.ts';
 import * as z from 'zod';
 import { autoValues, columnTypes, formats, widgets } from './field-values.ts';
 
@@ -27,6 +28,7 @@ export const fieldOptions = z.strictObject({
   label: z.string().optional(),
   widget: z.enum(widgets).optional(),
   auto: z.enum(autoValues).optional(),
+  meaning: z.enum(meanings).optional(),
 });
 
 /** What identifies a record: a number the database counts up, or a UUID anyone can make. */

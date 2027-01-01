@@ -2,7 +2,7 @@
  * The answers of the API. Written here and not taken from the core, which a browser
  * build must not pull in; `apps/api/e2e/sdk.test.ts` compares them with the real API.
  */
-import { autoValues, columnTypes, formats, widgets, z } from '@web-app/validation';
+import { autoValues, columnTypes, formats, meanings, widgets, z } from '@web-app/validation';
 
 export const row = z.record(z.string(), z.unknown());
 export type Row = z.infer<typeof row>;
@@ -60,6 +60,7 @@ const field = z.object({
   label: z.string().optional(),
   widget: z.enum(widgets).optional(),
   auto: z.enum(autoValues).optional(),
+  meaning: z.enum(meanings).optional(),
   description: z.string().optional(),
 });
 export type Field = z.infer<typeof field>;

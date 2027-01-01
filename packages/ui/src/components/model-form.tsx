@@ -12,6 +12,8 @@ import type { Control, FormField } from '../lib/form-model.ts';
 
 const inputTypes: Partial<Record<Control, string>> = {
   email: 'email',
+  url: 'url',
+  tel: 'tel',
   password: 'password',
   date: 'date',
   datetime: 'datetime-local',

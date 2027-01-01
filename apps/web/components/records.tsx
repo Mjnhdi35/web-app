@@ -12,6 +12,7 @@ import { useReferences } from '../hooks/use-references';
 import { editableFields } from '../lib/fields';
 import { recordIdOf } from '../lib/record-id';
 import { textOf } from '../lib/table-form';
+import { FieldValue } from './field-value';
 import { RecordFilter, type Filter } from './record-filter';
 import { TableTabs } from './table-tabs';
 
@@ -51,7 +52,9 @@ export function Records({ definition }: { readonly definition: Definition }) {
         cell: (row: Readonly<Record<string, unknown>>) => {
           const value = row[field.name];
           const named = references[field.name]?.options.find((o) => o.value === String(value));
-          return named?.label ?? textOf(field, definition, value);
+          return (
+            named?.label ?? <FieldValue field={field} text={textOf(field, definition, value)} />
+          );
         },
       })),
     [definition, fields, references],

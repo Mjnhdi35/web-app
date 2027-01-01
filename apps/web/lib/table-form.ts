@@ -7,6 +7,8 @@ import { displayText, editableFields, inputKind, readInput, type InputKind } fro
 const controls: Readonly<Record<InputKind, Control>> = {
   text: 'text',
   email: 'email',
+  url: 'url',
+  tel: 'tel',
   select: 'select',
   time: 'time',
   textarea: 'textarea',

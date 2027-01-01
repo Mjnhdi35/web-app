@@ -9,6 +9,7 @@ import {
   type Auto,
   type ColumnType,
   type Format,
+  type Meaning,
   type Widget,
 } from '@web-app/validation';
 import type { Filter } from './filter.ts';
@@ -41,6 +42,8 @@ export interface ColumnModel {
   /** How a form asks for the text. */
   readonly widget?: Widget;
   readonly auto?: Auto;
+  /** What it is to people (ADR 0029). */
+  readonly meaning?: Meaning;
   /** Made by a migration, so it changes only through one. */
   readonly is_system?: boolean;
   readonly description?: string;

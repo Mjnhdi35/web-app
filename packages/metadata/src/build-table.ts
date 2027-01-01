@@ -119,7 +119,7 @@ function columnOf(own: SysField): ColumnModel {
   // eslint-disable-next-line @typescript-eslint/consistent-type-assertions -- the schema checked each key; this drops the absent ones from the type
   const extras = Object.fromEntries(Object.entries(others)) as Pick<
     ColumnModel,
-    'min' | 'max' | 'format' | 'choices' | 'label' | 'widget' | 'auto'
+    'min' | 'max' | 'format' | 'choices' | 'label' | 'widget' | 'auto' | 'meaning'
   >;
   return {
     ...extras,
