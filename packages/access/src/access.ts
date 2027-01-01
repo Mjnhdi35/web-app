@@ -18,6 +18,12 @@ export type Access = (table: TableDefinition, action: Action) => Promise<Grant>;
 /** The administrator's access. */
 export const everything: Access = () => Promise.resolve({ filter: undefined, fields: undefined });
 
+/** Only the administrator learns that a table is missing; for others it is one not granted. */
+export const missingTable = (name: string, wanted: Action, access: Access): SchemaError =>
+  access === everything
+    ? new SchemaError(`${name}: no table with that name`, 'not_found')
+    : new SchemaError(`${name}: ${wanted} is not granted`, 'forbidden');
+
 /** The table without the columns the grant leaves out. */
 export function narrowed(table: TableDefinition, { fields }: Grant): TableDefinition {
   if (fields === undefined) return table;

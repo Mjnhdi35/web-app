@@ -87,11 +87,20 @@ export class AuthService {
     const expiresAt = new Date(now.getTime() + this.#sessionDays * DAY_MS).toISOString();
     const users = await this.#tableOf(USERS);
     const sessions = await this.#tableOf(SESSIONS);
-    await this.#adapter.writeRecords(async (writer) => {
-      await writer.update(users, equals('id', id), {
+    // The password or the user may have changed while the password was being compared.
+    const asCompared: Filter = {
+      and: [
+        equals('id', id),
+        equals('password_hash', user.password_hash),
+        equals('is_disabled', false),
+      ],
+    };
+    const opened = await this.#adapter.writeRecords(async (writer) => {
+      const same = await writer.update(users, asCompared, {
         failed_sign_ins: 0,
         locked_until: null,
       } satisfies Partial<SysUser>);
+      if (same.length === 0) return false;
       const expired: Filter = { column: 'expires_at', op: 'lte', value: now.toISOString() };
       await writer.delete(sessions, { and: [equals('user_id', id), expired] });
       await writer.insert(sessions, {
@@ -99,8 +108,9 @@ export class AuthService {
         token_digest: digestOf(token),
         expires_at: expiresAt,
       } satisfies Omit<SysSession, 'id'>);
+      return true;
     });
-    return { token, expiresAt };
+    return opened ? { token, expiresAt } : undefined;
   }
 
   /** Whose session or machine token this is; undefined when it opens nothing. */

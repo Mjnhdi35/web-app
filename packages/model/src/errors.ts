@@ -7,6 +7,9 @@ export type AdapterErrorKind =
   | 'name_taken'
   | 'busy'
   | 'unavailable'
+  | 'timeout'
+  /** Two transactions met; the same work may pass when it is run again. */
+  | 'collision'
   | 'other';
 
 /** A database failure without driver text, which may repeat record values (ADR 0005). */

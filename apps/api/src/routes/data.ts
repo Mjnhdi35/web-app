@@ -1,12 +1,13 @@
 import { SchemaError, ValidationError } from '@web-app/model';
 import type { RecordId } from '@web-app/database';
 import type { Caller } from '@web-app/access';
-import type { Target } from '@web-app/records';
+import type { Page, Target } from '@web-app/records';
 import { Router } from 'express';
 import { check, z } from '@web-app/validation';
 import { callerOf } from './auth.ts';
 import { bodyOf } from '../http/body.ts';
 import { recordIdOf } from '../http/id.ts';
+import { afterText } from '../http/query.ts';
 import type { Services } from '../services.ts';
 
 const createBody = z.strictObject({ records: z.array(z.unknown()) });
@@ -16,6 +17,7 @@ const object = z.record(z.string(), z.unknown());
 const page = z.strictObject({
   limit: z.coerce.number().optional(),
   offset: z.coerce.number().optional(),
+  after: afterText,
   total: z.enum(['true', 'false']).optional(),
 });
 
@@ -26,26 +28,28 @@ function targetOf(body: unknown): Target {
   return target as Target;
 }
 
+const answerOf = ({ records, total, next }: Page) => ({ data: records, total, next });
+
 export function dataRoutes({ records }: Services): Router {
   const router = Router();
 
   router.get('/:table', async (request, response) => {
     const query = check(page, request.query);
     if (!query.ok) {
-      throw new ValidationError([], 'the query takes limit, offset and total=true only');
+      throw new ValidationError([], 'the query takes limit, offset, after and total=true only');
     }
     const found = await records.page(callerOf(response), request.params.table, {
       ...query.value,
       total: query.value.total === 'true',
     });
-    response.json({ data: found.records, total: found.total });
+    response.json(answerOf(found));
   });
 
   // A query has a body, so it is sent with POST.
   router.post('/:table/query', async (request, response) => {
     const query = bodyOf(object, request.body, 'a query object');
     const found = await records.page(callerOf(response), request.params.table, query);
-    response.json({ data: found.records, total: found.total });
+    response.json(answerOf(found));
   });
 
   router.post('/:table', async (request, response) => {

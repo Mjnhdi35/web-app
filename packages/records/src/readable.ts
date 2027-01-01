@@ -4,12 +4,11 @@ import {
   type Condition,
   namesOf,
   type RelationModel,
-  SchemaError,
   type TableDefinition,
   ValidationError,
 } from '@web-app/model';
 import type { DefinitionCache } from '@web-app/metadata';
-import { type Access, narrowed, withoutSecrets } from '@web-app/access';
+import { type Access, missingTable, narrowed, withoutSecrets } from '@web-app/access';
 
 /** How many relations a filter or an include may follow, one inside the other. */
 export const MAX_RELATION_DEPTH = 3;
@@ -30,7 +29,7 @@ export const lookFor =
   async (name) => {
     const definition = await definitions.get(name);
     if (definition === undefined) {
-      throw new SchemaError(`${name}: no table with that name`, 'not_found');
+      throw missingTable(name, 'read', access);
     }
     const grant = await access(definition, 'read');
     return { table: narrowed(withoutSecrets(definition), grant), filter: grant.filter };

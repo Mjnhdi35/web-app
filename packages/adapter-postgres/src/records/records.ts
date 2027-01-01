@@ -1,4 +1,10 @@
-import { AdapterError, type Filter, type Row, type TableDefinition } from '@web-app/model';
+import {
+  AdapterError,
+  type AdapterErrorKind,
+  type Filter,
+  type Row,
+  type TableDefinition,
+} from '@web-app/model';
 import type { RecordId, RecordReader, RecordWriter } from '@web-app/database';
 import type { Knex } from 'knex';
 import { toDriver } from '../schema/create-tables.ts';
@@ -8,6 +14,9 @@ import { applyCondition } from './where.ts';
 
 /** The most parameters one statement of the PostgreSQL protocol carries. */
 const MAX_PARAMETERS = 65_535;
+
+/** No row is to blame for these, so looking for it would only repeat them. */
+const notByValues = new Set<AdapterErrorKind>(['collision', 'timeout', 'unavailable']);
 
 const atRow = (error: unknown, row: number): unknown =>
   error instanceof AdapterError
@@ -65,7 +74,7 @@ export function recordWriter(db: Knex): RecordWriter {
           ),
         );
       } catch (error) {
-        if (!(error instanceof AdapterError)) throw error;
+        if (!(error instanceof AdapterError) || notByValues.has(error.kind)) throw error;
       }
     }
     // One by one, which finds the refused row: the statement above does not name it.

@@ -10,7 +10,7 @@ import {
 } from '@web-app/model';
 import type { Adapter, RecordId, RecordWriter } from '@web-app/database';
 import type { DefinitionCache } from '@web-app/metadata';
-import type { Access } from '@web-app/access';
+import { type Access, type Action, missingTable } from '@web-app/access';
 import { draftRecords, forbidden } from './drafts.ts';
 import type { WriteHooks } from './hooks.ts';
 import { automatic, Inserter, replaced, type Created } from './inserts.ts';
@@ -70,23 +70,23 @@ async function requireAllowed(writer: RecordWriter, created: readonly Created[])
   }
 }
 
+type DefinitionOf = (table: string, access: Access, wanted: Action) => Promise<TableDefinition>;
+
 export function createWriter(
   adapter: Adapter,
   definitions: DefinitionCache,
   hooks: WriteHooks = {},
 ): Writer {
-  const definitionOf = async (table: string): Promise<TableDefinition> => {
+  const definitionOf: DefinitionOf = async (table, access, wanted) => {
     if (table.startsWith('sys_')) throw new SchemaError(`${table}: system tables are not written`);
     const definition = await definitions.get(table);
-    if (definition === undefined) {
-      throw new SchemaError(`${table}: no table with that name`, 'not_found');
-    }
+    if (definition === undefined) throw missingTable(table, wanted, access);
     return definition;
   };
   return {
     async create(table, records, access, actor = null) {
-      const definition = await definitionOf(table);
-      const drafts = await draftRecords(definition, records, definitionOf, access);
+      const nested = (name: string) => definitionOf(name, access, 'create');
+      const drafts = await draftRecords(await nested(table), records, nested, access);
       return adapter.writeRecords(async (writer) => {
         const stamp = { actor, now: new Date().toISOString() };
         const created = await new Inserter(writer, hooks, stamp).insert(drafts);
@@ -99,7 +99,7 @@ export function createWriter(
       updateRecords({ adapter, definitionOf, hooks }, { table, target, input, access, actor }),
 
     async delete(table, target, access) {
-      const definition = await definitionOf(table);
+      const definition = await definitionOf(table, access, 'delete');
       const grant = await access(definition, 'delete');
       const filter = await targeted(definition, target, grant, access);
       return adapter.writeRecords(async (writer) => {
@@ -119,7 +119,7 @@ export function createWriter(
 
 interface Parts {
   readonly adapter: Adapter;
-  readonly definitionOf: (table: string) => Promise<TableDefinition>;
+  readonly definitionOf: DefinitionOf;
   readonly hooks: WriteHooks;
 }
 
@@ -135,7 +135,7 @@ async function updateRecords(
   { adapter, definitionOf, hooks }: Parts,
   { table, target, input, access, actor }: Update,
 ): Promise<RecordId[]> {
-  const definition = await definitionOf(table);
+  const definition = await definitionOf(table, access, 'update');
   const grant = await access(definition, 'update');
   const { expected, ...wanted } = target;
   const { readable, held } =

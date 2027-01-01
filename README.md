@@ -66,6 +66,8 @@ A change to `/schema/plan` can give a table or column a `description` (changed l
 
 A query to `POST /data/:table/query` filters with `eq`, `ne`, `gt`, `gte`, `lt`, `lte`, `in` and `is_null`, combined with `and`, `or` and `not`. On a `string` or `text` field it also takes `contains`, `starts_with` and `ends_with`, which ignore case and read `%` and `_` as ordinary characters; filters of permissions and of bulk updates and deletes do not take these three. `"total": true`, or `?total=true` on `GET /data/:table`, adds `total`: how many records match on all pages, among those the caller may read. It costs a second read.
 
+`"after": null`, or `?after=`, asks for pages by the last record instead of `offset`: the answer then holds `next`, to be sent as `after` for the next page with the same `sort`, and `null` on the last one. No record is repeated or skipped while others add and delete, and a deep page is as fast as the first one when an index serves the order and its first field is required. Endpoints take it too.
+
 ```json
 { "filter": { "column": "title", "op": "contains", "value": "tea" }, "limit": 20, "total": true }
 ```
@@ -99,6 +101,8 @@ A new table has its `/data` endpoints at once. System tables (`sys_*`) can be re
 | `POST /auth/sign-in`     | Answers a session token; 10 failures lock for 15 minutes      | Anyone        |
 | `GET /auth/me`           | Reads the own record                                          | A user        |
 | `POST /auth/sign-out`    | Ends the session                                              | A user        |
+
+While the database is away, out of connections or too slow, the answer is 503. `DATABASE_POOL` is the most connections one process opens (10) and `DATABASE_TIMEOUT` the seconds a statement may take (15); a schema change has no limit.
 
 A signed-in user can do nothing else until a role grants it or makes them an administrator. A session lasts `SESSION_DAYS` days, 7 by default.
 

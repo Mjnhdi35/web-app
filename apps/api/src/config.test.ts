@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { readAutoMigrate, readConfig, readCorsOrigins } from './config.ts';
+import { readAutoMigrate, readConfig, readCorsOrigins, readDatabaseLimits } from './config.ts';
 
 const ADMIN_TOKEN = 'a'.repeat(32);
 
@@ -18,6 +18,20 @@ describe('readConfig', () => {
 
   it.each([undefined, '', 'short', `${'a'.repeat(31)} `])('rejects ADMIN_TOKEN=%j', (value) => {
     expect(() => readConfig({ ADMIN_TOKEN: value })).toThrow('ADMIN_TOKEN');
+  });
+});
+
+describe('readDatabaseLimits', () => {
+  it('has safe values when nothing is set, and takes others', () => {
+    expect(readDatabaseLimits({})).toEqual({ pool: 10, statementSeconds: 15 });
+    expect(readDatabaseLimits({ DATABASE_POOL: '3', DATABASE_TIMEOUT: '60' })).toEqual({
+      pool: 3,
+      statementSeconds: 60,
+    });
+  });
+
+  it.each(['DATABASE_POOL', 'DATABASE_TIMEOUT'])('refuses %s=0', (name) => {
+    expect(() => readDatabaseLimits({ [name]: '0' })).toThrow(name);
   });
 });
 

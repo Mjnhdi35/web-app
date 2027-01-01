@@ -117,15 +117,19 @@ export class UsersModel extends ModelService {
     const tokens = await this.#tableOf(TOKENS);
     const token = newToken();
     const expiresAt = given.expiresAt ?? null;
-    const id = await this.#adapter.writeRecords((writer) =>
-      writer.insert(tokens, {
+    const enabled = { and: [equals('id', userId), equals('is_disabled', false)] };
+    const id = await this.#adapter.writeRecords(async (writer) => {
+      // A write that changes nothing holds the user, so that one being disabled gets no token.
+      const held = await writer.update(users, enabled, { is_disabled: false });
+      if (held.length === 0) throw new SchemaError('the user is disabled', 'conflict');
+      return writer.insert(tokens, {
         user_id: userId,
         name: given.name,
         token_digest: digestOf(token),
         expires_at: expiresAt,
         ...createdNow(),
-      } satisfies Omit<SysApiToken, 'id'>),
-    );
+      } satisfies Omit<SysApiToken, 'id'>);
+    });
     return { id, token, expiresAt };
   }
 

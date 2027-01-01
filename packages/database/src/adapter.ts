@@ -68,6 +68,7 @@ export interface SchemaWriter extends SchemaReader {
 export interface Selection {
   readonly columns: readonly string[];
   readonly condition?: Condition | undefined;
+  /** An empty value counts as the greatest: last when ascending, first when descending. */
   readonly sort: readonly { readonly column: string; readonly descending: boolean }[];
   readonly limit: number;
   readonly offset: number;

@@ -7,6 +7,7 @@ export {
   type Caller,
   type Grant,
   isAdministrator,
+  missingTable,
   narrowed,
   type Principal,
   requireAdministrator,

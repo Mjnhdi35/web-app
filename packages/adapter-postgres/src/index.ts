@@ -8,6 +8,7 @@ import type {
 } from '@web-app/database';
 import knex, { type Knex } from 'knex';
 import { toAdapterError } from './errors.ts';
+import { transactionsOf } from './transactions.ts';
 import { loadTable, tableVersion } from './schema/load-table.ts';
 import { migrate, pendingMigrations } from './migrate/migrate.ts';
 import { recordReader, recordWriter } from './records/records.ts';
@@ -22,27 +23,25 @@ const LOCK = `select pg_try_advisory_xact_lock(hashtext('web-app schema change')
  */
 const MIGRATION_LOCK = `select pg_advisory_xact_lock(hashtext('web-app migration'))`;
 
+/** For work that may rightly take long: a large table that is rewritten or checked. */
+const NO_TIME_LIMIT = 'set local statement_timeout = 0';
+
+/** A connection that is not free, or not made, after this time is given up. */
+const CONNECTION_WAIT_MS = 5000;
+
 /** The adapter over an existing Knex connection or transaction. */
 export function adapterFor(db: Knex): Adapter {
   const snapshot: Knex.TransactionConfig = db.isTransaction
     ? {}
     : { isolationLevel: 'repeatable read', readOnly: true };
 
-  const run = async <T>(
-    work: (trx: Knex.Transaction) => Promise<T>,
-    config: Knex.TransactionConfig = {},
-  ): Promise<T> => {
-    try {
-      return await db.transaction(work, config);
-    } catch (error) {
-      throw toAdapterError(error);
-    }
-  };
+  const { run, repeated } = transactionsOf(db);
 
   return {
     capabilities: { transactions: true, transactionalSchemaChanges: true, joins: true },
     migrate: () =>
       db.transaction(async (trx) => {
+        await trx.raw(NO_TIME_LIMIT);
         await trx.raw(MIGRATION_LOCK);
         return migrate(trx);
       }),
@@ -76,16 +75,38 @@ export function adapterFor(db: Knex): Adapter {
         if (answer.rows[0]?.taken !== true) {
           throw new AdapterError('busy', 'another schema change is running');
         }
+        await trx.raw(NO_TIME_LIMIT);
         return work(schemaWriter(trx));
       }),
     readRecords: <T>(work: (reader: RecordReader) => Promise<T>) =>
       run((trx) => work(recordReader(trx)), snapshot),
     writeRecords: <T>(work: (writer: RecordWriter) => Promise<T>) =>
-      run((trx) => work(recordWriter(trx))),
+      repeated((trx) => work(recordWriter(trx))),
     close: () => db.destroy(),
   };
 }
 
-export function createPostgresAdapter(url: string): Adapter {
-  return adapterFor(knex({ client: 'pg', connection: url }));
+export interface ConnectionOptions {
+  /** The most connections this process opens. */
+  readonly pool?: number;
+  /** After this time a statement is stopped, except in a schema change. */
+  readonly statementSeconds?: number;
+}
+
+export function createPostgresAdapter(
+  url: string,
+  { pool = 10, statementSeconds = 15 }: ConnectionOptions = {},
+): Adapter {
+  return adapterFor(
+    knex({
+      client: 'pg',
+      connection: {
+        connectionString: url,
+        statement_timeout: statementSeconds * 1000,
+        connectionTimeoutMillis: CONNECTION_WAIT_MS,
+      },
+      pool: { min: 0, max: pool },
+      acquireConnectionTimeout: CONNECTION_WAIT_MS,
+    }),
+  );
 }

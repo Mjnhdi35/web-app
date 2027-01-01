@@ -45,7 +45,7 @@ import {
   isAdministrator,
   requireAdministrator,
 } from '@web-app/access';
-import { type ModelDependencies, type ModelService, Registry } from '@web-app/records';
+import { type ModelDependencies, type ModelService, type Page, Registry } from '@web-app/records';
 
 export { endpointMethods };
 export type EndpointMethod = (typeof endpointMethods)[number];
@@ -90,7 +90,7 @@ export interface PublishedEndpoint {
 /** What one request to an endpoint may do, decided before its body is read. */
 export interface Call {
   /** `limit` and `offset`, checked here. */
-  list(query: unknown): Promise<Row[]>;
+  list(query: unknown): Promise<Page>;
   get(id: RecordId): Promise<Row>;
   create(record: unknown): Promise<RecordId>;
   update(id: RecordId, values: unknown): Promise<void>;
@@ -400,7 +400,7 @@ export class EndpointService {
       table,
     });
     return {
-      list: (query) => model.list(caller, query),
+      list: (query) => model.page(caller, query),
       get: (id) => model.get(caller, id),
       create: async (record) => {
         const [id] = await model.create(caller, [record]);

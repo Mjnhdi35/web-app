@@ -7,7 +7,11 @@ import { autoValues, columnTypes, formats, widgets, z } from '@web-app/validatio
 export const row = z.record(z.string(), z.unknown());
 export type Row = z.infer<typeof row>;
 
-export const page = z.object({ data: z.array(row), total: z.number().optional() });
+export const page = z.object({
+  data: z.array(row),
+  total: z.number().optional(),
+  next: z.string().nullable().optional(),
+});
 export type Page = z.infer<typeof page>;
 
 export const rows = z.object({ data: z.array(row) });

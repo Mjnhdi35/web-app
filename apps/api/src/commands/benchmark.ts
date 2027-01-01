@@ -51,7 +51,25 @@ try {
   const seconds = ((performance.now() - filling) / 1000).toFixed(1);
   console.log(`${String(rows)} records written in ${seconds} s`);
 
+  // A key names a place in an order and knows nothing of the filter that found it.
+  const lateKey = async (column: string, from: number) => {
+    const { next } = await services.records.page(administrator, 'item', {
+      filter: { column, op: 'gte', value: from },
+      sort: [{ field: column }],
+      limit: 1,
+      after: null,
+    });
+    return next;
+  };
+  const lateId = await lateKey('id', Math.max(1, rows - 200));
+  const lateGroup = await lateKey('group_id', Math.min(GROUPS, rows) - 1);
+
   const reads: [string, (run: number) => object][] = [
+    ['one of the last pages', () => ({ after: lateId, sort: [{ field: 'id' }] })],
+    [
+      'one of the last pages sorted by an indexed field',
+      () => ({ after: lateGroup, sort: [{ field: 'group_id' }] }),
+    ],
     ['page sorted by an indexed field', () => ({ sort: [{ field: 'group_id' }] })],
     [
       'page filtered by an indexed field',

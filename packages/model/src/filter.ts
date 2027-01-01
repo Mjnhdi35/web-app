@@ -171,7 +171,7 @@ export function matches(filter: Filter, record: Readonly<Record<string, unknown>
   });
 }
 
-export const equals = (column: string, value: number | string): Filter => ({
+export const equals = (column: string, value: Scalar): Filter => ({
   column,
   op: 'eq',
   value,

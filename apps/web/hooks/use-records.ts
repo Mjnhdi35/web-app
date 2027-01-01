@@ -1,3 +1,4 @@
+import type { Page } from '@web-app/sdk';
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { api } from '../lib/client';
 
@@ -14,16 +15,22 @@ export interface RecordsView {
 export function useRecords(table: string, view: RecordsView, onProblem: (message: string) => void) {
   const cache = useQueryClient();
   const { page, pageSize, sort, descending, filter } = view;
+  const keyOf = (number: number) => ['records', table, number, sort, descending, filter];
   const found = useQuery({
-    queryKey: ['records', table, page, sort, descending, filter],
-    queryFn: () =>
-      api.records.query(table, {
+    queryKey: keyOf(page),
+    queryFn: () => {
+      // The page before names where this one starts; an address opened in the middle has none.
+      const next = page === 1 ? null : cache.getQueryData<Page>(keyOf(page - 1))?.next;
+      return api.records.query(table, {
         sort: [{ field: sort, descending }],
         limit: pageSize,
-        offset: (page - 1) * pageSize,
         total: true,
+        ...(page > 1 && typeof next !== 'string'
+          ? { offset: (page - 1) * pageSize }
+          : { after: next }),
         ...(filter === undefined ? {} : { filter }),
-      }),
+      });
+    },
     placeholderData: keepPreviousData,
   });
   const remove = useMutation({

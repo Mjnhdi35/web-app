@@ -50,12 +50,16 @@ function objectOf(columns: readonly ColumnModel[], required: readonly string[] =
 
 const content = (schema: Schema) => ({ content: { 'application/json': { schema } } });
 const answer = (description: string, schema: Schema) => ({ description, ...content(schema) });
-const pageParameters = ['limit', 'offset'].map((name) => ({
-  name,
-  in: 'query',
-  required: false,
-  schema: { type: 'integer', minimum: name === 'limit' ? 1 : 0 },
-}));
+const pageParameters = [
+  { name: 'limit', schema: { type: 'integer', minimum: 1 } },
+  { name: 'offset', schema: { type: 'integer', minimum: 0 } },
+  {
+    name: 'after',
+    description: 'Empty for the first page, then the `next` of the page before; not with offset',
+    allowEmptyValue: true,
+    schema: { type: 'string' },
+  },
+].map((parameter) => ({ ...parameter, in: 'query', required: false }));
 
 interface Operations {
   readonly list?: Schema;
@@ -79,7 +83,10 @@ function operationsOf(name: string, published: Published): Operations {
     case 'get': {
       const records = {
         type: 'object',
-        properties: { data: { type: 'array', items: objectOf(columns) } },
+        properties: {
+          data: { type: 'array', items: objectOf(columns) },
+          next: { type: ['string', 'null'] },
+        },
         required: ['data'],
       };
       const list = {

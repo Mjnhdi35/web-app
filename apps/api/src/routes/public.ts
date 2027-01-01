@@ -8,11 +8,13 @@ import type { Identify } from '../http/auth.ts';
 import { refuseBadInput } from '../http/body.ts';
 import { sendError } from '../http/errors.ts';
 import { recordIdOf } from '../http/id.ts';
+import { afterText } from '../http/query.ts';
 import { openApiOf } from '../openapi.ts';
 
 const page = z.strictObject({
   limit: z.coerce.number().optional(),
   offset: z.coerce.number().optional(),
+  after: afterText,
 });
 const json = express.json({ limit: '1mb' });
 
@@ -26,8 +28,8 @@ function doorOf(endpoints: EndpointService, identify: Identify) {
       sendError(response, 401);
       return 'answered';
     }
-    // What depends on who asks is not kept for others (FN3).
-    if (caller !== undefined) response.set('cache-control', 'no-store');
+    // Only what does not depend on who asks may be kept for others (FN3).
+    if (caller === undefined) response.removeHeader('cache-control');
     return caller ?? anonymous;
   };
 
@@ -78,8 +80,9 @@ export function publicRoutes(endpoints: EndpointService, identify: Identify): Ro
     const call = await open(request, response, 'get');
     if (call === undefined) return;
     const query = check(page, request.query);
-    if (!query.ok) throw new ValidationError([], 'the query takes limit and offset only');
-    response.json({ data: await call.list(query.value) });
+    if (!query.ok) throw new ValidationError([], 'the query takes limit, offset and after only');
+    const { records, next } = await call.list(query.value);
+    response.json({ data: records, next });
   });
 
   router.get('/api/:name/:id', async (request, response) => {

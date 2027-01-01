@@ -31,6 +31,11 @@ export function createApp(
   const app = express();
   app.disable('x-powered-by');
   app.use(logRequests(log));
+  app.use((_request, response, next) => {
+    // Answers depend on who asks and hold what people typed.
+    response.set({ 'cache-control': 'no-store', 'x-content-type-options': 'nosniff' });
+    next();
+  });
   app.use(cors(corsOrigins));
   app.get('/health', (_request, response) => {
     response.json({ status: 'ok' });

@@ -4,6 +4,7 @@ import {
   readAutoMigrate,
   readConfig,
   readCorsOrigins,
+  readDatabaseLimits,
   readDatabaseUrl,
   readSessionDays,
 } from './config.ts';
@@ -17,7 +18,10 @@ const SIGNALS = ['SIGTERM', 'SIGINT'] as const;
 
 const { port, adminToken } = readConfig(process.env);
 
-const adapter = createPostgresAdapter(readDatabaseUrl(process.env));
+const adapter = createPostgresAdapter(
+  readDatabaseUrl(process.env),
+  readDatabaseLimits(process.env),
+);
 const services = createServices(adapter, {
   sessionDays: readSessionDays(process.env),
   autoMigrate: readAutoMigrate(process.env),
