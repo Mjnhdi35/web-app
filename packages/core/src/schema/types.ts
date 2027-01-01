@@ -89,6 +89,8 @@ export interface ColumnModel {
   /** Made by a migration, so it changes only through one. */
   readonly is_system?: boolean;
   readonly description?: string;
+  /** The values of the columns a developer added to `sys_fields`. */
+  readonly extra?: Row;
 }
 
 export type OnDelete = (typeof onDeleteActions)[number];
@@ -146,6 +148,8 @@ export interface TableDefinition {
   readonly constraints: readonly ConstraintModel[];
   readonly indexes: readonly IndexModel[];
   readonly relations: readonly RelationModel[];
+  /** The values of the columns a developer added to `sys_tables`. */
+  readonly extra?: Row;
 }
 
 export interface TableModel extends TableDefinition {
@@ -188,6 +192,12 @@ const indexFieldRecord = sysIndexField.pick({
   descending: true,
 });
 const checkRecord = sysCheck.pick({ id: true, condition: true });
+
+/** The values of a record that its schema does not know. */
+function extraOf(schema: { readonly shape: object }, record: Row): { extra?: Row } {
+  const extra = Object.entries(record).filter(([key]) => !Object.hasOwn(schema.shape, key));
+  return extra.length === 0 ? {} : { extra: Object.fromEntries(extra) };
+}
 
 /** Parses, or throws an error that names what was wrong and where. */
 function parse<T>(schema: z.ZodType<T>, value: unknown, where: string): T {
@@ -245,6 +255,7 @@ export function buildTable(source: TableRecords): TableDefinition {
       ...(own.is_hidden ? { is_hidden: true } : {}),
       ...(own.is_system ? { is_system: true } : {}),
       ...described(own.description),
+      ...extraOf(sysField, own),
     };
   });
 
@@ -356,7 +367,14 @@ export function buildTable(source: TableRecords): TableDefinition {
     });
   }
 
-  return { name, columns: [idColumn, ...columns], constraints, indexes, relations };
+  return {
+    name,
+    columns: [idColumn, ...columns],
+    constraints,
+    indexes,
+    relations,
+    ...extraOf(sysTable, source.table),
+  };
 }
 
 /** The shape a record of this table must have: its columns and nothing else. */

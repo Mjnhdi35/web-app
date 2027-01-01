@@ -35,7 +35,8 @@ export const stepCosts = ['instant', 'scan', 'rewrite'] as const;
 export const permissionActions = ['read', 'create', 'update', 'delete'] as const;
 export const endpointMethods = ['get', 'post', 'patch', 'delete'] as const;
 
-export const sysTable = z.object({
+// A developer may add columns to the two, so other keys are kept.
+const tableRecord = z.object({
   id,
   name: recordName,
   description: text.nullish(),
@@ -47,7 +48,9 @@ export const sysTable = z.object({
   display_field_id: id.nullish(),
 });
 
-export const sysField = z.object({
+export const sysTable = tableRecord.loose();
+
+const fieldRecord = z.object({
   id,
   table_id: id,
   name: recordName,
@@ -61,6 +64,8 @@ export const sysField = z.object({
   description: text.nullish(),
   options: fieldOptions,
 });
+
+export const sysField = fieldRecord.loose();
 
 export const sysRelation = z.object({
   id,
@@ -200,8 +205,9 @@ export const systemRecords = {
   sys_endpoint_roles: sysEndpointRole,
 } as const;
 
-export type SysTable = z.output<typeof sysTable>;
-export type SysField = z.output<typeof sysField>;
+// The columns every database has, without those a developer added.
+export type SysTable = z.output<typeof tableRecord>;
+export type SysField = z.output<typeof fieldRecord>;
 export type SysRelation = z.output<typeof sysRelation>;
 export type SysManyToMany = z.output<typeof sysManyToMany>;
 export type SysIndex = z.output<typeof sysIndex>;

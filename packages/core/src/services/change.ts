@@ -6,7 +6,7 @@ import { AdapterError, SchemaError } from '../errors.ts';
 import { buildPlan, readVersion, type Plan } from '../changes/planner.ts';
 import type { DefinitionCache } from '../schema/cache.ts';
 import { listRows, readRows, systemTable } from '../schema/system-records.ts';
-import { CHANGE_STEPS, CHANGES, type Row } from '../schema/types.ts';
+import { CHANGE_STEPS, CHANGES, FIELDS, TABLES, type Row } from '../schema/types.ts';
 import { USERS } from '../security/identity.ts';
 import { requireAdministrator, type Caller } from '../security/access.ts';
 
@@ -21,15 +21,21 @@ export interface ApplyOptions {
   readonly actorId?: number;
 }
 
-/** Every table whose records a plan may count or alter. */
+/** The system tables a plan may alter; their records are counted and converted like any other. */
+const lockable = new Set([USERS, TABLES, FIELDS]);
+
 function tablesOf(changes: readonly Change[]): string[] {
   const names = changes.flatMap((change) => [
     change.table,
     ...(change.kind === 'add_relation' ? [change.target] : []),
     ...(change.kind === 'add_many_to_many' ? [change.through] : []),
   ]);
-  // One order for everyone, so two lockers cannot wait for each other.
-  return [...new Set(names)].filter((name) => name === USERS || !name.startsWith('sys_')).sort();
+  // One order for everyone, so two lockers cannot wait for each other. A reader of a definition
+  // reads sys_tables before sys_fields, so they are locked in that order.
+  const order = (name: string) => [TABLES, FIELDS, name].indexOf(name);
+  return [...new Set(names)]
+    .filter((name) => lockable.has(name) || !name.startsWith('sys_'))
+    .sort((a, b) => order(a) - order(b) || (a < b ? -1 : 1));
 }
 
 export class ChangeService {
@@ -77,11 +83,15 @@ export class ChangeService {
         if (checked.destructive && !confirmDataLoss) {
           throw new SchemaError('this change loses data; confirm it to apply', 'conflict');
         }
-        const system = await systemTables(writer);
+        let system = await systemTables(writer);
         const touched = new Set<number>();
         for (const [index, change] of changes.entries()) {
           running = index;
           for (const id of await runStep(writer, system, change)) touched.add(id);
+          // The later steps write the records with the columns these tables have now.
+          if (change.table === TABLES || change.table === FIELDS) {
+            system = await systemTables(writer);
+          }
         }
         await raiseVersions(writer, system, touched);
         const id = await record(writer, system, { plan: checked, actorId: actor, startedAt });

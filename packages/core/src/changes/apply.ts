@@ -294,7 +294,9 @@ export async function runStep(
     }
     case 'describe': {
       const { column, description, label, displayColumn } = change;
+      // Checked by the planner to name only columns a developer added.
       const values = {
+        ...change.values,
         ...(description === undefined ? {} : { description }),
         ...(label === undefined ? {} : { label }),
       };
