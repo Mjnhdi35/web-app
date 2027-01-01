@@ -19,6 +19,12 @@ export interface PageOptions {
 /** Which records a bulk write means. */
 export type Target = { readonly ids: readonly answers.RecordId[] } | { readonly filter: unknown };
 
+/**
+ * `expected` holds fields of one record as they were read. The update is refused with 409,
+ * naming the fields, when one of them has changed since.
+ */
+export type UpdateTarget = Target & { readonly expected?: Readonly<Record<string, unknown>> };
+
 export interface GrantInput {
   readonly filter?: unknown;
   readonly fields?: readonly string[];
@@ -139,7 +145,7 @@ export function createClient({ baseUrl, token, fetch: send = fetch }: ClientOpti
         read(answers.row, 'GET', `${data(table)}/${segment(id)}`),
       create: async (table: string, records: readonly unknown[]) =>
         (await read(answers.createdIds, 'POST', data(table), { records })).ids,
-      update: async (table: string, target: Target, values: unknown) =>
+      update: async (table: string, target: UpdateTarget, values: unknown) =>
         (await read(answers.createdIds, 'PATCH', data(table), { ...target, values })).ids,
       remove: async (table: string, target: Target) =>
         (await read(answers.createdIds, 'DELETE', data(table), target)).ids,

@@ -6,7 +6,13 @@ import type { Row } from '../schema/types.ts';
 import type { AccessCheck } from '../security/access-check.ts';
 import type { Caller } from '../security/access.ts';
 import { createQueries, type Page, type Queries } from './query.ts';
-import { createWriter, type Target, type WriteHooks, type Writer } from './write.ts';
+import {
+  createWriter,
+  type Target,
+  type UpdateTarget,
+  type WriteHooks,
+  type Writer,
+} from './write.ts';
 
 /** The environment token and an anonymous caller are no users. */
 const userOf = (caller: Caller) => (typeof caller === 'string' ? null : caller.userId);
@@ -58,7 +64,7 @@ export class ModelService {
     return this.#writer.create(this.table, records, this.#access.for(caller), userOf(caller));
   }
 
-  async update(caller: Caller, target: Target, values: unknown): Promise<RecordId[]> {
+  async update(caller: Caller, target: UpdateTarget, values: unknown): Promise<RecordId[]> {
     const access = this.#access.for(caller);
     return this.#writer.update(this.table, target, values, access, userOf(caller));
   }

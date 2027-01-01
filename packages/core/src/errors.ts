@@ -42,11 +42,17 @@ export type SchemaErrorCode = 'invalid' | 'forbidden' | 'not_found' | 'conflict'
 /** A definition change or request that is refused before or instead of running. */
 export class SchemaError extends Error {
   readonly code: SchemaErrorCode;
+  readonly fields: readonly FieldError[];
 
-  constructor(message: string, code: SchemaErrorCode = 'invalid') {
+  constructor(
+    message: string,
+    code: SchemaErrorCode = 'invalid',
+    fields: readonly FieldError[] = [],
+  ) {
     super(message);
     this.name = 'SchemaError';
     this.code = code;
+    this.fields = fields;
   }
 }
 

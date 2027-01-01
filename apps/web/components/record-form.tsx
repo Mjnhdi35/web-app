@@ -1,12 +1,13 @@
 'use client';
 
 import { useQueryClient } from '@tanstack/react-query';
-import type { Table } from '@web-app/sdk';
+import { ApiError, type Table } from '@web-app/sdk';
 import { Button } from '@web-app/ui/components/button';
 import { ModelForm } from '@web-app/ui/components/model-form';
-import { tableFields, tableTexts } from '../lib/table-form';
+import { conflictFields, tableFields, tableTexts } from '../lib/table-form';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
+import { useState } from 'react';
 import { useReferences } from '../hooks/use-references';
 import { api } from '../lib/client';
 
@@ -25,6 +26,8 @@ export function RecordForm({
   const path = `/content/${encodeURIComponent(definition.name)}`;
   const called = definition.label ?? definition.name;
   const title = id === undefined ? `New ${called}` : `${called} ${String(id)}`;
+  // What the record held when it was last read, which a save must find unchanged.
+  const [known, setKnown] = useState(record);
   const { references, pending, failure } = useReferences(definition);
   if (pending) return <p>Loading</p>;
 
@@ -44,7 +47,28 @@ export function RecordForm({
           if (id === undefined) {
             await api.records.create(definition.name, [values]);
           } else if (Object.keys(values).length > 0) {
-            await api.records.update(definition.name, { ids: [id] }, values);
+            const expected = Object.fromEntries(
+              Object.keys(values).map((name) => [name, known?.[name] ?? null]),
+            );
+            try {
+              const target = { ids: [id], expected };
+              const changed = await api.records.update(definition.name, target, values);
+              if (changed.length === 0) throw new Error('This record no longer exists.');
+            } catch (error) {
+              if (
+                !(error instanceof ApiError) ||
+                error.status !== 409 ||
+                error.fields.length === 0
+              ) {
+                throw error;
+              }
+              const latest = await api.records.get(definition.name, id);
+              setKnown(latest);
+              throw Object.assign(
+                new Error('Someone else changed this record. Save again to keep your values.'),
+                { fields: conflictFields(definition, latest, error.fields) },
+              );
+            }
           }
           await cache.invalidateQueries({ queryKey: ['records', definition.name] });
           router.push(path);

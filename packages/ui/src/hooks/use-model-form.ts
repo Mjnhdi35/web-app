@@ -1,6 +1,6 @@
 'use client';
 
-import { useForm } from '@tanstack/react-form';
+import { useForm, useSelector } from '@tanstack/react-form';
 import { useEffect, useId, useState } from 'react';
 import {
   readForm,
@@ -9,6 +9,7 @@ import {
   type Texts,
   type Values,
 } from '../lib/form-model.ts';
+import { useUnsavedGuard } from './use-unsaved-guard.ts';
 
 export interface ModelFormOptions {
   readonly fields: readonly FormField[];
@@ -63,6 +64,9 @@ export function useModelForm({ fields, initial, onSubmit }: ModelFormOptions) {
       if (initial === undefined) formApi.reset();
     },
   });
+
+  // While it is being sent the page may move on by itself.
+  useUnsavedGuard(useSelector(form.store, (state) => !state.isDefaultValue && !state.isSubmitting));
 
   // Hiding a page runs this cleanup, so a form is empty when it is opened again.
   useEffect(

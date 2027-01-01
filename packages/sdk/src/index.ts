@@ -7,6 +7,7 @@ export {
   type GrantInput,
   type PageOptions,
   type Target,
+  type UpdateTarget,
 } from './client.ts';
 export { ApiError, type FieldProblem } from './errors.ts';
 export type {

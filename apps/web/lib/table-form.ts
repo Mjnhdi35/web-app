@@ -71,3 +71,15 @@ export const tableTexts = (table: Table, record: Readonly<Record<string, unknown
   Object.fromEntries(
     editableFields(table).map((field) => [field.name, textOf(field, table, record[field.name])]),
   );
+
+/** What to say on each field that someone else changed: what it holds now. */
+export const conflictFields = (
+  table: Table,
+  latest: Readonly<Record<string, unknown>>,
+  changed: readonly { readonly path: string }[],
+) =>
+  changed.map(({ path }) => {
+    const field = table.columns.find((column) => column.name === path);
+    const text = field === undefined ? '' : textOf(field, table, latest[path]);
+    return { path, message: text === '' ? 'is empty now' : `is now: ${text}` };
+  });

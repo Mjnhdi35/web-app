@@ -27,7 +27,7 @@ async function Frame({ children }: { readonly children: ReactNode }) {
         </Container>
       </header>
       <Container render={<main />} className="py-6">
-        <Providers>{children}</Providers>
+        <Providers email={user.email}>{children}</Providers>
       </Container>
     </>
   );

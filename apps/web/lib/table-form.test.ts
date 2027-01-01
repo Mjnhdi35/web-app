@@ -1,6 +1,6 @@
 import type { Table } from '@web-app/sdk';
 import { describe, expect, it } from 'vitest';
-import { tableFields } from './table-form.ts';
+import { conflictFields, tableFields } from './table-form.ts';
 
 const book: Table = {
   name: 'book',
@@ -38,5 +38,17 @@ describe('the input of a relation field', () => {
     const columns = book.columns.map((column) => ({ ...column, type: 'uuid' as const }));
     const [field] = tableFields({ ...book, columns });
     expect(field?.control).toBe('text');
+  });
+});
+
+describe('a field someone else changed', () => {
+  it('says what it holds now', () => {
+    const changed = [{ path: 'shelf_id' }];
+    expect(conflictFields(book, { shelf_id: 7 }, changed)).toEqual([
+      { path: 'shelf_id', message: 'is now: 7' },
+    ]);
+    expect(conflictFields(book, { shelf_id: null }, changed)).toEqual([
+      { path: 'shelf_id', message: 'is empty now' },
+    ]);
   });
 });

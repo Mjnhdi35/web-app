@@ -21,12 +21,15 @@ import {
   tooManyConditions,
   type Filter,
 } from './filter.ts';
-import type { IdType, Row, TableDefinition } from '../schema/types.ts';
+import type { ColumnModel, IdType, Row, TableDefinition } from '../schema/types.ts';
 
 const MAX_RECORDS = 1000;
 const MAX_DEPTH = 3;
 
 export type Target = { readonly ids: readonly RecordId[] } | { readonly filter: Filter };
+
+/** `expected` holds what the caller last read; the update is refused when it has changed. */
+export type UpdateTarget = Target & { readonly expected?: unknown };
 
 export interface WriteEvent {
   readonly table: string;
@@ -52,7 +55,7 @@ export interface Writer {
   ): Promise<RecordId[]>;
   update(
     table: string,
-    target: Target,
+    target: UpdateTarget,
     values: unknown,
     access: Access,
     actor?: number | null,
@@ -70,6 +73,43 @@ const targetSchema = z.union([
   z.strictObject({ filter: condition }),
 ]);
 const object = z.record(z.string(), z.unknown());
+
+/** Whether a record still holds a value in the form the API gave it. */
+function holds(column: ColumnModel, value: unknown): Filter {
+  const { name, type } = column;
+  if (value === null) return { column: name, op: 'is_null', value: true };
+  const given = type === 'json' ? JSON.stringify(value) : value;
+  if (typeof given !== 'string' && typeof given !== 'number' && typeof given !== 'boolean') {
+    throw new ValidationError([{ path: name, message: `must be of type ${type}` }]);
+  }
+  const equal = { column: name, op: 'eq', value: given } as const;
+  checkValues(equal, () => column);
+  if (type !== 'datetime' || typeof given !== 'string') return equal;
+  // A time is read to the millisecond, and the database may hold more.
+  const from = new Date(given);
+  return {
+    and: [
+      { column: name, op: 'gte', value: from.toISOString() },
+      { column: name, op: 'lt', value: new Date(from.getTime() + 1).toISOString() },
+    ],
+  };
+}
+
+/** Names the fields that changed since they were read; a record that is gone is no conflict. */
+async function refuseChanged(
+  writer: RecordWriter,
+  definition: TableDefinition,
+  filter: Filter,
+  held: ReadonlyMap<string, Filter>,
+): Promise<void> {
+  if ((await writer.matching(definition, filter)).length === 0) return;
+  const fields: FieldError[] = [];
+  for (const [path, condition] of held) {
+    const same = await writer.matching(definition, { and: [filter, condition] });
+    if (same.length === 0) fields.push({ path, message: 'was changed since it was read' });
+  }
+  throw new SchemaError('the record was changed since it was read', 'conflict', fields);
+}
 
 /** Fields the caller may not write are answered like fields that do not exist. */
 function forbidden(
@@ -397,6 +437,30 @@ export function createWriter(
     return { and: parts };
   };
 
+  /** One condition per expected field. They tell what a record holds, so they need read access. */
+  const unchanged = async (
+    definition: TableDefinition,
+    target: Target,
+    expected: unknown,
+    access: Access,
+  ): Promise<{ readable: Filter[]; held: Map<string, Filter> }> => {
+    const parsed = check(object, expected);
+    if (!parsed.ok || !('ids' in target) || target.ids.length !== 1) {
+      throw new ValidationError([], 'give the expected fields with the id of one record');
+    }
+    const read = await access(definition, 'read');
+    const { columns } = narrowed(definition, read);
+    const held = new Map<string, Filter>();
+    for (const [name, value] of Object.entries(parsed.value)) {
+      const column = columns.find((c) => c.name === name);
+      if (column === undefined) {
+        throw new ValidationError([{ path: name, message: 'no such field' }]);
+      }
+      held.set(name, holds(column, value));
+    }
+    return { readable: read.filter === undefined ? [] : [read.filter], held };
+  };
+
   const filterOf = (definition: TableDefinition, target: Target): Filter => {
     const parsed = check(targetSchema, target);
     if (!parsed.ok) {
@@ -454,7 +518,14 @@ export function createWriter(
     async update(table, target, input, access, actor = null) {
       const definition = await definitionOf(table);
       const grant = await access(definition, 'update');
-      const filter = await targeted(definition, target, grant, access);
+      const { expected, ...wanted } = target;
+      const { readable, held } =
+        expected === undefined
+          ? { readable: [], held: new Map<string, Filter>() }
+          : await unchanged(definition, wanted, expected, access);
+      const filter: Filter = {
+        and: [await targeted(definition, wanted, grant, access), ...readable],
+      };
       const parsed = check(object, input);
       if (!parsed.ok || Object.keys(parsed.value).length === 0) {
         throw new ValidationError([], 'give the fields to change');
@@ -471,10 +542,13 @@ export function createWriter(
         let ids: RecordId[];
         try {
           const own = automatic(definition, 'update', actor, new Date().toISOString());
-          ids = await writer.update(definition, filter, { ...values, ...own });
+          const asRead: Filter = { and: [filter, ...held.values()] };
+          ids = await writer.update(definition, asRead, { ...values, ...own });
         } catch (error) {
           throw inFields(error, definition, field);
         }
+        if (ids.length === 0 && held.size > 0)
+          await refuseChanged(writer, definition, filter, held);
         await hooks.after?.({ table, action: 'update', values, ids });
         if (grant.filter !== undefined) {
           await requireMatch(writer, definition, grant.filter, ids);

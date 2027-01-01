@@ -58,6 +58,8 @@ A change to `/schema/plan` can give a table or column a `description` (changed l
 }
 ```
 
+`PATCH /data/:table` takes `expected` beside `ids` with one id: fields of the record as they were read. When one of them has changed since, the answer is 409 with the names of those fields and nothing is saved.
+
 `create_table` takes an `idType`, which says how the records of the table are identified and cannot be changed later: `integer` (the default), a number the database counts up, or `uuid`, which the API makes unless the caller sends an `id` of its own with a new record. `add_reference` gives its column the type of the target; a column for `add_relation` must have it.
 
 `describe` on a table also takes a `label`, the name people see, and a `displayColumn`: the `string` or `text` column whose value names a record in the admin. `null` removes either.

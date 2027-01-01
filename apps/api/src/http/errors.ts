@@ -22,7 +22,9 @@ const schemaStatus = { invalid: 400, forbidden: 403, not_found: 404, conflict: 4
 /** What the core refuses is told to the client: its messages hold names, never record values. */
 function refusal(error: unknown): { status: number; fields?: readonly FieldError[] } | undefined {
   if (error instanceof ValidationError) return { status: 400, fields: error.fields };
-  if (error instanceof SchemaError) return { status: schemaStatus[error.code] };
+  if (error instanceof SchemaError) {
+    return { status: schemaStatus[error.code], fields: error.fields };
+  }
   if (error instanceof AdapterError && error.kind !== 'other') {
     return { status: error.kind === 'unavailable' ? 503 : 409 };
   }

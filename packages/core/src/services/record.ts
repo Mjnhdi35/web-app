@@ -3,7 +3,7 @@ import type { RecordId } from '../database/adapter.ts';
 import { Registry } from '../kernel/registry.ts';
 import type { ModelDependencies, ModelService } from '../records/model.ts';
 import type { Page } from '../records/query.ts';
-import type { Target } from '../records/write.ts';
+import type { Target, UpdateTarget } from '../records/write.ts';
 import type { Row } from '../schema/types.ts';
 import type { Caller } from '../security/access.ts';
 
@@ -47,7 +47,7 @@ export class RecordService {
   async update(
     caller: Caller,
     table: string,
-    target: Target,
+    target: UpdateTarget,
     values: unknown,
   ): Promise<RecordId[]> {
     return this.#model(table).update(caller, target, values);

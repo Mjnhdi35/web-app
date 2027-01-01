@@ -3,10 +3,19 @@
 import { Button } from '@web-app/ui/components/button';
 import { Input } from '@web-app/ui/components/input';
 import { Label } from '@web-app/ui/components/label';
-import { useState, type SyntheticEvent } from 'react';
-import { problemOf } from '../../lib/problem';
+import { useId, useState, type SyntheticEvent } from 'react';
+import { problemOf } from '../lib/problem';
 
-export function SignInForm() {
+export function SignInForm({
+  email,
+  onSignedIn,
+}: {
+  /** Set when the same person signs in again; another account would act on their page. */
+  readonly email?: string;
+  /** The start page opens without it. */
+  readonly onSignedIn?: () => void;
+}) {
+  const id = useId();
   const [problem, setProblem] = useState<string>();
   const [busy, setBusy] = useState(false);
 
@@ -21,6 +30,10 @@ export function SignInForm() {
         body: JSON.stringify({ email: given.get('email'), password: given.get('password') }),
       });
       if (response.ok) {
+        if (onSignedIn !== undefined) {
+          onSignedIn();
+          return;
+        }
         // A full load, so nothing of an earlier session stays in memory.
         window.location.assign('/');
         return;
@@ -36,13 +49,21 @@ export function SignInForm() {
     // `post` keeps the password out of the address if the script has not loaded.
     <form method="post" onSubmit={(event) => void signIn(event)} className="grid gap-4">
       <div className="grid gap-2">
-        <Label htmlFor="email">Email</Label>
-        <Input id="email" name="email" type="email" autoComplete="username" required />
+        <Label htmlFor={`${id}email`}>Email</Label>
+        <Input
+          id={`${id}email`}
+          name="email"
+          type="email"
+          autoComplete="username"
+          required
+          readOnly={email !== undefined}
+          defaultValue={email}
+        />
       </div>
       <div className="grid gap-2">
-        <Label htmlFor="password">Password</Label>
+        <Label htmlFor={`${id}password`}>Password</Label>
         <Input
-          id="password"
+          id={`${id}password`}
           name="password"
           type="password"
           autoComplete="current-password"

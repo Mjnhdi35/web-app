@@ -52,12 +52,14 @@ Only an administrator uses the admin in its first version. An editor whose role 
 
 Each becomes a browser test.
 
-| ID  | Use case                                                                 |
-| --- | ------------------------------------------------------------------------ |
-| UI1 | A wrong password is refused and no cookie is set                         |
-| UI2 | Sign in, open `product`, add a record, see it in the list                |
-| UI3 | Save a record with a missing required field: the field shows the error   |
-| UI4 | Delete a field that holds data: the count is shown and must be confirmed |
-| UI5 | A plan made before another change is refused and can be made again       |
-| UI6 | A user without the administrator role cannot enter the admin             |
-| UI7 | A session ended elsewhere sends the next action to sign-in               |
+| ID  | Use case                                                                                           |
+| --- | -------------------------------------------------------------------------------------------------- |
+| UI1 | A wrong password is refused and no cookie is set                                                   |
+| UI2 | Sign in, open `product`, add a record, see it in the list                                          |
+| UI3 | Save a record with a missing required field: the field shows the error                             |
+| UI4 | Delete a field that holds data: the count is shown and must be confirmed                           |
+| UI5 | A plan made before another change is refused and can be made again                                 |
+| UI6 | A user without the administrator role cannot enter the admin                                       |
+| UI7 | A session ended elsewhere: the next action asks to sign in over the page, and what was typed stays |
+| UI8 | Two people change one field: the second save is refused and shows both values                      |
+| UI9 | Leaving a page with unsaved text asks first                                                        |

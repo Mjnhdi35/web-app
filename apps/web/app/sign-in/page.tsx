@@ -1,7 +1,7 @@
 import { Card, CardContent, CardHeader, CardTitle } from '@web-app/ui/components/card';
 import { Container } from '@web-app/ui/components/container';
 import styles from './page.module.css';
-import { SignInForm } from './sign-in-form';
+import { SignInForm } from '../../components/sign-in-form';
 
 export default function SignIn() {
   return (

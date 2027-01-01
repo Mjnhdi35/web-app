@@ -302,6 +302,78 @@ describe.skipIf(url === undefined)('signing in to the admin', () => {
     expect(new URL(page.url()).pathname).toBe('/content/product/new');
   });
 
+  it('refuses to save over a newer value and shows both', async () => {
+    const operator = createClient({ baseUrl: apiUrl, token: adminToken });
+    const ids = await operator.records.create('product', [{ title: 'Sencha', price: '3.00' }]);
+    const [id] = ids;
+    await signIn('ann@example.test', password);
+    await page.getByText('ann@example.test').waitFor();
+    await page.goto(`/content/product/${String(id)}`);
+    await input('title').fill('Sencha by Ann');
+    await operator.records.update('product', { ids }, { title: 'Sencha by Bob', price: '3.50' });
+
+    await page.getByRole('button', { name: 'Save' }).click();
+    await page.getByText('is now: Sencha by Bob').waitFor();
+    await expect(input('title').inputValue()).resolves.toBe('Sencha by Ann');
+    await expect(operator.records.get('product', Number(id))).resolves.toMatchObject({
+      title: 'Sencha by Bob',
+    });
+
+    await page.getByRole('button', { name: 'Save' }).click();
+    await cell('Sencha by Ann').waitFor();
+    // Only the field that was typed in is written.
+    await expect(operator.records.get('product', Number(id))).resolves.toMatchObject({
+      title: 'Sencha by Ann',
+      price: '3.50',
+    });
+    await operator.records.remove('product', { ids });
+  });
+
+  it('keeps what was typed when the session ends, and saves it after signing in again', async () => {
+    const operator = createClient({ baseUrl: apiUrl, token: adminToken });
+    await openProducts();
+    await page.getByRole('button', { name: 'New record' }).click();
+    await input('title').fill('Typed for an hour');
+    const token = (await session())?.value ?? '';
+    await createClient({ baseUrl: apiUrl, token }).auth.signOut();
+
+    await page.getByRole('button', { name: 'Save' }).click();
+    const again = page.getByRole('dialog', { name: 'Your session has ended' });
+    await again.getByLabel('Password').fill('not the password');
+    await again.getByRole('button', { name: 'Sign in' }).click();
+    await again.getByText('the email or password is not right').waitFor();
+    await again.getByLabel('Password').fill(password);
+    await again.getByRole('button', { name: 'Sign in' }).click();
+
+    await cell('Typed for an hour').waitFor();
+    const { data } = await operator.records.query('product', {
+      filter: { column: 'title', op: 'eq', value: 'Typed for an hour' },
+    });
+    expect(data).toHaveLength(1);
+    await operator.records.remove('product', { ids: data.map((row) => Number(row['id'])) });
+  });
+
+  it('asks before leaving a page with unsaved text', async () => {
+    await openProducts();
+    await page.getByRole('button', { name: 'New record' }).click();
+    await input('title').fill('Not saved');
+
+    const questions: string[] = [];
+    page.once('dialog', (dialog) => {
+      questions.push(dialog.message());
+      void dialog.dismiss();
+    });
+    await page.getByRole('link', { name: 'Users', exact: true }).click();
+    await expect(input('title').inputValue()).resolves.toBe('Not saved');
+    page.once('dialog', (dialog) => {
+      questions.push(dialog.message());
+      void dialog.accept();
+    });
+    await page.getByRole('link', { name: 'Users', exact: true }).click();
+    await page.getByRole('heading', { name: 'Users', exact: true }).waitFor();
+    expect(questions).toHaveLength(2);
+  });
+
   it('sorts, filters and pages on the server', async () => {
     const operator = createClient({ baseUrl: apiUrl, token: adminToken });
     const titles = Array.from({ length: 25 }, (_, index) => `item ${String(index + 10)}`);
