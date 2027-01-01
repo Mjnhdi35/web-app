@@ -30,12 +30,12 @@ const NO_TIME_LIMIT = 'set local statement_timeout = 0';
 const CONNECTION_WAIT_MS = 5000;
 
 /** The adapter over an existing Knex connection or transaction. */
-export function adapterFor(db: Knex): Adapter {
+export function adapterFor(db: Knex, pool?: number): Adapter {
   const snapshot: Knex.TransactionConfig = db.isTransaction
     ? {}
     : { isolationLevel: 'repeatable read', readOnly: true };
 
-  const { run, repeated } = transactionsOf(db);
+  const { run, repeated } = transactionsOf(db, pool);
 
   return {
     capabilities: { transactions: true, transactionalSchemaChanges: true, joins: true },
@@ -108,5 +108,6 @@ export function createPostgresAdapter(
       pool: { min: 0, max: pool },
       acquireConnectionTimeout: CONNECTION_WAIT_MS,
     }),
+    pool,
   );
 }

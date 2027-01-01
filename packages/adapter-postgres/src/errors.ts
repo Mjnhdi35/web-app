@@ -7,6 +7,8 @@ const kinds: Record<string, [AdapterErrorKind, string]> = {
   '23514': ['check_failed', 'a value breaks a check'],
   '42P07': ['name_taken', 'the database already uses that name'],
   '42701': ['name_taken', 'the database already uses that column name'],
+  '42P01': ['outdated', 'the table has changed meanwhile; try again'],
+  '42703': ['outdated', 'the table has changed meanwhile; try again'],
   '40P01': ['collision', 'another change met this one; try again'],
   '40001': ['collision', 'another change met this one; try again'],
   '57014': ['timeout', 'the database took too long'],

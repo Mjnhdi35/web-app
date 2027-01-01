@@ -26,7 +26,7 @@ function clientStatus(error: unknown): number | undefined {
 const schemaStatus = { invalid: 400, forbidden: 403, not_found: 404, conflict: 409 };
 
 /** The database is away or too slow; the same request may pass later. */
-const later = new Set<AdapterErrorKind>(['unavailable', 'timeout']);
+const later = new Set<AdapterErrorKind>(['unavailable', 'timeout', 'outdated']);
 
 /** What the core refuses is told to the client: its messages hold names, never record values. */
 function refusal(error: unknown): { status: number; fields?: readonly FieldError[] } | undefined {

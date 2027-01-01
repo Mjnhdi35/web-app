@@ -7,6 +7,7 @@ import { identifier, requireToken } from './auth.ts';
 import { cors } from './cors.ts';
 import { refuseBadInput } from './body.ts';
 import { handleError, notFound } from './errors.ts';
+import { closeWhenStopping, type Readiness, readyRoute } from './readiness.ts';
 import { logRequests } from './request-log.ts';
 
 export interface AppOptions {
@@ -18,13 +19,15 @@ export interface AppOptions {
   readonly endpoints?: EndpointService;
   /** Origins whose pages may read the answers; none by default. */
   readonly corsOrigins?: readonly string[];
+  /** Without it there is no `/ready`. */
+  readonly readiness?: Readiness;
   /** The proxies whose word is taken for where a request comes from; none by default. */
   readonly trustedProxies?: readonly string[];
 }
 
 /**
  * Routes added by `addRoutes` need the administrator and come before the 404 and error
- * handlers. Open without a token: `/health`, signing in, and what endpoints make public.
+ * handlers. Open without a token: `/health`, `/ready`, signing in, and what endpoints make public.
  */
 export function createApp(
   {
@@ -34,6 +37,7 @@ export function createApp(
     endpoints,
     corsOrigins = [],
     trustedProxies = [],
+    readiness,
   }: AppOptions,
   addRoutes?: (app: Express) => void,
 ): Express {
@@ -47,6 +51,10 @@ export function createApp(
     next();
   });
   app.use(cors(corsOrigins));
+  if (readiness !== undefined) {
+    app.use(closeWhenStopping(readiness));
+    app.get('/ready', readyRoute(readiness));
+  }
   app.get('/health', (_request, response) => {
     response.json({ status: 'ok' });
   });

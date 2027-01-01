@@ -1,3 +1,4 @@
+import { setTimeout as sleep } from 'node:timers/promises';
 import { createPostgresAdapter } from '@web-app/adapter-postgres';
 import { createApp } from './http/app.ts';
 import {
@@ -6,11 +7,13 @@ import {
   readCorsOrigins,
   readDatabaseLimits,
   readDatabaseUrl,
+  readDrainSeconds,
   readSessionDays,
   readTrustedProxies,
 } from './config.ts';
 import { addApiRoutes } from './routes/api.ts';
 import { createServices } from './services.ts';
+import { Readiness } from './http/readiness.ts';
 import { shutdown } from './http/shutdown.ts';
 
 // Docker waits 10 seconds after SIGTERM before it kills the process.
@@ -18,6 +21,12 @@ const SHUTDOWN_TIMEOUT_MS = 8000;
 const SIGNALS = ['SIGTERM', 'SIGINT'] as const;
 
 const { port, adminToken } = readConfig(process.env);
+const drainMs = readDrainSeconds(process.env) * 1000;
+
+// Several processes may write to one log.
+const log = (line: string) => {
+  console.log(`api ${String(process.pid)} ${line}`);
+};
 
 const adapter = createPostgresAdapter(
   readDatabaseUrl(process.env),
@@ -26,11 +35,14 @@ const adapter = createPostgresAdapter(
 const services = createServices(adapter, {
   sessionDays: readSessionDays(process.env),
   autoMigrate: readAutoMigrate(process.env),
-  log: console.log,
+  log,
 });
+const readiness = new Readiness(() => adapter.tableVersion('sys_tables'));
 const app = createApp(
   {
     adminToken,
+    log,
+    readiness,
     auth: services.auth,
     endpoints: services.endpoints,
     corsOrigins: readCorsOrigins(process.env),
@@ -47,22 +59,33 @@ await services.start().catch((error: unknown) => {
 
 const server = app.listen(port, (error) => {
   if (error) throw error;
-  console.log(`API listening on port ${String(port)}`);
+  log(`API listening on port ${String(port)}`);
 });
 
-async function stop(signal: NodeJS.Signals): Promise<void> {
+async function stop(signal: string): Promise<void> {
   // A second signal then gets the default behaviour and ends the process at once.
   for (const name of SIGNALS) process.removeListener(name, onSignal);
-  console.log(`${signal} received, shutting down`);
+  process.removeListener('message', onMessage);
+  log(`${signal} received, shutting down`);
+  readiness.stop();
+  await sleep(drainMs);
   if (!(await shutdown(server, SHUTDOWN_TIMEOUT_MS))) {
     console.error('Shutdown timed out; open connections were cut');
     process.exitCode = 1;
   }
   await services.close();
+  // The channel to a parent would keep the process alive.
+  if (process.connected) process.disconnect?.();
 }
 
 function onSignal(signal: NodeJS.Signals): void {
   void stop(signal);
 }
 
+/** Windows has no signal to stop a program with; process managers send this word instead. */
+function onMessage(message: unknown): void {
+  if (message === 'shutdown') void stop('shutdown');
+}
+
 for (const name of SIGNALS) process.on(name, onSignal);
+process.on('message', onMessage);

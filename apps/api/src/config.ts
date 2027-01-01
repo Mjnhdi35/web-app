@@ -9,6 +9,7 @@ export interface Config {
 const port = integerText({ min: 1, max: 65535, fallback: 3000 });
 
 const sessionDays = integerText({ min: 1, max: 365, fallback: 7 });
+const drainSeconds = integerText({ min: 0, max: 60, fallback: 0 });
 const databasePool = integerText({ min: 1, max: 1000, fallback: 10 });
 const databaseTimeout = integerText({ min: 1, max: 3600, fallback: 15 });
 
@@ -44,6 +45,13 @@ export function readDatabaseLimits(env: NodeJS.ProcessEnv) {
   const seconds = check(databaseTimeout, env['DATABASE_TIMEOUT']);
   if (!seconds.ok) throw new Error('DATABASE_TIMEOUT must be an integer from 1 to 3600');
   return { pool: pool.value, statementSeconds: seconds.value };
+}
+
+/** How long a process that stops still answers, so that a proxy notices first. */
+export function readDrainSeconds(env: NodeJS.ProcessEnv): number {
+  const result = check(drainSeconds, env['DRAIN_SECONDS']);
+  if (!result.ok) throw new Error('DRAIN_SECONDS must be an integer from 0 to 60');
+  return result.value;
 }
 
 export function readSessionDays(env: NodeJS.ProcessEnv): number {

@@ -2,6 +2,14 @@
 
 There is no staging or production environment yet. What follows for them is what must hold when they exist.
 
+## Several processes
+
+- `GET /health` says that the process runs, `GET /ready` that requests should be sent to it. `/ready` answers 503 after the database has not answered three times in a row, and at once when the process stops.
+- A process stops on `SIGINT`, `SIGTERM` or the message `shutdown`, which process managers send on Windows. It answers for `DRAIN_SECONDS` more, then ends what runs for up to 8 seconds. The manager must wait longer than both together.
+- Processes times `DATABASE_POOL` must stay below the connections the database allows. When 20 requests wait for each connection, the next one is refused with 503.
+- A table changed through one process is known to the others within 2 seconds.
+- Automatic times come from the clock of the process that writes, not from the database. Keep the clocks of the machines in step, and do not decide an order by times that two machines wrote.
+
 ## Databases
 
 | Database   | Where                                                        | Who has the credential        |

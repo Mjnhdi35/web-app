@@ -8,6 +8,8 @@ export type AdapterErrorKind =
   | 'busy'
   | 'unavailable'
   | 'timeout'
+  /** A table or column the definition names is no longer there. */
+  | 'outdated'
   /** Two transactions met; the same work may pass when it is run again. */
   | 'collision'
   | 'other';

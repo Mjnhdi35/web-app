@@ -254,6 +254,9 @@ importers:
       '@web-app/endpoints':
         specifier: workspace:*
         version: link:../../packages/endpoints
+      '@web-app/flow-control':
+        specifier: workspace:*
+        version: link:../../packages/flow-control
       '@web-app/identity':
         specifier: workspace:*
         version: link:../../packages/identity

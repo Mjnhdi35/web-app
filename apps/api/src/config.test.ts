@@ -4,6 +4,7 @@ import {
   readConfig,
   readCorsOrigins,
   readDatabaseLimits,
+  readDrainSeconds,
   readTrustedProxies,
 } from './config.ts';
 
@@ -38,6 +39,17 @@ describe('readDatabaseLimits', () => {
 
   it.each(['DATABASE_POOL', 'DATABASE_TIMEOUT'])('refuses %s=0', (name) => {
     expect(() => readDatabaseLimits({ [name]: '0' })).toThrow(name);
+  });
+});
+
+describe('readDrainSeconds', () => {
+  it('is 0 when unset, and takes a number of seconds', () => {
+    expect(readDrainSeconds({})).toBe(0);
+    expect(readDrainSeconds({ DRAIN_SECONDS: '5' })).toBe(5);
+  });
+
+  it.each(['-1', '61', '1.5', 'x'])('refuses %s', (value) => {
+    expect(() => readDrainSeconds({ DRAIN_SECONDS: value })).toThrow('DRAIN_SECONDS');
   });
 });
 

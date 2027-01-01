@@ -60,7 +60,16 @@ async function started(server: ChildProcess, url: string, path: string): Promise
   return { url, stop: () => stop(server) };
 }
 
-export async function startApi(databaseUrl: string): Promise<Program & { readonly token: string }> {
+export interface Api extends Program {
+  readonly token: string;
+  /** Asks it to end by itself, and answers its exit code. */
+  readonly drain: () => Promise<number | null>;
+}
+
+export async function startApi(
+  databaseUrl: string,
+  env: Readonly<Record<string, string>> = {},
+): Promise<Api> {
   const port = String(await freePort());
   const token = randomBytes(32).toString('hex');
   const server = spawn(process.execPath, [main], {
@@ -70,10 +79,17 @@ export async function startApi(databaseUrl: string): Promise<Program & { readonl
       PORT: port,
       ADMIN_TOKEN: token,
       AUTO_MIGRATE: 'true',
+      ...env,
     },
-    stdio: ['ignore', 'ignore', 'inherit'],
+    stdio: ['ignore', 'ignore', 'inherit', 'ipc'],
   });
-  return { ...(await started(server, `http://127.0.0.1:${port}`, '/health')), token };
+  const drain = async () => {
+    const closed = once(server, 'close');
+    server.send('shutdown');
+    await closed;
+    return server.exitCode;
+  };
+  return { ...(await started(server, `http://127.0.0.1:${port}`, '/ready')), token, drain };
 }
 
 export async function startWeb(apiUrl: string): Promise<Program> {

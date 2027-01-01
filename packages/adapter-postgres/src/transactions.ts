@@ -7,16 +7,27 @@ import { toAdapterError } from './errors.ts';
 const ATTEMPTS = 4;
 const MAX_PAUSE_MS = 50;
 
+/** For each connection so many may wait; more would only wait until they are given up. */
+const WAITING_PER_CONNECTION = 20;
+
 /** Ways to run work in a transaction, whose errors come out neutral. */
-export function transactionsOf(db: Knex) {
+export function transactionsOf(db: Knex, pool = Infinity) {
+  const most = pool * (1 + WAITING_PER_CONNECTION);
+  let begun = 0;
   const run = async <T>(
     work: (trx: Knex.Transaction) => Promise<T>,
     config: Knex.TransactionConfig = {},
   ): Promise<T> => {
+    if (begun >= most) {
+      throw new AdapterError('unavailable', 'too much is waiting for the database; try again');
+    }
+    begun += 1;
     try {
       return await db.transaction(work, config);
     } catch (error) {
       throw toAdapterError(error);
+    } finally {
+      begun -= 1;
     }
   };
 
