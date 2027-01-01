@@ -18,6 +18,8 @@ export interface AppOptions {
   readonly endpoints?: EndpointService;
   /** Origins whose pages may read the answers; none by default. */
   readonly corsOrigins?: readonly string[];
+  /** The proxies whose word is taken for where a request comes from; none by default. */
+  readonly trustedProxies?: readonly string[];
 }
 
 /**
@@ -25,11 +27,19 @@ export interface AppOptions {
  * handlers. Open without a token: `/health`, signing in, and what endpoints make public.
  */
 export function createApp(
-  { adminToken, log = console.log, auth, endpoints, corsOrigins = [] }: AppOptions,
+  {
+    adminToken,
+    log = console.log,
+    auth,
+    endpoints,
+    corsOrigins = [],
+    trustedProxies = [],
+  }: AppOptions,
   addRoutes?: (app: Express) => void,
 ): Express {
   const app = express();
   app.disable('x-powered-by');
+  app.set('trust proxy', [...trustedProxies]);
   app.use(logRequests(log));
   app.use((_request, response, next) => {
     // Answers depend on who asks and hold what people typed.

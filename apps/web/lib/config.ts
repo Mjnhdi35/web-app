@@ -17,5 +17,10 @@ export function config() {
     { ...defaults, ...Object.fromEntries(Object.entries(given).filter(([, value]) => value)) },
     () => new Error('set API_URL and ADMIN_URL to http or https addresses'),
   );
-  return { apiUrl: API_URL, adminOrigin: new URL(ADMIN_URL).origin };
+  return {
+    apiUrl: API_URL,
+    adminOrigin: new URL(ADMIN_URL).origin,
+    // Without a proxy the header says whatever the visitor wrote in it.
+    behindProxy: process.env['BEHIND_PROXY'] === 'true',
+  };
 }

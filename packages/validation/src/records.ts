@@ -139,13 +139,19 @@ export const sysUser = z.looseObject({
   password_hash: text,
   is_disabled: z.boolean(),
   role_id: id.nullish(),
-  failed_sign_ins: z.int(),
-  locked_until: time.nullish(),
   created_at: time.nullish(),
   updated_at: time.nullish(),
 });
 
 export const sysSession = z.object({ id, user_id: id, token_digest: text, expires_at: time });
+
+export const sysSignInAttempt = z.object({
+  id,
+  user_id: id,
+  address: text,
+  failures: z.int(),
+  until: time,
+});
 
 export const sysApiToken = z.object({
   id,
@@ -209,6 +215,7 @@ export const systemRecords = {
   sys_endpoint_methods: sysEndpointMethod,
   sys_endpoint_fields: sysEndpointField,
   sys_endpoint_roles: sysEndpointRole,
+  sys_sign_in_attempts: sysSignInAttempt,
 } as const;
 
 // The columns every database has, without those a developer added.
@@ -224,6 +231,7 @@ export type SysSchemaChangeStep = z.output<typeof sysSchemaChangeStep>;
 export type SysRole = z.output<typeof sysRole>;
 export type SysUser = z.output<typeof sysUser>;
 export type SysSession = z.output<typeof sysSession>;
+export type SysSignInAttempt = z.output<typeof sysSignInAttempt>;
 export type SysApiToken = z.output<typeof sysApiToken>;
 export type SysPermission = z.output<typeof sysPermission>;
 export type SysPermissionField = z.output<typeof sysPermissionField>;

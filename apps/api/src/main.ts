@@ -7,6 +7,7 @@ import {
   readDatabaseLimits,
   readDatabaseUrl,
   readSessionDays,
+  readTrustedProxies,
 } from './config.ts';
 import { addApiRoutes } from './routes/api.ts';
 import { createServices } from './services.ts';
@@ -33,6 +34,7 @@ const app = createApp(
     auth: services.auth,
     endpoints: services.endpoints,
     corsOrigins: readCorsOrigins(process.env),
+    trustedProxies: readTrustedProxies(process.env),
   },
   addApiRoutes(services),
 );

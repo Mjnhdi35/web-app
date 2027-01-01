@@ -71,6 +71,7 @@ describe.skipIf(url === undefined)('migrate', () => {
       '007-record-times',
       '008-table-labels',
       '009-table-id-type',
+      '010-sign-in-attempts',
     ]);
     for (const { name, columns, constraints, indexes, relations, rows } of model) {
       const definition = { name, columns, constraints, indexes, relations };
@@ -177,6 +178,7 @@ describe.skipIf(url === undefined)('migrate', () => {
       '007-record-times',
       '008-table-labels',
       '009-table-id-type',
+      '010-sign-in-attempts',
     ]);
 
     await expect(trx('sys_roles').select('name', 'created_at', 'updated_at')).resolves.toEqual([
@@ -256,6 +258,7 @@ describe('the migration files', () => {
       '007-record-times',
       '008-table-labels',
       '009-table-id-type',
+      '010-sign-in-attempts',
     ]);
   });
 });

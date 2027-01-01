@@ -4,12 +4,15 @@ import {
   sysRole,
   sysSession,
   sysApiToken,
+  sysSignInAttempt,
   sysUser,
   z,
   type SysSession,
+  type SysSignInAttempt,
   type SysUser,
 } from '@web-app/validation';
 import {
+  AdapterError,
   equals,
   type Filter,
   parse,
@@ -19,6 +22,7 @@ import {
 } from '@web-app/model';
 import type { Adapter } from '@web-app/database';
 import {
+  ATTEMPTS,
   type DefinitionCache,
   findOne,
   ownColumns,
@@ -30,6 +34,7 @@ import {
 } from '@web-app/metadata';
 import type { Caller, Principal } from '@web-app/access';
 import { digestOf, type Issued, newToken, password } from './identity.ts';
+import { networkOf } from './network.ts';
 import { hashPassword, passwordMatches } from './passwords.ts';
 
 const MAX_FAILURES = 10;
@@ -73,10 +78,14 @@ export class AuthService {
     this.#now = authOptions.now ?? (() => new Date());
   }
 
-  /** `input` is checked here. Undefined whatever the reason, so none is revealed. */
-  async signIn(input: unknown): Promise<Issued | undefined> {
+  /**
+   * `input` is checked here; `address` is where the caller comes from. Undefined whatever the
+   * reason, so none is revealed.
+   */
+  async signIn(input: unknown, address: string): Promise<Issued | undefined> {
     const given = parse(credentials, input, 'an email and a password');
-    const user = await this.#countAttempt(given.email);
+    const network = networkOf(address);
+    const user = await this.#countAttempt(given.email, network);
     if (user === undefined) return this.#refuse(given.password);
     const matches = await passwordMatches(given.password, user.password_hash);
     if (!matches || user.is_disabled) return undefined;
@@ -87,6 +96,7 @@ export class AuthService {
     const expiresAt = new Date(now.getTime() + this.#sessionDays * DAY_MS).toISOString();
     const users = await this.#tableOf(USERS);
     const sessions = await this.#tableOf(SESSIONS);
+    const attempts = await this.#tableOf(ATTEMPTS);
     // The password or the user may have changed while the password was being compared.
     const asCompared: Filter = {
       and: [
@@ -96,13 +106,14 @@ export class AuthService {
       ],
     };
     const opened = await this.#adapter.writeRecords(async (writer) => {
+      // Writes what is there already, which holds the user until the session exists.
       const same = await writer.update(users, asCompared, {
-        failed_sign_ins: 0,
-        locked_until: null,
+        is_disabled: false,
       } satisfies Partial<SysUser>);
       if (same.length === 0) return false;
       const expired: Filter = { column: 'expires_at', op: 'lte', value: now.toISOString() };
       await writer.delete(sessions, { and: [equals('user_id', id), expired] });
+      await writer.delete(attempts, { and: [equals('user_id', id), equals('address', network)] });
       await writer.insert(sessions, {
         user_id: id,
         token_digest: digestOf(token),
@@ -186,38 +197,64 @@ export class AuthService {
 
   /**
    * Counts the attempt before the password is checked, so that guesses sent together cannot
-   * all pass the limit. Answers the user when the attempt is allowed.
+   * all pass the limit. Answers the user when the attempt is allowed. Counted for the address
+   * too, so that a stranger locks out only themselves.
    */
-  async #countAttempt(address: string): Promise<SysUser | undefined> {
-    const users = await this.#tableOf(USERS);
+  async #countAttempt(email: string, address: string): Promise<SysUser | undefined> {
+    const user = await this.#findUser(equals('email', email));
+    if (user === undefined) return undefined;
     // A lost race means another attempt was counted, so after MAX_FAILURES all are refused.
     for (let race = 0; race <= MAX_FAILURES; race += 1) {
-      const user = await this.#findUser(equals('email', address));
-      if (user === undefined) return undefined;
-      const until = user.locked_until;
-      if (typeof until === 'string' && new Date(until) > this.#now()) return undefined;
-      const failed = user.failed_sign_ins;
-      const next = (typeof until === 'string' ? 0 : failed) + 1;
-      const unchanged: Filter[] = [
-        equals('id', user.id),
-        equals('failed_sign_ins', failed),
-        typeof until === 'string'
-          ? equals('locked_until', until)
-          : { column: 'locked_until', op: 'is_null', value: true },
-      ];
-      const counted = await this.#adapter.writeRecords((writer) =>
-        writer.update(
-          users,
-          { and: unchanged },
-          {
-            failed_sign_ins: next,
-            locked_until:
-              next >= MAX_FAILURES ? new Date(this.#now().getTime() + LOCK_MS).toISOString() : null,
-          },
-        ),
-      );
-      if (counted.length > 0) return user;
+      const allowed = await this.#tryToCount(user.id, address);
+      if (allowed !== undefined) return allowed ? user : undefined;
     }
     return undefined;
+  }
+
+  /** Whether one more attempt is allowed; undefined when another one was counted meanwhile. */
+  async #tryToCount(userId: number, address: string): Promise<boolean | undefined> {
+    const attempts = await this.#tableOf(ATTEMPTS);
+    const now = this.#now();
+    const until = new Date(now.getTime() + LOCK_MS).toISOString();
+    const row = await this.#findOne(ATTEMPTS, {
+      and: [equals('user_id', userId), equals('address', address)],
+    });
+    if (row === undefined)
+      return this.#firstAttempt({ user_id: userId, address, failures: 1, until });
+    const before = sysSignInAttempt.parse(row);
+    const over = new Date(before.until) <= now;
+    if (!over && before.failures >= MAX_FAILURES) return false;
+    const unchanged = [
+      equals('id', before.id),
+      equals('failures', before.failures),
+      equals('until', before.until),
+    ];
+    const counted = await this.#adapter.writeRecords((writer) =>
+      writer.update(
+        attempts,
+        { and: unchanged },
+        { failures: over ? 1 : before.failures + 1, until },
+      ),
+    );
+    return counted.length > 0 ? true : undefined;
+  }
+
+  async #firstAttempt(attempt: Omit<SysSignInAttempt, 'id'>): Promise<true | undefined> {
+    const attempts = await this.#tableOf(ATTEMPTS);
+    try {
+      await this.#adapter.writeRecords(async (writer) => {
+        // What is over says where somebody was and serves nothing any more.
+        await writer.delete(attempts, {
+          column: 'until',
+          op: 'lte',
+          value: this.#now().toISOString(),
+        });
+        await writer.insert(attempts, attempt);
+      });
+      return true;
+    } catch (error) {
+      if (error instanceof AdapterError && error.kind === 'duplicate_value') return undefined;
+      throw error;
+    }
   }
 }

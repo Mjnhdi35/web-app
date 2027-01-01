@@ -132,6 +132,13 @@
       "description": "The roles that may call a method",
       "version": 0,
       "is_system": true
+    },
+    {
+      "id": 21,
+      "name": "sys_sign_in_attempts",
+      "description": "Wrong passwords, for a user and an address together",
+      "version": 0,
+      "is_system": true
     }
   ],
   "sys_fields": [
@@ -812,32 +819,6 @@
       "options": {}
     },
     {
-      "id": 54,
-      "table_id": 12,
-      "name": "failed_sign_ins",
-      "position": 5,
-      "type": "integer",
-      "is_nullable": false,
-      "is_unique": false,
-      "is_indexed": false,
-      "is_system": true,
-      "is_hidden": false,
-      "options": {}
-    },
-    {
-      "id": 55,
-      "table_id": 12,
-      "name": "locked_until",
-      "position": 6,
-      "type": "datetime",
-      "is_nullable": true,
-      "is_unique": false,
-      "is_indexed": false,
-      "is_system": true,
-      "is_hidden": false,
-      "options": {}
-    },
-    {
       "id": 56,
       "table_id": 13,
       "name": "user_id",
@@ -1374,6 +1355,60 @@
       "options": {
         "length": 20
       }
+    },
+    {
+      "id": 96,
+      "table_id": 21,
+      "name": "user_id",
+      "position": 1,
+      "type": "integer",
+      "is_nullable": false,
+      "is_unique": false,
+      "is_indexed": false,
+      "is_system": true,
+      "is_hidden": false,
+      "options": {}
+    },
+    {
+      "id": 97,
+      "table_id": 21,
+      "name": "address",
+      "position": 2,
+      "type": "string",
+      "is_nullable": false,
+      "is_unique": false,
+      "is_indexed": false,
+      "is_system": true,
+      "is_hidden": false,
+      "options": {
+        "length": 45
+      }
+    },
+    {
+      "id": 98,
+      "table_id": 21,
+      "name": "failures",
+      "position": 3,
+      "type": "integer",
+      "is_nullable": false,
+      "is_unique": false,
+      "is_indexed": false,
+      "is_system": true,
+      "is_hidden": false,
+      "options": {}
+    },
+    {
+      "id": 99,
+      "table_id": 21,
+      "name": "until",
+      "position": 4,
+      "type": "datetime",
+      "is_nullable": false,
+      "is_unique": false,
+      "is_indexed": false,
+      "is_system": true,
+      "is_hidden": false,
+      "options": {}
     }
   ],
   "sys_relations": [
@@ -1526,6 +1561,12 @@
       "field_id": 35,
       "target_table_id": 9,
       "on_delete": "no_action"
+    },
+    {
+      "id": 27,
+      "field_id": 96,
+      "target_table_id": 12,
+      "on_delete": "cascade"
     }
   ],
   "sys_many_to_many": [],
@@ -1594,6 +1635,11 @@
       "id": 14,
       "table_id": 9,
       "is_unique": false
+    },
+    {
+      "id": 15,
+      "table_id": 21,
+      "is_unique": true
     }
   ],
   "sys_index_fields": [
@@ -1784,6 +1830,20 @@
       "index_id": 14,
       "position": 2,
       "descending": false
+    },
+    {
+      "id": 30,
+      "index_id": 15,
+      "field_id": 96,
+      "position": 1,
+      "descending": false
+    },
+    {
+      "id": 31,
+      "index_id": 15,
+      "field_id": 97,
+      "position": 2,
+      "descending": false
     }
   ],
   "sys_checks": [
@@ -1902,5 +1962,6 @@
   "sys_endpoints": [],
   "sys_endpoint_methods": [],
   "sys_endpoint_fields": [],
-  "sys_endpoint_roles": []
+  "sys_endpoint_roles": [],
+  "sys_sign_in_attempts": []
 }

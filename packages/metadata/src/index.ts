@@ -12,6 +12,7 @@ export {
   tableOf,
 } from './system-records.ts';
 export {
+  ATTEMPTS,
   CHANGE_STEPS,
   CHANGES,
   CHECKS,

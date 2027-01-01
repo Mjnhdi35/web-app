@@ -22,7 +22,7 @@ export function signInRoute(auth: AuthService): Router {
   const router = Router();
   const body = express.json({ limit: '10kb' });
   router.post('/auth/sign-in', body, refuseBadInput, async (request, response) => {
-    const issued = await auth.signIn(request.body);
+    const issued = await auth.signIn(request.body, request.ip ?? '');
     if (issued === undefined) sendError(response, 401, 'the email or password is not right');
     else response.json(issued);
   });

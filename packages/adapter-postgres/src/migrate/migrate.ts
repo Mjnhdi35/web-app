@@ -1,5 +1,6 @@
 import type { Knex } from 'knex';
 import { addRecordTimes } from './add-record-times.ts';
+import { addSignInAttempts } from './add-sign-in-attempts.ts';
 import { addTableIdType } from './add-table-id-type.ts';
 import { addTableLabels } from './add-table-labels.ts';
 import { createBaseline } from './baseline.ts';
@@ -29,6 +30,7 @@ export const migrations: readonly Migration[] = [
   { name: '007-record-times', up: addRecordTimes },
   { name: '008-table-labels', up: addTableLabels },
   { name: '009-table-id-type', up: addTableIdType },
+  { name: '010-sign-in-attempts', up: addSignInAttempts },
 ];
 
 const HISTORY = 'sys_migrations';

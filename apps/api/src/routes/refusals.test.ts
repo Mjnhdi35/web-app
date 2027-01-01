@@ -61,7 +61,7 @@ describe.skipIf(url === undefined)('a caller who is refused', () => {
       },
     });
 
-    await expect(auth.signIn({ email, password })).resolves.toBeUndefined();
+    await expect(auth.signIn({ email, password }, '127.0.0.1')).resolves.toBeUndefined();
     expect(writes).toBe(2);
     await expect(
       createServices(adapter).records.list(administrator, 'sys_sessions'),

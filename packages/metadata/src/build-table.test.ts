@@ -90,8 +90,6 @@ describe('parseSchema', () => {
         'password_hash',
         'is_disabled',
         'role_id',
-        'failed_sign_ins',
-        'locked_until',
         'created_at',
         'updated_at',
       ],
@@ -111,6 +109,7 @@ describe('parseSchema', () => {
       sys_endpoint_methods: ['id', 'endpoint_id', 'method', 'is_public', 'filter'],
       sys_endpoint_fields: ['id', 'endpoint_method_id', 'field_id'],
       sys_endpoint_roles: ['id', 'endpoint_method_id', 'role_id'],
+      sys_sign_in_attempts: ['id', 'user_id', 'address', 'failures', 'until'],
     });
   });
 

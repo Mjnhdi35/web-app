@@ -26,7 +26,12 @@ describe.skipIf(url === undefined)('users and authentication', () => {
     time = new Date('2026-01-01T00:00:00Z');
     const services = createServices(sandbox.adapter, { sessionDays: 7, now: () => time });
     const app = createApp(
-      { adminToken, log: () => undefined, auth: services.auth },
+      {
+        adminToken,
+        log: () => undefined,
+        auth: services.auth,
+        trustedProxies: ['loopback'],
+      },
       addApiRoutes(services),
     );
     server = app.listen(0);
@@ -45,12 +50,19 @@ describe.skipIf(url === undefined)('users and authentication', () => {
     await discard();
   });
 
-  async function call(method: string, path: string, body?: unknown, token = adminToken) {
+  async function call(
+    method: string,
+    path: string,
+    body?: unknown,
+    token = adminToken,
+    address?: string,
+  ) {
     const response = await fetch(`${base}${path}`, {
       method,
       headers: {
         ...(token === '' ? {} : { authorization: `Bearer ${token}` }),
         'content-type': 'application/json',
+        ...(address === undefined ? {} : { 'x-forwarded-for': address }),
       },
       ...(body === undefined ? {} : { body: JSON.stringify(body) }),
     });
@@ -59,8 +71,8 @@ describe.skipIf(url === undefined)('users and authentication', () => {
     return { status: response.status, answer };
   }
 
-  const signIn = (body: object = { email, password }) =>
-    call('POST', '/system/auth/sign-in', body, '');
+  const signIn = (body: object = { email, password }, address?: string) =>
+    call('POST', '/system/auth/sign-in', body, '', address);
   const session = async () => issued.parse((await signIn()).answer).token;
   const me = (token: string) => call('GET', '/system/auth/me', undefined, token);
 
@@ -111,13 +123,27 @@ describe.skipIf(url === undefined)('users and authentication', () => {
     await expect(me(token)).resolves.toMatchObject({ status: 401 });
   });
 
-  it('locks a user for 15 minutes after 10 failures, also when they come at once', async () => {
-    await Promise.all(Array.from({ length: 15 }, () => signIn({ email, password: 'wrong one' })));
-    const { answer } = await call('GET', '/system/data/sys_users/1');
-    expect(answer).toMatchObject({ failed_sign_ins: 10 });
-    await expect(signIn()).resolves.toMatchObject({ status: 401 });
+  it('refuses an address for 15 minutes after 10 failures, also when they come at once', async () => {
+    const wrong = { email, password: 'wrong one' };
+    await Promise.all(Array.from({ length: 15 }, () => signIn(wrong, '203.0.113.7')));
+    const { answer } = await call('GET', '/system/data/sys_sign_in_attempts/1');
+    expect(answer).toMatchObject({ user_id: 1, address: '203.0.113.7', failures: 10 });
+    const right = { email, password };
+    await expect(signIn(right, '203.0.113.7')).resolves.toMatchObject({ status: 401 });
+    // A stranger who guesses does not lock the owner of the account out.
+    await expect(signIn(right, '203.0.113.8')).resolves.toMatchObject({ status: 200 });
     time = new Date('2026-01-01T00:15:01Z');
-    await expect(signIn()).resolves.toMatchObject({ status: 200 });
+    await expect(signIn(right, '203.0.113.7')).resolves.toMatchObject({ status: 200 });
+    await expect(call('GET', '/system/data/sys_sign_in_attempts')).resolves.toMatchObject({
+      answer: { data: [] },
+    });
+  });
+
+  it('believes only the address that the nearest proxy saw', async () => {
+    await signIn({ email, password: 'wrong one' }, '198.51.100.1, 203.0.113.7');
+    await expect(call('GET', '/system/data/sys_sign_in_attempts/1')).resolves.toMatchObject({
+      answer: { address: '203.0.113.7' },
+    });
   });
 
   it.each([

@@ -1,5 +1,11 @@
 import { describe, expect, it } from 'vitest';
-import { readAutoMigrate, readConfig, readCorsOrigins, readDatabaseLimits } from './config.ts';
+import {
+  readAutoMigrate,
+  readConfig,
+  readCorsOrigins,
+  readDatabaseLimits,
+  readTrustedProxies,
+} from './config.ts';
 
 const ADMIN_TOKEN = 'a'.repeat(32);
 
@@ -47,6 +53,24 @@ describe('readAutoMigrate', () => {
   it.each(['', '1', 'yes', 'TRUE'])('rejects AUTO_MIGRATE=%j', (value) => {
     expect(() => readAutoMigrate({ AUTO_MIGRATE: value })).toThrow('AUTO_MIGRATE');
   });
+});
+
+describe('TRUSTED_PROXIES', () => {
+  it('is empty when unset, and otherwise a list of addresses and ranges', () => {
+    expect(readTrustedProxies({})).toEqual([]);
+    expect(readTrustedProxies({ TRUSTED_PROXIES: 'loopback,10.0.0.0/8,::1' })).toEqual([
+      'loopback',
+      '10.0.0.0/8',
+      '::1',
+    ]);
+  });
+
+  it.each(['true', '1', '*', 'proxy.test', '10.0.0.0/33', '10.0.0.0/8/8', ' ::1'])(
+    'refuses %s',
+    (value) => {
+      expect(() => readTrustedProxies({ TRUSTED_PROXIES: value })).toThrow('TRUSTED_PROXIES');
+    },
+  );
 });
 
 describe('CORS_ORIGINS', () => {

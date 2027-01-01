@@ -4,6 +4,7 @@ import { check, z } from '@web-app/validation';
 import { NextResponse, type NextRequest } from 'next/server';
 import {
   apiAs,
+  apiFor,
   clearSession,
   fromOwnOrigin,
   refused,
@@ -19,7 +20,7 @@ export async function POST(request: NextRequest) {
   const given = check(credentials, body);
   if (!given.ok) return refused(400, 'give an email and a password');
   try {
-    const issued = await apiAs().auth.signIn(given.value.email, given.value.password);
+    const issued = await apiFor(request).auth.signIn(given.value.email, given.value.password);
     const user = await apiAs(issued.token).auth.me();
     if (!user.is_administrator) {
       await apiAs(issued.token).auth.signOut();

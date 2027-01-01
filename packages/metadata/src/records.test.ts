@@ -90,7 +90,6 @@ describe('the record schemas', () => {
       email: 'a@b.test',
       password_hash: 'x',
       is_disabled: false,
-      failed_sign_ins: 0,
       nickname: 'ann',
     };
     expect(sysUser.parse(user)).toMatchObject({ nickname: 'ann' });

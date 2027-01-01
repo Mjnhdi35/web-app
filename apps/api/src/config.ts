@@ -1,3 +1,4 @@
+import { isIP } from 'node:net';
 import { check, integerText, z } from '@web-app/validation';
 
 export interface Config {
@@ -59,6 +60,27 @@ export function readCorsOrigins(env: NodeJS.ProcessEnv): string[] {
   // A path or a trailing slash would never match what a browser sends.
   if (!given.every((part) => check(origin, part).ok && new URL(part).origin === part)) {
     throw new Error('CORS_ORIGINS must be origins separated by commas, such as http://host:3002');
+  }
+  return given;
+}
+
+/** Names Express knows for the addresses of this machine and of private networks. */
+const networks = new Set(['loopback', 'linklocal', 'uniquelocal']);
+
+function isNetwork(text: string): boolean {
+  const [address = '', bits, ...rest] = text.split('/');
+  const version = isIP(address);
+  if (version === 0 || rest.length > 0) return networks.has(text);
+  return (
+    bits === undefined || (/^\d{1,3}$/.test(bits) && Number(bits) <= (version === 4 ? 32 : 128))
+  );
+}
+
+/** A comma-separated list of addresses, ranges such as `10.0.0.0/8`, or `loopback`. */
+export function readTrustedProxies(env: NodeJS.ProcessEnv): string[] {
+  const given = (env['TRUSTED_PROXIES'] ?? '').split(',').filter((part) => part !== '');
+  if (!given.every(isNetwork)) {
+    throw new Error('TRUSTED_PROXIES must be addresses or ranges separated by commas, or loopback');
   }
   return given;
 }

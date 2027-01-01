@@ -72,7 +72,6 @@ export class UsersModel extends ModelService {
         email: given.email,
         password_hash: hash,
         is_disabled: false,
-        failed_sign_ins: 0,
         ...createdNow(),
       } satisfies Partial<SysUser>),
     );
