@@ -15,6 +15,7 @@
     "test:built": "vitest run",
     "test:source": "vitest run --config vitest.source.config.ts",
     "smoke": "node scripts/smoke.ts",
+    "restore-drill": "node scripts/restore-drill.ts",
     "e2e": "vitest run --config vitest.e2e.config.ts",
     "benchmark": "pnpm run build && pnpm --filter @web-app/api benchmark",
     "duplicates": "jscpd apps packages scripts tooling .claude/hooks",

@@ -27,6 +27,8 @@ pg_restore --no-owner --dbname="$RESTORE_URL" backup.dump
 
 A backup counts only after it has been restored into an empty database and compared. Tried on 2026-12-25 with the development database, piping `pg_dump` into a new database: 15 tables, 13 `sys_tables` rows and 68 `sys_columns` rows on both sides. The two commands above, a backup kept off the machine and a production-sized restore have not been tried.
 
+`DATABASE_URL=<url> pnpm run restore-drill` repeats that comparison: it dumps the database with the tools of the container that publishes its port, restores into a new database, compares the rows of every table, reads a record through the built API and removes the new database. It exits 0 only when all of it held. Build first. Writes during the drill show up as differences, so run it against a quiet database. It needs the server to run in a container on this machine, so it does not drill a managed database.
+
 ## Release and rollback
 
 - Small changes, one purpose each.
