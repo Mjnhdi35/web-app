@@ -143,6 +143,11 @@ const requestedChange = z.discriminatedUnion('kind', [
     // Of a table only; the label of a column is set by `alter_column`.
     label: label.nullable().optional(),
     displayColumn: name.nullable().optional(),
+    // The columns a developer added to sys_tables, or to sys_fields when a column is named.
+    values: z
+      .record(z.string(), z.json())
+      .refine((values) => Object.keys(values).length > 0, { error: 'no value' })
+      .optional(),
   }),
   // A new column and its relation, as one request.
   z.strictObject({
@@ -239,13 +244,13 @@ function expand(change: Requested): Change[] {
     case 'add_many_to_many':
       return [change];
     case 'describe': {
-      const { table, column, label, displayColumn } = change;
+      const { table, column, label, displayColumn, values } = change;
       const ofTable = label !== undefined || displayColumn !== undefined;
       if (column !== undefined && ofTable) {
         throw new SchemaError(`${table}: label and displayColumn are of a table, not a column`);
       }
-      if (change.description === undefined && !ofTable) {
-        throw new SchemaError(`${table}: give a description, a label or a displayColumn`);
+      if (change.description === undefined && !ofTable && values === undefined) {
+        throw new SchemaError(`${table}: give a description, a label, a displayColumn or values`);
       }
       return [change];
     }

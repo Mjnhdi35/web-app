@@ -3,8 +3,9 @@ import type { stepCosts } from '@web-app/validation';
 import type { SchemaReader } from '../database/adapter.ts';
 import { altered, modelOf, namesRecords, type Change } from './requests.ts';
 import { checkValues, keepsStorage, sameType } from '../schema/column-types.ts';
-import { SchemaError } from '../errors.ts';
+import { SchemaError, ValidationError } from '../errors.ts';
 import { filterColumns, renameColumns, storedColumnIds } from '../records/filter.ts';
+import { problems } from '../records/write.ts';
 import {
   CHANGES,
   ENDPOINT_METHODS,
@@ -15,6 +16,7 @@ import {
   RELATIONS,
   TABLES,
   type ColumnModel,
+  type Row,
 } from '../schema/types.ts';
 import { USERS } from '../security/identity.ts';
 
@@ -80,6 +82,9 @@ function comparesAlike(from: ColumnModel, to: ColumnModel): boolean {
     (from.type === 'integer' || from.type === 'bigint')
   );
 }
+
+/** The system tables a developer may add columns to. */
+const takesColumns = new Set([USERS, TABLES, FIELDS]);
 
 export async function buildPlan(reader: SchemaReader, changes: readonly Change[]): Promise<Plan> {
   const planned = new Map<string, Table | null>();
@@ -241,10 +246,10 @@ export async function buildPlan(reader: SchemaReader, changes: readonly Change[]
     }
   };
 
-  /** The record writer sets these, and users are not written through it. */
+  /** The record writer sets these, and the tables that take own columns are not written by it. */
   const noAuto = (table: string, model: ColumnModel) => {
-    if (table === USERS && model.auto !== undefined) {
-      throw new SchemaError(`${table}.${model.name}: users take no automatic field`);
+    if (takesColumns.has(table) && model.auto !== undefined) {
+      throw new SchemaError(`${table}.${model.name}: ${table} takes no automatic field`);
     }
   };
   /** Stored values must pass what the field will ask of them. */
@@ -270,10 +275,10 @@ export async function buildPlan(reader: SchemaReader, changes: readonly Change[]
     }
   };
 
-  /** Of the system tables only the users take columns, and only their own are changed. */
+  /** Of the system tables only some take columns, and only their own are changed. */
   const ownColumnChange = async (change: Exclude<Change, { kind: 'create_table' }>) => {
     const refused = new SchemaError(`${change.table}: system tables cannot be changed`);
-    if (change.table !== USERS) throw refused;
+    if (!takesColumns.has(change.table)) throw refused;
     if (change.kind === 'add_column') return;
     const onColumn =
       change.kind === 'rename_column' ||
@@ -281,16 +286,27 @@ export async function buildPlan(reader: SchemaReader, changes: readonly Change[]
       change.kind === 'delete_column' ||
       change.kind === 'describe';
     if (!onColumn || change.column === undefined) throw refused;
-    const { model } = columnIn(await existing(USERS), USERS, change.column);
+    const { model } = columnIn(await existing(change.table), change.table, change.column);
     if (model.identity || model.is_system === true) {
-      throw new SchemaError(`${USERS}.${model.name}: a system column cannot be changed`);
+      throw new SchemaError(`${change.table}.${model.name}: a system column cannot be changed`);
     }
   };
-  /** Creating a user sends only what the user service knows. */
+  /** The core adds records to these tables with only the columns it knows. */
   const fillable = (table: string, model: ColumnModel) => {
-    if (table === USERS && !model.is_nullable && model.default === null) {
+    if (takesColumns.has(table) && !model.is_nullable && model.default === null) {
       throw new SchemaError(`${table}.${model.name}: must be nullable or have a default`);
     }
+  };
+
+  /** The values of the columns a developer added to the table that holds the described record. */
+  const ownValues = async (table: string, values: Row): Promise<void> => {
+    const holder = await existing(table);
+    const columns = [...holder.columns.values()]
+      .map((column) => column.model)
+      .filter((model) => !model.identity && model.is_system !== true);
+    const own = { name: table, columns, constraints: [], indexes: [], relations: [] };
+    const found = problems(own, values, (field) => `values.${field}`, { partial: true });
+    if (found.length > 0) throw new ValidationError(found);
   };
 
   const steps: Step[] = [];
@@ -376,6 +392,9 @@ export async function buildPlan(reader: SchemaReader, changes: readonly Change[]
       case 'describe': {
         const table = await existing(change.table);
         if (change.column !== undefined) changeable(table, change.table, change.column);
+        if (change.values !== undefined) {
+          await ownValues(change.column === undefined ? TABLES : FIELDS, change.values);
+        }
         if (typeof change.displayColumn === 'string') {
           const { model } = columnIn(table, change.table, change.displayColumn);
           if (!namesRecords(model)) {
