@@ -156,6 +156,30 @@ function firstPerValue(
     .orderBy([`n.${column}`, `n.${PLACE}`]);
 }
 
+/**
+ * Dates and times leave the database as text. The driver reads a date as midnight here, which can
+ * name another day elsewhere, and drops what a time holds beyond the millisecond, by which the
+ * next page would repeat or skip records.
+ */
+function asText(db: Knex, table: TableDefinition, name: string): Knex.Raw | string {
+  const column = `r.${name}`;
+  const type = table.columns.find((c) => c.name === name)?.type;
+  if (type === 'date') return db.raw('??::text as ??', [column, name]);
+  if (type !== 'datetime') return column;
+  const form = 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"';
+  return db.raw(`to_char(?? at time zone 'UTC', '${form}') as ??`, [column, name]);
+}
+
+/** Without microseconds where there are none, as the API always wrote times. */
+function withShortTimes({ columns }: TableDefinition, row: Row): Row {
+  const short = { ...row };
+  for (const { name, type } of columns) {
+    const value = row[name];
+    if (type === 'datetime' && typeof value === 'string') short[name] = value.replace(/000Z$/, 'Z');
+  }
+  return short;
+}
+
 export function recordReader(db: Knex): RecordReader {
   return {
     count: async (table, condition) => {
@@ -173,12 +197,7 @@ export function recordReader(db: Knex): RecordReader {
       }
     },
     select: async (table, { columns, condition, sort, limit, offset, perValue }) => {
-      // The driver reads a date as midnight here, which can name another day elsewhere.
-      const selected = columns.map((name) =>
-        table.columns.find((c) => c.name === name)?.type === 'date'
-          ? db.raw('??::text as ??', [`r.${name}`, name])
-          : `r.${name}`,
-      );
+      const selected = columns.map((name) => asText(db, table, name));
       const found = db({ r: table.name }).select(selected);
       if (condition !== undefined) {
         void found.where((inner) => {
@@ -199,7 +218,7 @@ export function recordReader(db: Knex): RecordReader {
         .offset(offset);
       try {
         const rows = await selectRows(query, table.name);
-        return rows.map(withTextTimes);
+        return rows.map((row) => withShortTimes(table, row));
       } catch (error) {
         throw toAdapterError(error);
       }

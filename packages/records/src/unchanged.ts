@@ -26,7 +26,7 @@ function holds(column: ColumnModel, value: unknown): Filter {
   const equal = { column: name, op: 'eq', value: given } as const;
   checkValues(equal, () => column);
   if (type !== 'datetime' || typeof given !== 'string') return equal;
-  // A time is read to the millisecond, and the database may hold more.
+  // A browser keeps a time to the millisecond, and the database may hold more.
   const from = new Date(given);
   return {
     and: [

@@ -82,6 +82,31 @@ describe.skipIf(url === undefined)('paging by the last record', () => {
     expect(pages.map((ids) => ids.length)).toEqual([5, 5, 5, 5, 4]);
   });
 
+  it.each([false, true])(
+    'tells records of one millisecond apart, descending %s',
+    async (descending) => {
+      const moments = ['000001', '000002', '000999', '001', '001001'].map(
+        (part) => `2026-03-01T00:00:00.${part}Z`,
+      );
+      const made = await services.records.create(
+        administrator,
+        'track',
+        moments.map((moment) => ({ title: 'moment', at: moment })),
+      );
+      const sort = [{ field: 'at', descending }];
+      const filter = { column: 'title', op: 'eq', value: 'moment' };
+      const expected = descending ? made.toReversed() : made;
+
+      const pages = await walk({ sort, filter, limit: 2 });
+      const { records } = await page({ sort, filter });
+      await services.records.delete(administrator, 'track', { ids: made });
+
+      expect(pages.flat()).toEqual(expected);
+      const times = records.map((record) => record['at']);
+      expect(descending ? times.toReversed() : times).toEqual(moments);
+    },
+  );
+
   it('has no next page when the last one is full', async () => {
     await expect(walk({ limit: 12 })).resolves.toHaveLength(2);
   });
