@@ -1,4 +1,5 @@
-import { readSystemModel, type TableModel } from '@web-app/core';
+import type { TableModel } from '@web-app/model';
+import { readSystemModel } from '@web-app/metadata';
 import knex, { type Knex } from 'knex';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { loadTable, tableVersion } from './load-table.ts';

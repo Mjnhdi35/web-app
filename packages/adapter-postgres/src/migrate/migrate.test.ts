@@ -1,6 +1,7 @@
 import { createHash } from 'node:crypto';
 import { readFile } from 'node:fs/promises';
-import { readSystemModel, type TableModel } from '@web-app/core';
+import type { TableModel } from '@web-app/model';
+import { readSystemModel } from '@web-app/metadata';
 import knex, { type Knex } from 'knex';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { loadTable } from '../schema/load-table.ts';

@@ -1,12 +1,8 @@
-import {
-  createDefinitionCache,
-  AccessCheck,
-  administrator,
-  ChangeService,
-  RecordService,
-  type Row,
-  type SchemaChange,
-} from '@web-app/core';
+import type { Row } from '@web-app/model';
+import { createDefinitionCache } from '@web-app/metadata';
+import { AccessCheck, administrator } from '@web-app/access';
+import { RecordService } from '@web-app/records';
+import { ChangeService, type SchemaChange } from '@web-app/schema-change';
 import knex, { type Knex } from 'knex';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { adapterFor } from '../index.ts';

@@ -14,7 +14,7 @@
 - [API](apps/api/CLAUDE.md): the HTTP server and its routes
 - [Web app](apps/web/CLAUDE.md): the admin and the public pages
 - [UI](packages/ui/CLAUDE.md): shared components and theme
-- [Core](packages/core/CLAUDE.md): database-neutral model and rules
+- [Server packages](packages/CLAUDE.md): their layers and what each answers
 - [PostgreSQL adapter](packages/adapter-postgres/CLAUDE.md)
 - [SDK](packages/sdk/CLAUDE.md): typed client of the API
 

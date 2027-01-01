@@ -1,46 +1,44 @@
-// Which folder of the core may import which (design 0017): only those on lower layers.
-import { readdirSync, readFileSync } from 'node:fs';
-import { dirname, join, relative } from 'node:path';
+// Which package may depend on which (design 0017): only on those of lower layers.
+import { existsSync, readdirSync, readFileSync } from 'node:fs';
+import { join } from 'node:path';
 
-/** From the lowest layer up. Folders on one layer do not know each other. */
-export const coreLayers: readonly (readonly string[])[] = [
-  ['model'],
+/** From the lowest layer up. Packages on one layer do not know each other. */
+export const packageLayers: readonly (readonly string[])[] = [
+  ['structures', 'flow-control', 'validation', 'ui'],
+  ['model', 'sdk'],
   ['database'],
   ['metadata'],
-  ['access'],
+  // An adapter implements the contract and knows no use case.
+  ['access', 'adapter-postgres'],
   ['records'],
   ['identity', 'endpoints', 'schema-change'],
   ['kernel'],
 ];
 
-const imported = /(?:\bfrom|\bimport)\s*\(?\s*'(\.[^']+)'/g;
+const scope = '@web-app/';
 
-/** One line for each import that breaks the order, and for each file outside every layer. */
+function dependenciesOf(manifest: string): string[] {
+  const content: unknown = JSON.parse(readFileSync(manifest, 'utf8'));
+  if (typeof content !== 'object' || content === null || !('dependencies' in content)) return [];
+  return Object.keys(content.dependencies ?? {}).flatMap((name) =>
+    name.startsWith(scope) ? [name.slice(scope.length)] : [],
+  );
+}
+
+/**
+ * One line for each dependency that breaks the order, and for each package on no layer. An import
+ * without a dependency needs no look: pnpm does not resolve it. What only tests use is free.
+ */
 export function brokenLayers(root: string, layers: readonly (readonly string[])[]): string[] {
-  const layerOf = (file: string) => {
-    const [folder, ...rest] = relative(root, file).split(/[/\\]/);
-    return {
-      folder,
-      layer: rest.length === 0 ? -1 : layers.findIndex((names) => names.includes(folder ?? '')),
-    };
-  };
-  const broken: string[] = [];
-  for (const entry of readdirSync(root, { recursive: true, encoding: 'utf8' })) {
-    // The entry at the root hands out what the folders offer.
-    if (!entry.endsWith('.ts') || entry === 'index.ts') continue;
-    const file = join(root, entry);
-    const name = entry.replaceAll('\\', '/');
-    const own = layerOf(file);
-    if (own.layer === -1) {
-      broken.push(`${name} is on no layer`);
-      continue;
-    }
-    for (const [, path = ''] of readFileSync(file, 'utf8').matchAll(imported)) {
-      const target = layerOf(join(dirname(file), path));
-      if (target.folder !== own.folder && (target.layer === -1 || target.layer >= own.layer)) {
-        broken.push(`${name} imports ${path}`);
-      }
-    }
-  }
-  return broken.sort();
+  const layerOf = (name: string) => layers.findIndex((names) => names.includes(name));
+  return readdirSync(root)
+    .filter((name) => existsSync(join(root, name, 'package.json')))
+    .flatMap((name) => {
+      const own = layerOf(name);
+      if (own === -1) return [`${name} is on no layer`];
+      return dependenciesOf(join(root, name, 'package.json'))
+        .filter((used) => layerOf(used) >= own || used.startsWith('adapter-'))
+        .map((used) => `${name} depends on ${used}`);
+    })
+    .sort();
 }

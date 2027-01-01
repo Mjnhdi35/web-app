@@ -1,11 +1,11 @@
-import {
-  AdapterError,
-  type Adapter,
-  type RecordReader,
-  type RecordWriter,
-  type SchemaReader,
-  type SchemaWriter,
-} from '@web-app/core';
+import { AdapterError } from '@web-app/model';
+import type {
+  Adapter,
+  RecordReader,
+  RecordWriter,
+  SchemaReader,
+  SchemaWriter,
+} from '@web-app/database';
 import knex, { type Knex } from 'knex';
 import { toAdapterError } from './errors.ts';
 import { loadTable, tableVersion } from './schema/load-table.ts';

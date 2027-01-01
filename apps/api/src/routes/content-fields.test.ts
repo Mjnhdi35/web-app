@@ -1,5 +1,6 @@
 import { createSandbox } from '@web-app/adapter-postgres/testing';
-import { administrator, type SchemaChange } from '@web-app/core';
+import { administrator } from '@web-app/access';
+import type { SchemaChange } from '@web-app/schema-change';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { createServices, type Services } from '../services.ts';
 

@@ -1,12 +1,5 @@
-import {
-  AdapterError,
-  type Filter,
-  type RecordId,
-  type RecordReader,
-  type RecordWriter,
-  type Row,
-  type TableDefinition,
-} from '@web-app/core';
+import { AdapterError, type Filter, type Row, type TableDefinition } from '@web-app/model';
+import type { RecordId, RecordReader, RecordWriter } from '@web-app/database';
 import type { Knex } from 'knex';
 import { toDriver } from '../schema/create-tables.ts';
 import { toAdapterError } from '../errors.ts';

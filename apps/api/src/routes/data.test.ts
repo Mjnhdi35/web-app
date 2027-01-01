@@ -1,7 +1,8 @@
 import { once } from 'node:events';
 import type { Server } from 'node:http';
 import { createSandbox } from '@web-app/adapter-postgres/testing';
-import { AdapterError, type Adapter } from '@web-app/core';
+import { AdapterError } from '@web-app/model';
+import type { Adapter } from '@web-app/database';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createApp } from '../http/app.ts';
 import { addApiRoutes } from './api.ts';

@@ -1,9 +1,5 @@
-import {
-  keepsStorage,
-  type ColumnModel,
-  type SchemaReader,
-  type SchemaWriter,
-} from '@web-app/core';
+import { type ColumnModel, keepsStorage } from '@web-app/model';
+import type { SchemaReader, SchemaWriter } from '@web-app/database';
 import type { Knex } from 'knex';
 import { addConstraint, createIndex, sqlType, toDriver } from './create-tables.ts';
 import { conditionSql, literal } from '../records/condition.ts';

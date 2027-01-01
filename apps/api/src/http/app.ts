@@ -1,4 +1,5 @@
-import type { AuthService, EndpointService } from '@web-app/core';
+import type { AuthService } from '@web-app/identity';
+import type { EndpointService } from '@web-app/endpoints';
 import express, { type Express } from 'express';
 import { onlyAdministrator, ownRoutes, signInRoute } from '../routes/auth.ts';
 import { publicRoutes } from '../routes/public.ts';

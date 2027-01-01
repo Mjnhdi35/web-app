@@ -1,15 +1,9 @@
-import {
-  createDefinitionCache,
-  AccessCheck,
-  administrator,
-  ChangeService,
-  RecordService,
-  type RecordId,
-  ValidationError,
-  type SchemaChange,
-  type Target,
-  type WriteHooks,
-} from '@web-app/core';
+import { ValidationError } from '@web-app/model';
+import type { RecordId } from '@web-app/database';
+import { createDefinitionCache } from '@web-app/metadata';
+import { AccessCheck, administrator } from '@web-app/access';
+import { RecordService, type Target, type WriteHooks } from '@web-app/records';
+import { ChangeService, type SchemaChange } from '@web-app/schema-change';
 import knex, { type Knex } from 'knex';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { adapterFor } from '../index.ts';

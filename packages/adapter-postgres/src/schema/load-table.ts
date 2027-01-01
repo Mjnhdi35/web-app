@@ -1,3 +1,4 @@
+import type { Row, TableDefinition } from '@web-app/model';
 import {
   buildTable,
   CHECKS,
@@ -7,9 +8,7 @@ import {
   LINKS,
   RELATIONS,
   TABLES,
-  type Row,
-  type TableDefinition,
-} from '@web-app/core';
+} from '@web-app/metadata';
 import type { Knex } from 'knex';
 
 function isRow(value: unknown): value is Row {

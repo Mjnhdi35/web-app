@@ -1,13 +1,13 @@
+import type { Adapter } from '@web-app/database';
+import { createDefinitionCache } from '@web-app/metadata';
+import { administrator } from '@web-app/access';
 import {
-  administrator,
-  ChangeService,
-  createDefinitionCache,
-  DefinitionService,
-  type Adapter,
   type ApplyOptions,
+  ChangeService,
+  DefinitionService,
   type PlanToApply,
   type SchemaChange,
-} from '@web-app/core';
+} from '@web-app/schema-change';
 import knex, { type Knex } from 'knex';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { adapterFor, createPostgresAdapter } from '../index.ts';

@@ -1,5 +1,6 @@
 import { createHash, timingSafeEqual } from 'node:crypto';
-import { administrator, type AuthService, type Caller } from '@web-app/core';
+import { administrator, type Caller } from '@web-app/access';
+import type { AuthService } from '@web-app/identity';
 import type { RequestHandler } from 'express';
 import { sendError } from './errors.ts';
 

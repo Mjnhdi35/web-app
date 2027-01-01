@@ -1,4 +1,4 @@
-import { AdapterError, type AdapterErrorKind } from '@web-app/core';
+import { AdapterError, type AdapterErrorKind } from '@web-app/model';
 
 const kinds: Record<string, [AdapterErrorKind, string]> = {
   '23505': ['duplicate_value', 'a value that must be unique is already used'],

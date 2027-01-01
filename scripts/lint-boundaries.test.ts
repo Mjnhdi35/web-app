@@ -13,8 +13,8 @@ describe('database imports', { timeout: 30_000 }, () => {
     "import knex from 'knex';\nexport const a = knex;\n",
     "import type { Knex } from 'knex';\nexport type A = Knex;\n",
     "import pg from 'pg';\nexport const a = pg;\n",
-  ])('are refused in core: %j', async (code) => {
-    await expect(rulesBroken('packages/core/src/index.ts', code)).resolves.toContain(
+  ])('are refused in the model: %j', async (code) => {
+    await expect(rulesBroken('packages/model/src/index.ts', code)).resolves.toContain(
       'no-restricted-imports',
     );
   });
@@ -34,8 +34,21 @@ describe('database imports', { timeout: 30_000 }, () => {
   });
 });
 
+describe('imports of a migration', { timeout: 30_000 }, () => {
+  const file = 'packages/adapter-postgres/src/migrate/migrate.ts';
+  const rule = '@typescript-eslint/no-restricted-imports';
+
+  it('may be types only', async () => {
+    const code = "import { USERS } from '@web-app/metadata';\nexport const a = USERS;\n";
+    await expect(rulesBroken(file, code)).resolves.toContain(rule);
+    const types =
+      "import type { TableModel } from '@web-app/model';\nexport type A = TableModel;\n";
+    await expect(rulesBroken(file, types)).resolves.not.toContain(rule);
+  });
+});
+
 describe('server imports in a frontend package', { timeout: 30_000 }, () => {
-  it.each(['@web-app/core', '@web-app/adapter-postgres', 'knex'])('refuses %s', async (name) => {
+  it.each(['@web-app/records', '@web-app/adapter-postgres', 'knex'])('refuses %s', async (name) => {
     const code = `import * as server from '${name}';\nexport const a = server;\n`;
     await expect(rulesBroken('packages/sdk/src/index.ts', code)).resolves.toContain(
       'no-restricted-imports',
@@ -44,7 +57,7 @@ describe('server imports in a frontend package', { timeout: 30_000 }, () => {
 });
 
 describe('tests and errors', { timeout: 30_000 }, () => {
-  const file = 'packages/core/src/index.ts';
+  const file = 'packages/model/src/index.ts';
 
   it.each([
     "import { it } from 'vitest';\nit.only('a', () => 1);\n",

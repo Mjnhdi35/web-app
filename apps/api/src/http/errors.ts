@@ -1,4 +1,4 @@
-import { AdapterError, SchemaError, ValidationError, type FieldError } from '@web-app/core';
+import { AdapterError, type FieldError, SchemaError, ValidationError } from '@web-app/model';
 import { STATUS_CODES } from 'node:http';
 import type { ErrorRequestHandler, RequestHandler, Response } from 'express';
 

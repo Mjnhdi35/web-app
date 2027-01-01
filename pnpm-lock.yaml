@@ -242,12 +242,36 @@ importers:
 
   apps/api:
     dependencies:
+      '@web-app/access':
+        specifier: workspace:*
+        version: link:../../packages/access
       '@web-app/adapter-postgres':
         specifier: workspace:*
         version: link:../../packages/adapter-postgres
-      '@web-app/core':
+      '@web-app/database':
         specifier: workspace:*
-        version: link:../../packages/core
+        version: link:../../packages/database
+      '@web-app/endpoints':
+        specifier: workspace:*
+        version: link:../../packages/endpoints
+      '@web-app/identity':
+        specifier: workspace:*
+        version: link:../../packages/identity
+      '@web-app/kernel':
+        specifier: workspace:*
+        version: link:../../packages/kernel
+      '@web-app/metadata':
+        specifier: workspace:*
+        version: link:../../packages/metadata
+      '@web-app/model':
+        specifier: workspace:*
+        version: link:../../packages/model
+      '@web-app/records':
+        specifier: workspace:*
+        version: link:../../packages/records
+      '@web-app/schema-change':
+        specifier: workspace:*
+        version: link:../../packages/schema-change
       '@web-app/validation':
         specifier: workspace:*
         version: link:../../packages/validation
@@ -323,17 +347,20 @@ importers:
         specifier: 'catalog:'
         version: 6.0.3
 
-  packages/adapter-postgres:
+  packages/access:
     dependencies:
-      '@web-app/core':
+      '@web-app/database':
         specifier: workspace:*
-        version: link:../core
-      knex:
-        specifier: ^3.3.0
-        version: 3.3.0(pg@8.23.1)
-      pg:
-        specifier: ^8.23.1
-        version: 8.23.1
+        version: link:../database
+      '@web-app/metadata':
+        specifier: workspace:*
+        version: link:../metadata
+      '@web-app/model':
+        specifier: workspace:*
+        version: link:../model
+      '@web-app/validation':
+        specifier: workspace:*
+        version: link:../validation
     devDependencies:
       '@web-app/tsconfig':
         specifier: workspace:*
@@ -342,11 +369,145 @@ importers:
         specifier: 'catalog:'
         version: 6.0.3
 
-  packages/core:
+  packages/adapter-postgres:
     dependencies:
+      '@web-app/database':
+        specifier: workspace:*
+        version: link:../database
+      '@web-app/metadata':
+        specifier: workspace:*
+        version: link:../metadata
+      '@web-app/model':
+        specifier: workspace:*
+        version: link:../model
+      knex:
+        specifier: ^3.3.0
+        version: 3.3.0(pg@8.23.1)
+      pg:
+        specifier: ^8.23.1
+        version: 8.23.1
+    devDependencies:
+      '@web-app/access':
+        specifier: workspace:*
+        version: link:../access
+      '@web-app/records':
+        specifier: workspace:*
+        version: link:../records
+      '@web-app/schema-change':
+        specifier: workspace:*
+        version: link:../schema-change
+      '@web-app/tsconfig':
+        specifier: workspace:*
+        version: link:../../tooling/typescript
+      typescript:
+        specifier: 'catalog:'
+        version: 6.0.3
+
+  packages/database:
+    dependencies:
+      '@web-app/model':
+        specifier: workspace:*
+        version: link:../model
+    devDependencies:
+      '@web-app/tsconfig':
+        specifier: workspace:*
+        version: link:../../tooling/typescript
+      typescript:
+        specifier: 'catalog:'
+        version: 6.0.3
+
+  packages/endpoints:
+    dependencies:
+      '@web-app/access':
+        specifier: workspace:*
+        version: link:../access
+      '@web-app/database':
+        specifier: workspace:*
+        version: link:../database
+      '@web-app/metadata':
+        specifier: workspace:*
+        version: link:../metadata
+      '@web-app/model':
+        specifier: workspace:*
+        version: link:../model
+      '@web-app/records':
+        specifier: workspace:*
+        version: link:../records
+      '@web-app/validation':
+        specifier: workspace:*
+        version: link:../validation
+    devDependencies:
+      '@web-app/tsconfig':
+        specifier: workspace:*
+        version: link:../../tooling/typescript
+      typescript:
+        specifier: 'catalog:'
+        version: 6.0.3
+
+  packages/flow-control:
+    devDependencies:
+      '@web-app/tsconfig':
+        specifier: workspace:*
+        version: link:../../tooling/typescript
+      typescript:
+        specifier: 'catalog:'
+        version: 6.0.3
+
+  packages/identity:
+    dependencies:
+      '@web-app/access':
+        specifier: workspace:*
+        version: link:../access
+      '@web-app/database':
+        specifier: workspace:*
+        version: link:../database
+      '@web-app/metadata':
+        specifier: workspace:*
+        version: link:../metadata
+      '@web-app/model':
+        specifier: workspace:*
+        version: link:../model
+      '@web-app/records':
+        specifier: workspace:*
+        version: link:../records
+      '@web-app/validation':
+        specifier: workspace:*
+        version: link:../validation
+    devDependencies:
+      '@web-app/tsconfig':
+        specifier: workspace:*
+        version: link:../../tooling/typescript
+      typescript:
+        specifier: 'catalog:'
+        version: 6.0.3
+
+  packages/kernel:
+    dependencies:
+      '@web-app/records':
+        specifier: workspace:*
+        version: link:../records
+      '@web-app/structures':
+        specifier: workspace:*
+        version: link:../structures
+    devDependencies:
+      '@web-app/tsconfig':
+        specifier: workspace:*
+        version: link:../../tooling/typescript
+      typescript:
+        specifier: 'catalog:'
+        version: 6.0.3
+
+  packages/metadata:
+    dependencies:
+      '@web-app/database':
+        specifier: workspace:*
+        version: link:../database
       '@web-app/flow-control':
         specifier: workspace:*
         version: link:../flow-control
+      '@web-app/model':
+        specifier: workspace:*
+        version: link:../model
       '@web-app/structures':
         specifier: workspace:*
         version: link:../structures
@@ -361,7 +522,61 @@ importers:
         specifier: 'catalog:'
         version: 6.0.3
 
-  packages/flow-control:
+  packages/model:
+    dependencies:
+      '@web-app/validation':
+        specifier: workspace:*
+        version: link:../validation
+    devDependencies:
+      '@web-app/tsconfig':
+        specifier: workspace:*
+        version: link:../../tooling/typescript
+      typescript:
+        specifier: 'catalog:'
+        version: 6.0.3
+
+  packages/records:
+    dependencies:
+      '@web-app/access':
+        specifier: workspace:*
+        version: link:../access
+      '@web-app/database':
+        specifier: workspace:*
+        version: link:../database
+      '@web-app/metadata':
+        specifier: workspace:*
+        version: link:../metadata
+      '@web-app/model':
+        specifier: workspace:*
+        version: link:../model
+      '@web-app/validation':
+        specifier: workspace:*
+        version: link:../validation
+    devDependencies:
+      '@web-app/tsconfig':
+        specifier: workspace:*
+        version: link:../../tooling/typescript
+      typescript:
+        specifier: 'catalog:'
+        version: 6.0.3
+
+  packages/schema-change:
+    dependencies:
+      '@web-app/access':
+        specifier: workspace:*
+        version: link:../access
+      '@web-app/database':
+        specifier: workspace:*
+        version: link:../database
+      '@web-app/metadata':
+        specifier: workspace:*
+        version: link:../metadata
+      '@web-app/model':
+        specifier: workspace:*
+        version: link:../model
+      '@web-app/validation':
+        specifier: workspace:*
+        version: link:../validation
     devDependencies:
       '@web-app/tsconfig':
         specifier: workspace:*

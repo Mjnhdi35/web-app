@@ -1,4 +1,4 @@
-import type { EndpointService } from '@web-app/core';
+import type { EndpointService } from '@web-app/endpoints';
 import { Router } from 'express';
 import { callerOf } from './auth.ts';
 

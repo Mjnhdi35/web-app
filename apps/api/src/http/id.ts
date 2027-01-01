@@ -1,4 +1,5 @@
-import { SchemaError, ValidationError, type RecordId } from '@web-app/core';
+import { SchemaError, ValidationError } from '@web-app/model';
+import type { RecordId } from '@web-app/database';
 import { check, z } from '@web-app/validation';
 
 const MAX_ID = 2 ** 31 - 1;

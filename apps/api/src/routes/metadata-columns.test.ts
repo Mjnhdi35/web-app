@@ -1,7 +1,7 @@
 import { once } from 'node:events';
 import type { Server } from 'node:http';
 import { createSandbox } from '@web-app/adapter-postgres/testing';
-import type { Adapter } from '@web-app/core';
+import type { Adapter } from '@web-app/database';
 import { z } from '@web-app/validation';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { createApp } from '../http/app.ts';

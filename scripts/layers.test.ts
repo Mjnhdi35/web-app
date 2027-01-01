@@ -1,26 +1,26 @@
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { dirname, join } from 'node:path';
+import { join } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
-import { brokenLayers, coreLayers } from './layers.ts';
+import { brokenLayers, packageLayers } from './layers.ts';
 
-describe('the folders of the core', () => {
-  it('import only from lower layers', () => {
-    const root = join(import.meta.dirname, '../packages/core/src');
-    expect(brokenLayers(root, coreLayers)).toEqual([]);
+describe('the packages', () => {
+  it('depend only on lower layers', () => {
+    expect(brokenLayers(join(import.meta.dirname, '../packages'), packageLayers)).toEqual([]);
   });
 });
 
 describe('brokenLayers', () => {
-  const layers = [['low'], ['left', 'right'], ['high']];
+  const layers = [['low'], ['left', 'right', 'adapter-a'], ['high']];
   const roots: string[] = [];
 
-  function broken(files: Readonly<Record<string, string>>): string[] {
+  function broken(packages: Readonly<Record<string, readonly string[]>>): string[] {
     const root = mkdtempSync(join(tmpdir(), 'layers-'));
     roots.push(root);
-    for (const [name, code] of Object.entries(files)) {
-      mkdirSync(dirname(join(root, name)), { recursive: true });
-      writeFileSync(join(root, name), code);
+    for (const [name, used] of Object.entries(packages)) {
+      mkdirSync(join(root, name));
+      const dependencies = Object.fromEntries(used.map((other) => [other, '*']));
+      writeFileSync(join(root, name, 'package.json'), JSON.stringify({ dependencies }));
     }
     return brokenLayers(root, layers);
   }
@@ -29,30 +29,19 @@ describe('brokenLayers', () => {
     for (const root of roots.splice(0)) rmSync(root, { recursive: true });
   });
 
-  it('accepts the same folder, a lower layer and the entry', () => {
-    const files = {
-      'index.ts': "export { a } from './high/a.ts';\n",
-      'low/a.ts': 'export const a = 1;\n',
-      'high/b.ts': "export const b = 1;\nimport { c } from 'a-package';\n",
-      'high/a.ts': "import { a } from '../low/a.ts';\nimport { b } from './b.ts';\n",
-    };
-    expect(broken(files)).toEqual([]);
+  it('accepts a lower layer and packages of others', () => {
+    expect(broken({ low: ['express'], high: ['@web-app/low', '@web-app/left'] })).toEqual([]);
   });
 
   it.each([
-    ['a higher layer', "import { a } from '../high/a.ts';\n", '../high/a.ts'],
-    ['its own layer', "export type { A } from '../right/a.ts';\n", '../right/a.ts'],
-    ['a file outside the folders', "import {\n  a,\n} from '../index.ts';\n", '../index.ts'],
-    ['a folder in no layer', "import '../other/a.ts';\n", '../other/a.ts'],
-    ['a later import', "const a = await import('../high/a.ts');\n", '../high/a.ts'],
-  ])('names an import from %s', (_, code, path) => {
-    expect(broken({ 'left/a.ts': code })).toEqual([`left/a.ts imports ${path}`]);
+    ['a higher layer', 'left', 'high'],
+    ['its own layer', 'left', 'right'],
+    ['an adapter, which only an app joins', 'high', 'adapter-a'],
+  ])('names a dependency on %s', (_, name, used) => {
+    expect(broken({ [name]: [`@web-app/${used}`] })).toEqual([`${name} depends on ${used}`]);
   });
 
-  it('names a file that is in no layer', () => {
-    expect(broken({ 'other/a.ts': '', 'loose.ts': '' })).toEqual([
-      'loose.ts is on no layer',
-      'other/a.ts is on no layer',
-    ]);
+  it('names a package on no layer', () => {
+    expect(broken({ other: [] })).toEqual(['other is on no layer']);
   });
 });

@@ -14,8 +14,16 @@
     "watch": "pnpm run dev"
   },
   "dependencies": {
+    "@web-app/access": "workspace:*",
     "@web-app/adapter-postgres": "workspace:*",
-    "@web-app/core": "workspace:*",
+    "@web-app/database": "workspace:*",
+    "@web-app/endpoints": "workspace:*",
+    "@web-app/identity": "workspace:*",
+    "@web-app/kernel": "workspace:*",
+    "@web-app/metadata": "workspace:*",
+    "@web-app/model": "workspace:*",
+    "@web-app/records": "workspace:*",
+    "@web-app/schema-change": "workspace:*",
     "@web-app/validation": "workspace:*",
     "awilix": "^14.0.2",
     "express": "^5.3.0"

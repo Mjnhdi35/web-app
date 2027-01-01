@@ -11,14 +11,14 @@ Headless backend for developers, inspired by Directus and Strapi: open source, s
 | `api`              | `apps/api`                  | HTTP server (Express 5)                         |
 | `web`              | `apps/web`                  | Admin and the public pages `/site` (Next.js)    |
 | `ui`               | `packages/ui`               | Shared React components and theme               |
-| `core`             | `packages/core`             | Database-neutral model and adapter interface    |
+| server packages    | `packages/CLAUDE.md`        | Model, records, access and more, in layers      |
 | `validation`       | `packages/validation`       | The only way into zod: parsing and shared rules |
 | `adapter-postgres` | `packages/adapter-postgres` | The only code that uses Knex and SQL            |
 | `sdk`              | `packages/sdk`              | Typed client of the API, for frontends          |
 | repo tools         | `scripts/`                  | CI checks and code shared with hooks            |
 | tooling            | `tooling/`                  | Shared TypeScript config                        |
 
-The boundary between `core` and adapters is ADR 0005; lint refuses a `knex` or `pg` import outside an adapter.
+The server packages (`model` up to `kernel`) hold no SQL and are what "core" means below. Their boundary to adapters is ADR 0005, their layers ADR 0031; lint refuses a `knex` or `pg` import outside an adapter, and a test an import of a higher layer.
 Before working in an app or package, read its `CLAUDE.md` with the Read tool; a shell command does not load it.
 
 ## Commands (run at the root)

@@ -1,4 +1,5 @@
-import { isAdministrator, type AuthService, type Caller } from '@web-app/core';
+import { type Caller, isAdministrator } from '@web-app/access';
+import type { AuthService } from '@web-app/identity';
 import express, { Router, type RequestHandler, type Response } from 'express';
 import { refuseBadInput } from '../http/body.ts';
 import { sendError } from '../http/errors.ts';

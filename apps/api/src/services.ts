@@ -1,26 +1,14 @@
 /** The one place that knows how the services are put together. */
-import {
-  AccessCheck,
-  AuthService,
-  ChangeService,
-  createDefinitionCache,
-  databaseModule,
-  DefinitionService,
-  EndpointService,
-  Kernel,
-  modelsModule,
-  RecordService,
-  type Registry,
-  RoleService,
-  UsersModel,
-  type Adapter,
-  type AuthOptions,
-  type DatabaseOptions,
-  type DefinitionCache,
-  type Module,
-  type WriteHooks,
-} from '@web-app/core';
+import type { Adapter } from '@web-app/database';
+import { createDefinitionCache, type DefinitionCache } from '@web-app/metadata';
+import { AccessCheck, RoleService } from '@web-app/access';
+import { RecordService, type Registry, type WriteHooks } from '@web-app/records';
+import { type AuthOptions, AuthService, UsersModel } from '@web-app/identity';
+import { EndpointService } from '@web-app/endpoints';
+import { ChangeService, DefinitionService } from '@web-app/schema-change';
+import { Kernel, type Module } from '@web-app/kernel';
 import { asClass, asFunction, asValue, createContainer, InjectionMode } from 'awilix';
+import { databaseModule, type DatabaseOptions, modelsModule } from './modules.ts';
 
 interface Cradle {
   readonly adapter: Adapter;

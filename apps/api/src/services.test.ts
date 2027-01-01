@@ -1,6 +1,9 @@
 import { createPostgresAdapter } from '@web-app/adapter-postgres';
 import { createSandbox, createScratchDatabase } from '@web-app/adapter-postgres/testing';
-import { administrator, ValidationError, type Adapter, type Module } from '@web-app/core';
+import { ValidationError } from '@web-app/model';
+import type { Adapter } from '@web-app/database';
+import { administrator } from '@web-app/access';
+import type { Module } from '@web-app/kernel';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createServices } from './services.ts';
 

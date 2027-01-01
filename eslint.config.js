@@ -40,18 +40,11 @@ const refusedSyntax = [
 // Files with a function above the limits when these were set (design 0017). Take a file out once
 // it is split; never add one.
 const oversized = [
-  '**/src/openapi.ts',
-  '**/src/routes/data.ts',
-  '**/src/routes/public.ts',
   '**/components/endpoint.tsx',
   '**/lib/fields.ts',
   '**/lib/forward.ts',
   '**/src/records/records.ts',
-  '**/src/schema/create-tables.ts',
   '**/src/schema/operations.ts',
-  '**/src/endpoints/endpoint.ts',
-  '**/src/model/record-problems.ts',
-  '**/src/schema-change/requests.ts',
   '**/src/client.ts',
   '**/src/components/model-form.tsx',
 ];

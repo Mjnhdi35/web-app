@@ -1,10 +1,7 @@
-import {
-  SchemaError,
-  ValidationError,
-  type Caller,
-  type RecordId,
-  type Target,
-} from '@web-app/core';
+import { SchemaError, ValidationError } from '@web-app/model';
+import type { RecordId } from '@web-app/database';
+import type { Caller } from '@web-app/access';
+import type { Target } from '@web-app/records';
 import { Router } from 'express';
 import { check, z } from '@web-app/validation';
 import { callerOf } from './auth.ts';
@@ -51,6 +48,34 @@ export function dataRoutes({ records }: Services): Router {
     response.json({ data: found.records, total: found.total });
   });
 
+  router.post('/:table', async (request, response) => {
+    const body = bodyOf(createBody, request.body, '{ "records": [...] }');
+    const ids = await records.create(callerOf(response), request.params.table, body.records);
+    response.status(201).json({ ids });
+  });
+
+  router.patch('/:table', async (request, response) => {
+    const expected = '{ "ids" or "filter": ..., "values": {...} }';
+    const { values, ...target } = bodyOf(updateBody, request.body, expected);
+    const ids = await records.update(
+      callerOf(response),
+      request.params.table,
+      targetOf(target),
+      values,
+    );
+    response.json({ ids });
+  });
+
+  router.delete('/:table', async (request, response) => {
+    const target = targetOf(request.body);
+    response.json({ ids: await records.delete(callerOf(response), request.params.table, target) });
+  });
+
+  oneRecord(router, records);
+  return router;
+}
+
+function oneRecord(router: Router, records: Services['records']): void {
   const missing = () => new SchemaError('no record with that id', 'not_found');
 
   router.get('/:table/:id', async (request, response) => {
@@ -81,29 +106,4 @@ export function dataRoutes({ records }: Services): Router {
     if (ids.length === 0) throw missing();
     response.json({ ids });
   });
-
-  router.post('/:table', async (request, response) => {
-    const body = bodyOf(createBody, request.body, '{ "records": [...] }');
-    const ids = await records.create(callerOf(response), request.params.table, body.records);
-    response.status(201).json({ ids });
-  });
-
-  router.patch('/:table', async (request, response) => {
-    const expected = '{ "ids" or "filter": ..., "values": {...} }';
-    const { values, ...target } = bodyOf(updateBody, request.body, expected);
-    const ids = await records.update(
-      callerOf(response),
-      request.params.table,
-      targetOf(target),
-      values,
-    );
-    response.json({ ids });
-  });
-
-  router.delete('/:table', async (request, response) => {
-    const target = targetOf(request.body);
-    response.json({ ids: await records.delete(callerOf(response), request.params.table, target) });
-  });
-
-  return router;
 }

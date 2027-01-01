@@ -170,7 +170,13 @@ In PowerShell the second line is `$env:DATABASE_URL='postgres://app:app@127.0.0.
 - `apps/api`: the HTTP API
 - `apps/web`: the Next.js app: the admin, and the public pages under `/site`
 - `packages/ui`: shared React components
-- `packages/core`: table definitions, change plans, queries and writes, with no SQL
+- `packages/model`: tables, fields, relations, filters and errors, as the whole server speaks of them
+- `packages/database`: what is asked of any database
+- `packages/metadata`: reads the description of the tables and remembers it
+- `packages/access`: what a caller may do
+- `packages/records`: reads and writes records
+- `packages/identity`, `packages/endpoints`, `packages/schema-change`: users and tokens, own addresses, changes of the tables
+- `packages/kernel`: starts and stops the parts in order
 - `packages/adapter-postgres`: the PostgreSQL adapter
 - `packages/validation`: parsing and shared rules
 - `packages/structures`: data arranged and searched in memory

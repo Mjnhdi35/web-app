@@ -1,11 +1,7 @@
 /** Calling endpoints (ADR 0014). The one place that reads records without asking for a token. */
-import {
-  anonymous,
-  ValidationError,
-  type Call,
-  type EndpointMethod,
-  type EndpointService,
-} from '@web-app/core';
+import { ValidationError } from '@web-app/model';
+import { anonymous } from '@web-app/access';
+import type { Call, EndpointMethod, EndpointService } from '@web-app/endpoints';
 import { check, z } from '@web-app/validation';
 import express, { Router, type Request, type RequestHandler, type Response } from 'express';
 import type { Identify } from '../http/auth.ts';
@@ -20,9 +16,8 @@ const page = z.strictObject({
 });
 const json = express.json({ limit: '1mb' });
 
-export function publicRoutes(endpoints: EndpointService, identify: Identify): Router {
-  const router = Router();
-
+/** Who may come in, and what they may then do. */
+function doorOf(endpoints: EndpointService, identify: Identify) {
   /** Answers 401 itself; a request without a token is anonymous. */
   const callerFrom = async (request: Request, response: Response) => {
     const caller = await identify(request.headers.authorization);
@@ -64,6 +59,14 @@ export function publicRoutes(endpoints: EndpointService, identify: Identify): Ro
     if (call === undefined) throw new Error('the route lacks its gate');
     return call;
   };
+
+  return { callerFrom, open, gate, gated };
+}
+
+export function publicRoutes(endpoints: EndpointService, identify: Identify): Router {
+  const router = Router();
+
+  const { callerFrom, open, gate, gated } = doorOf(endpoints, identify);
 
   router.get('/openapi.json', async (request, response) => {
     const caller = await callerFrom(request, response);

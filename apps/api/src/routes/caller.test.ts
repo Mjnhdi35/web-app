@@ -1,7 +1,9 @@
 import { once } from 'node:events';
 import type { Server } from 'node:http';
 import { createSandbox } from '@web-app/adapter-postgres/testing';
-import { administrator, ModelService, type Caller, type Module } from '@web-app/core';
+import { administrator, type Caller } from '@web-app/access';
+import { ModelService } from '@web-app/records';
+import type { Module } from '@web-app/kernel';
 import express, { type Express } from 'express';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { createApp } from '../http/app.ts';
