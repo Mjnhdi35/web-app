@@ -1,4 +1,5 @@
 import { setTimeout as sleep } from 'node:timers/promises';
+import { Gateway } from '@web-app/gateway';
 import { createPostgresAdapter } from '@web-app/adapter-postgres';
 import { createApp } from './http/app.ts';
 import {
@@ -10,6 +11,7 @@ import {
   readDrainSeconds,
   readSessionDays,
   readTrustedProxies,
+  readWebUrl,
 } from './config.ts';
 import { addApiRoutes } from './routes/api.ts';
 import { createServices } from './services.ts';
@@ -37,12 +39,15 @@ const services = createServices(adapter, {
   autoMigrate: readAutoMigrate(process.env),
   log,
 });
+const webUrl = readWebUrl(process.env);
+const gateway = webUrl === undefined ? undefined : new Gateway({ webUrl });
 const readiness = new Readiness(() => adapter.tableVersion('sys_tables'));
 const app = createApp(
   {
     adminToken,
     log,
     readiness,
+    gateway,
     auth: services.auth,
     endpoints: services.endpoints,
     corsOrigins: readCorsOrigins(process.env),
@@ -61,6 +66,13 @@ const server = app.listen(port, (error) => {
   if (error) throw error;
   log(`API listening on port ${String(port)}`);
 });
+
+if (gateway !== undefined) {
+  server.on('upgrade', (request, socket, head) => {
+    const address = request.socket.remoteAddress ?? '';
+    gateway.upgrade(request, socket, head, { address, protocol: 'http' });
+  });
+}
 
 async function stop(signal: string): Promise<void> {
   // A second signal then gets the default behaviour and ends the process at once.

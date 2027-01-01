@@ -10,6 +10,20 @@ There is no staging or production environment yet. What follows for them is what
 - A table changed through one process is known to the others within 2 seconds.
 - Automatic times come from the clock of the process that writes, not from the database. Keep the clocks of the machines in step, and do not decide an order by times that two machines wrote.
 
+## One address
+
+With `WEB_URL` the API answers `/api`, `/system`, `/health`, `/ready` and `/openapi.json` itself and passes everything else on to the web app. Without it nothing changes.
+
+| Program | Setting                                                                                     |
+| ------- | ------------------------------------------------------------------------------------------- |
+| API     | `WEB_URL=http://127.0.0.1:3001`, `TRUSTED_PROXIES=127.0.0.1`                                |
+| Web     | `API_URL=http://127.0.0.1:3000`, `ADMIN_URL=<the address people open>`, `BEHIND_PROXY=true` |
+
+- The web app must not be reachable by others: it believes what the gateway says about where a request comes from.
+- It calls the API by its inside address. When a wrong setting sends a request round, it is refused with 508.
+- It costs time: about 3.4 ms at the median for 20 requests at once, measured on 2027-01-02 on the development machine with an answer of 20 KB and everything in one process. Large files and heavy traffic belong to a web server in front, with the same division of paths.
+- Certificates are not handled here. A web server in front ends TLS, and its address belongs in `TRUSTED_PROXIES`.
+
 ## Databases
 
 | Database   | Where                                                        | Who has the credential        |

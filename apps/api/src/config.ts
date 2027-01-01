@@ -72,6 +72,21 @@ export function readCorsOrigins(env: NodeJS.ProcessEnv): string[] {
   return given;
 }
 
+const webUrl = z.url({ protocol: /^http$/ });
+
+/** The web app that answers what the API does not; undefined when it has its own address. */
+export function readWebUrl(env: NodeJS.ProcessEnv): string | undefined {
+  const given = env['WEB_URL'];
+  if (given === undefined || given === '') return undefined;
+  const result = check(webUrl, given);
+  if (!result.ok || new URL(result.value).origin !== given) {
+    throw new Error(
+      'WEB_URL must be an http address without a path, such as http://127.0.0.1:3001',
+    );
+  }
+  return given;
+}
+
 /** Names Express knows for the addresses of this machine and of private networks. */
 const networks = new Set(['loopback', 'linklocal', 'uniquelocal']);
 

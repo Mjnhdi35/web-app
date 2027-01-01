@@ -257,6 +257,9 @@ importers:
       '@web-app/flow-control':
         specifier: workspace:*
         version: link:../../packages/flow-control
+      '@web-app/gateway':
+        specifier: workspace:*
+        version: link:../../packages/gateway
       '@web-app/identity':
         specifier: workspace:*
         version: link:../../packages/identity
@@ -448,6 +451,15 @@ importers:
         version: 6.0.3
 
   packages/flow-control:
+    devDependencies:
+      '@web-app/tsconfig':
+        specifier: workspace:*
+        version: link:../../tooling/typescript
+      typescript:
+        specifier: 'catalog:'
+        version: 6.0.3
+
+  packages/gateway:
     devDependencies:
       '@web-app/tsconfig':
         specifier: workspace:*

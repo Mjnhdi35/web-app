@@ -6,6 +6,7 @@ import {
   readDatabaseLimits,
   readDrainSeconds,
   readTrustedProxies,
+  readWebUrl,
 } from './config.ts';
 
 const ADMIN_TOKEN = 'a'.repeat(32);
@@ -51,6 +52,20 @@ describe('readDrainSeconds', () => {
   it.each(['-1', '61', '1.5', 'x'])('refuses %s', (value) => {
     expect(() => readDrainSeconds({ DRAIN_SECONDS: value })).toThrow('DRAIN_SECONDS');
   });
+});
+
+describe('readWebUrl', () => {
+  it('is undefined when unset, and otherwise an http address', () => {
+    expect(readWebUrl({})).toBeUndefined();
+    expect(readWebUrl({ WEB_URL: 'http://127.0.0.1:3001' })).toBe('http://127.0.0.1:3001');
+  });
+
+  it.each(['https://a.test', 'http://a.test/', 'http://a.test/x', 'http://u:p@a.test', 'a.test'])(
+    'refuses %s',
+    (value) => {
+      expect(() => readWebUrl({ WEB_URL: value })).toThrow('WEB_URL');
+    },
+  );
 });
 
 describe('readAutoMigrate', () => {

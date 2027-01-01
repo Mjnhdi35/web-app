@@ -1,6 +1,7 @@
+import { type Gateway, ownerOf } from '@web-app/gateway';
 import type { AuthService } from '@web-app/identity';
 import type { EndpointService } from '@web-app/endpoints';
-import express, { type Express } from 'express';
+import express, { type Express, type RequestHandler } from 'express';
 import { onlyAdministrator, ownRoutes, signInRoute } from '../routes/auth.ts';
 import { publicRoutes } from '../routes/public.ts';
 import { identifier, requireToken } from './auth.ts';
@@ -19,11 +20,24 @@ export interface AppOptions {
   readonly endpoints?: EndpointService;
   /** Origins whose pages may read the answers; none by default. */
   readonly corsOrigins?: readonly string[];
+  /** Without it only the API answers; with it the web app answers every other address. */
+  readonly gateway?: Gateway | undefined;
   /** Without it there is no `/ready`. */
   readonly readiness?: Readiness;
   /** The proxies whose word is taken for where a request comes from; none by default. */
   readonly trustedProxies?: readonly string[];
 }
+
+const toWeb =
+  (gateway: Gateway): RequestHandler =>
+  async (request, response, next) => {
+    if (ownerOf(request.originalUrl) === 'api') {
+      next();
+      return;
+    }
+    const { ip = '', protocol } = request;
+    await gateway.pass(request, response, { address: ip, protocol });
+  };
 
 /**
  * Routes added by `addRoutes` need the administrator and come before the 404 and error
@@ -38,6 +52,7 @@ export function createApp(
     corsOrigins = [],
     trustedProxies = [],
     readiness,
+    gateway,
   }: AppOptions,
   addRoutes?: (app: Express) => void,
 ): Express {
@@ -45,6 +60,8 @@ export function createApp(
   app.disable('x-powered-by');
   app.set('trust proxy', [...trustedProxies]);
   app.use(logRequests(log));
+  // Before the headers below: the web app says itself what may be stored.
+  if (gateway !== undefined) app.use(toWeb(gateway));
   app.use((_request, response, next) => {
     // Answers depend on who asks and hold what people typed.
     response.set({ 'cache-control': 'no-store', 'x-content-type-options': 'nosniff' });

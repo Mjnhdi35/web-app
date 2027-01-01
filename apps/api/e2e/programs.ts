@@ -22,7 +22,7 @@ export interface Program {
   readonly stop: () => Promise<void>;
 }
 
-async function freePort(): Promise<number> {
+export async function freePort(): Promise<number> {
   const probe = createServer().listen(0);
   await once(probe, 'listening');
   const address = probe.address();
@@ -92,13 +92,17 @@ export async function startApi(
   return { ...(await started(server, `http://127.0.0.1:${port}`, '/ready')), token, drain };
 }
 
-export async function startWeb(apiUrl: string): Promise<Program> {
-  const port = String(await freePort());
+export async function startWeb(
+  apiUrl: string,
+  env: Readonly<Record<string, string>> = {},
+  port = '',
+): Promise<Program> {
+  const own = port === '' ? String(await freePort()) : port;
   // `localhost`: the browser accepts a `Secure` cookie from it over http.
-  const url = `http://localhost:${port}`;
-  const server = spawn(process.execPath, [next, 'start', '--port', port], {
+  const url = `http://localhost:${own}`;
+  const server = spawn(process.execPath, [next, 'start', '--port', own], {
     cwd: web,
-    env: { ...process.env, API_URL: apiUrl, ADMIN_URL: url },
+    env: { ...process.env, API_URL: apiUrl, ADMIN_URL: url, ...env },
     stdio: ['ignore', 'ignore', 'inherit'],
   });
   return started(server, url, '/admin/sign-in');

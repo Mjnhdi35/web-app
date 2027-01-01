@@ -19,6 +19,7 @@
     "@web-app/database": "workspace:*",
     "@web-app/endpoints": "workspace:*",
     "@web-app/flow-control": "workspace:*",
+    "@web-app/gateway": "workspace:*",
     "@web-app/identity": "workspace:*",
     "@web-app/kernel": "workspace:*",
     "@web-app/metadata": "workspace:*",

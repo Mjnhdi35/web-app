@@ -185,6 +185,7 @@ In PowerShell the second line is `$env:DATABASE_URL='postgres://app:app@127.0.0.
 - `packages/validation`: parsing and shared rules
 - `packages/structures`: data arranged and searched in memory
 - `packages/flow-control`: how much runs at once, and when again
+- `packages/gateway`: which part answers an address, so that one serves the API and the web app
 - `packages/sdk`: typed client of the API
 - `tooling/typescript`, `eslint.config.js`: configuration shared by all of them
 

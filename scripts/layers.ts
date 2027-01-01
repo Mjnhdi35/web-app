@@ -4,7 +4,7 @@ import { join } from 'node:path';
 
 /** From the lowest layer up. Packages on one layer do not know each other. */
 export const packageLayers: readonly (readonly string[])[] = [
-  ['structures', 'flow-control', 'validation', 'ui'],
+  ['structures', 'flow-control', 'gateway', 'validation', 'ui'],
   ['model', 'sdk'],
   ['database'],
   ['metadata'],
