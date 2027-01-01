@@ -121,7 +121,7 @@ async function readThroughApi(databaseUrl: string): Promise<string | undefined> 
   child.stderr.on('data', (chunk: Buffer) => (stderr += chunk.toString()));
   const closed = once(child, 'close');
   try {
-    for (const deadline = Date.now() + 10_000; Date.now() < deadline; await sleep(100)) {
+    for (const deadline = Date.now() + 10_000; Date.now() < deadline;) {
       if (child.exitCode !== null) return `the API did not start: ${stderr.trim()}`;
       let response: Response;
       try {
@@ -130,7 +130,8 @@ async function readThroughApi(databaseUrl: string): Promise<string | undefined> 
           signal: AbortSignal.timeout(2000),
         });
       } catch {
-        continue; // Not listening yet.
+        await sleep(100); // Not listening yet.
+        continue;
       }
       const body = await response.text();
       const read = response.ok && body.includes('"id"');
