@@ -4,6 +4,7 @@ import { useQueryClient } from '@tanstack/react-query';
 import { ApiError, type Table } from '@web-app/sdk';
 import { Button } from '@web-app/ui/components/button';
 import { ModelForm } from '@web-app/ui/components/model-form';
+import { Page } from '@web-app/ui/components/page';
 import { conflictFields, tableFields, tableTexts } from '../lib/table-form';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
@@ -32,13 +33,7 @@ export function RecordForm({
   if (pending) return <p>Loading</p>;
 
   return (
-    <div className="grid gap-4">
-      <h1 className="text-lg font-semibold">{title}</h1>
-      {failure !== undefined && (
-        <p role="alert" className="text-sm text-destructive">
-          {failure}
-        </p>
-      )}
+    <Page title={title} failure={failure}>
       <ModelForm
         title={title}
         fields={tableFields(definition, { creating: id === undefined, references })}
@@ -81,6 +76,6 @@ export function RecordForm({
           </Button>
         }
       />
-    </div>
+    </Page>
   );
 }

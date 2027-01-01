@@ -1,79 +1,32 @@
 // The built admin against the built API, in a real browser: signing in and what it may reach.
-import { spawn, type ChildProcess } from 'node:child_process';
 import { randomBytes } from 'node:crypto';
-import { once } from 'node:events';
-import { createRequire } from 'node:module';
-import { createServer } from 'node:net';
-import { setTimeout as sleep } from 'node:timers/promises';
-import { fileURLToPath } from 'node:url';
 import { createScratchDatabase } from '@web-app/adapter-postgres/testing';
 import { createClient } from '@web-app/sdk';
 import { chromium, type Browser, type BrowserContext, type Page } from 'playwright-core';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import { channel, startApi, startWeb, type Program } from './programs.ts';
 
-const main = fileURLToPath(new URL('../dist/main.js', import.meta.url));
-const app = fileURLToPath(new URL('../../web', import.meta.url));
-const next = createRequire(`${app}/package.json`).resolve('next/dist/bin/next');
-const channel =
-  process.env['BROWSER_CHANNEL'] ?? (process.platform === 'win32' ? 'msedge' : 'chrome');
 const url = process.env['DATABASE_URL'];
-const adminToken = randomBytes(32).toString('hex');
 const password = randomBytes(12).toString('hex');
-
-async function freePort(): Promise<number> {
-  const probe = createServer().listen(0);
-  await once(probe, 'listening');
-  const address = probe.address();
-  probe.close();
-  if (address === null || typeof address === 'string') throw new Error('no TCP address');
-  return address.port;
-}
-
-async function answering(server: ChildProcess, address: string): Promise<void> {
-  for (let attempt = 0; attempt < 100; attempt += 1) {
-    try {
-      if ((await fetch(address)).ok) return;
-    } catch (error) {
-      if (server.exitCode !== null) throw error;
-    }
-    await sleep(100);
-  }
-  throw new Error(`${address} did not answer`);
-}
-
-async function stop(server: ChildProcess | undefined): Promise<void> {
-  if (server === undefined || server.exitCode !== null) return;
-  const closed = once(server, 'close');
-  server.kill();
-  await closed;
-}
 
 // Needs a real PostgreSQL.
 describe.skipIf(url === undefined)('signing in to the admin', () => {
   let database: { url: string; drop: () => Promise<void> };
-  let api: ChildProcess | undefined;
-  let admin: ChildProcess | undefined;
+  let api: Program | undefined;
+  let admin: Program | undefined;
   let browser: Browser | undefined;
   let context: BrowserContext;
   let page: Page;
   let base: string;
   let apiUrl: string;
+  let adminToken: string;
 
   beforeAll(async () => {
     database = await createScratchDatabase(url ?? '');
-    const apiPort = await freePort();
-    apiUrl = `http://127.0.0.1:${String(apiPort)}`;
-    api = spawn(process.execPath, [main], {
-      env: {
-        ...process.env,
-        DATABASE_URL: database.url,
-        PORT: String(apiPort),
-        ADMIN_TOKEN: adminToken,
-        AUTO_MIGRATE: 'true',
-      },
-      stdio: ['ignore', 'ignore', 'inherit'],
-    });
-    await answering(api, `${apiUrl}/health`);
+    const started = await startApi(database.url);
+    api = started;
+    apiUrl = started.url;
+    adminToken = started.token;
 
     const operator = createClient({ baseUrl: apiUrl, token: adminToken });
     const owner = await operator.users.create({ email: 'ann@example.test', password });
@@ -100,22 +53,15 @@ describe.skipIf(url === undefined)('signing in to the admin', () => {
     ]);
     await operator.schema.apply(plan);
 
-    const port = await freePort();
-    // `localhost`: the browser accepts a `Secure` cookie from it over http.
-    base = `http://localhost:${String(port)}`;
-    admin = spawn(process.execPath, [next, 'start', '--port', String(port)], {
-      cwd: app,
-      env: { ...process.env, API_URL: apiUrl, ADMIN_URL: base },
-      stdio: ['ignore', 'ignore', 'inherit'],
-    });
-    await answering(admin, `${base}/admin/sign-in`);
+    admin = await startWeb(apiUrl);
+    base = admin.url;
     browser = await chromium.launch({ channel });
   });
 
   afterAll(async () => {
     await browser?.close();
-    await stop(admin);
-    await stop(api);
+    await admin?.stop();
+    await api?.stop();
     await database.drop();
   });
 
@@ -137,6 +83,8 @@ describe.skipIf(url === undefined)('signing in to the admin', () => {
     await page.getByLabel('Password').fill(given);
     await page.getByRole('button', { name: 'Sign in' }).click();
   };
+  const sidebar = () => page.getByRole('navigation', { name: 'Main' });
+  const main = () => page.getByRole('main');
   const session = async () => (await context.cookies()).find((c) => c.name === '__Host-session');
   const problem = () => page.getByRole('alert').filter({ hasText: /\S/ }).textContent();
 
@@ -202,7 +150,7 @@ describe.skipIf(url === undefined)('signing in to the admin', () => {
 
   const openProducts = async () => {
     await signIn('ann@example.test', password);
-    await page.getByRole('link', { name: 'product' }).click();
+    await sidebar().getByRole('link', { name: 'product' }).click();
     await page.getByRole('heading', { name: 'product' }).waitFor();
   };
   // A page that was left stays in the document, hidden.
@@ -255,7 +203,7 @@ describe.skipIf(url === undefined)('signing in to the admin', () => {
     await operator.records.create('shelf', [{ title: 'Poetry' }, { title: 'History' }]);
 
     await signIn('ann@example.test', password);
-    await page.getByRole('link', { name: 'Books' }).click();
+    await sidebar().getByRole('link', { name: 'Books' }).click();
     await page.getByRole('heading', { name: 'Books' }).waitFor();
     await page.getByRole('button', { name: 'New record' }).click();
     await input('title').fill('Odes');
@@ -273,12 +221,12 @@ describe.skipIf(url === undefined)('signing in to the admin', () => {
     const operator = createClient({ baseUrl: apiUrl, token: adminToken });
     const made = await operator.records.create('product', [{ title: 'Oolong', price: '7.00' }]);
     await signIn('ann@example.test', password);
-    await page.getByRole('link', { name: 'Endpoints' }).click();
+    await sidebar().getByRole('link', { name: 'Endpoints' }).click();
     // The form is made anew once the tables arrive, so the table is chosen first.
     await input('Table').selectOption('product');
     await input('Endpoint name').fill('catalog');
     await page.getByRole('button', { name: 'Create endpoint' }).click();
-    await page.getByRole('link', { name: 'catalog' }).click();
+    await main().getByRole('link', { name: 'catalog' }).click();
 
     await page.getByLabel('Method', { exact: true }).selectOption('get');
     await input('Public').check();
@@ -367,13 +315,13 @@ describe.skipIf(url === undefined)('signing in to the admin', () => {
       questions.push(dialog.message());
       void dialog.dismiss();
     });
-    await page.getByRole('link', { name: 'Users', exact: true }).click();
+    await sidebar().getByRole('link', { name: 'Users', exact: true }).click();
     await expect(input('title').inputValue()).resolves.toBe('Not saved');
     page.once('dialog', (dialog) => {
       questions.push(dialog.message());
       void dialog.accept();
     });
-    await page.getByRole('link', { name: 'Users', exact: true }).click();
+    await sidebar().getByRole('link', { name: 'Users', exact: true }).click();
     await page.getByRole('heading', { name: 'Users', exact: true }).waitFor();
     expect(questions).toHaveLength(2);
   });
@@ -406,7 +354,7 @@ describe.skipIf(url === undefined)('signing in to the admin', () => {
 
   const open = async (link: string, heading: string) => {
     await signIn('ann@example.test', password);
-    await page.getByRole('link', { name: link, exact: true }).click();
+    await sidebar().getByRole('link', { name: link, exact: true }).click();
     await page.getByRole('heading', { name: heading, exact: true }).waitFor();
   };
   // By role, so a form of a page that was left is not found.
@@ -423,7 +371,7 @@ describe.skipIf(url === undefined)('signing in to the admin', () => {
     await form('New table').getByRole('button', { name: 'Plan' }).click();
     await plan().getByText('create table: tag').waitFor();
     await apply();
-    await page.getByRole('link', { name: 'tag', exact: true }).click();
+    await main().getByRole('link', { name: 'tag', exact: true }).click();
 
     await form('New field').getByLabel('Field name').fill('label');
     await form('New field').getByLabel('Type').selectOption('string');
@@ -453,7 +401,7 @@ describe.skipIf(url === undefined)('signing in to the admin', () => {
     await form('New table').getByRole('button', { name: 'Plan' }).click();
     await plan().getByText('create table: message').waitFor();
     await apply();
-    await page.getByRole('link', { name: 'message', exact: true }).waitFor();
+    await main().getByRole('link', { name: 'message', exact: true }).waitFor();
 
     const operator = createClient({ baseUrl: apiUrl, token: adminToken });
     const body = { name: 'body', type: 'string', is_nullable: true };
@@ -509,20 +457,20 @@ describe.skipIf(url === undefined)('signing in to the admin', () => {
     await plan().getByRole('button', { name: 'Apply' }).click();
     await plan().getByRole('button', { name: 'Plan again' }).click();
     await apply();
-    await page.getByRole('link', { name: 'note', exact: true }).waitFor();
+    await main().getByRole('link', { name: 'note', exact: true }).waitFor();
   });
 
   it('gives a new user a role and a token that may do what the role grants', async () => {
     await open('Roles', 'Roles');
     await form('New role').getByLabel('Role name').fill('reader');
     await form('New role').getByRole('button', { name: 'Create role' }).click();
-    await page.getByRole('link', { name: 'reader', exact: true }).click();
+    await main().getByRole('link', { name: 'reader', exact: true }).click();
     await form('Grant').getByLabel('Table').selectOption('product');
     await form('Grant').getByLabel('Action').selectOption('read');
     await form('Grant').getByRole('button', { name: 'Grant' }).click();
     await cell('read').waitFor();
 
-    await page.getByRole('link', { name: 'Users', exact: true }).click();
+    await sidebar().getByRole('link', { name: 'Users', exact: true }).click();
     await form('New user').getByLabel('Email').fill('carol@example.test');
     await form('New user').getByLabel('Password').fill(password);
     await form('New user').getByRole('button', { name: 'Create user' }).click();

@@ -1,35 +1,29 @@
 import { Container } from '@web-app/ui/components/container';
 import { Suspense, type ReactNode } from 'react';
-import Link from 'next/link';
 import { Providers } from '../../../components/providers';
+import { Sidebar } from '../../../components/sidebar';
 import { currentAdministrator } from '../../../lib/current-user';
-import { SignOutButton } from './sign-out-button';
 
 async function Frame({ children }: { readonly children: ReactNode }) {
   const { user } = await currentAdministrator();
   return (
-    <>
-      <header className="border-b">
-        <Container className="flex flex-wrap items-center justify-between gap-2 py-3">
-          <nav className="flex flex-wrap items-center gap-4 text-sm">
-            <Link href="/admin" className="font-semibold">
-              Admin
-            </Link>
-            <Link href="/admin/model">Data model</Link>
-            <Link href="/admin/endpoints">Endpoints</Link>
-            <Link href="/admin/users">Users</Link>
-            <Link href="/admin/roles">Roles</Link>
-          </nav>
-          <div className="flex items-center gap-3 text-sm">
-            <span>{user.email}</span>
-            <SignOutButton />
-          </div>
+    <Providers email={user.email}>
+      <a
+        href="#content"
+        className="sr-only z-50 rounded-lg bg-background p-3 focus:not-sr-only focus:fixed focus:top-2 focus:left-2"
+      >
+        Skip to content
+      </a>
+      <div className="md:flex">
+        <Sidebar email={user.email} />
+        <Container
+          render={<main id="content" tabIndex={-1} />}
+          className="min-w-0 flex-1 py-6 outline-none md:py-8"
+        >
+          {children}
         </Container>
-      </header>
-      <Container render={<main />} className="py-6">
-        <Providers email={user.email}>{children}</Providers>
-      </Container>
-    </>
+      </div>
+    </Providers>
   );
 }
 

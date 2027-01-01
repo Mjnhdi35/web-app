@@ -3,6 +3,7 @@
 import type { Table as Definition } from '@web-app/sdk';
 import { Button } from '@web-app/ui/components/button';
 import { DataTable } from '@web-app/ui/components/data-table';
+import { Page } from '@web-app/ui/components/page';
 import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { useMemo, useState } from 'react';
@@ -12,6 +13,7 @@ import { editableFields } from '../lib/fields';
 import { recordIdOf } from '../lib/record-id';
 import { textOf } from '../lib/table-form';
 import { RecordFilter, type Filter } from './record-filter';
+import { TableTabs } from './table-tabs';
 
 const PAGE = 20;
 
@@ -58,13 +60,17 @@ export function Records({ definition }: { readonly definition: Definition }) {
   const failure = problem ?? found.error?.message ?? unnamed;
 
   return (
-    <div className="grid gap-4">
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <h1 className="text-lg font-semibold">{definition.label ?? definition.name}</h1>
+    <Page
+      title={definition.label ?? definition.name}
+      intro={definition.description}
+      failure={failure}
+      tabs={<TableTabs table={definition.name} current="content" />}
+      actions={
         <Button render={<Link href={`${path}/new`} />} nativeButton={false}>
           New record
         </Button>
-      </div>
+      }
+    >
       <RecordFilter
         fields={fields}
         onProblem={setProblem}
@@ -74,11 +80,6 @@ export function Records({ definition }: { readonly definition: Definition }) {
           show({ page: 1, sort, descending });
         }}
       />
-      {failure !== undefined && (
-        <p role="alert" className="text-sm text-destructive">
-          {failure}
-        </p>
-      )}
       <DataTable
         columns={columns}
         rows={found.data?.data}
@@ -114,7 +115,7 @@ export function Records({ definition }: { readonly definition: Definition }) {
         />
         {editableFields(definition).length === 0 && <span>This table has no fields yet.</span>}
       </div>
-    </div>
+    </Page>
   );
 }
 

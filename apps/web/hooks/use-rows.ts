@@ -23,7 +23,10 @@ export function useRows<T>(
 }
 
 /** The tables a developer made. */
+export const useTables = () =>
+  useRows('sys_tables', sysTable, { column: 'is_system', op: 'eq', value: false });
+
 export function useTableNames() {
-  const rows = useRows('sys_tables', sysTable, { column: 'is_system', op: 'eq', value: false });
+  const rows = useTables();
   return { ...rows, names: (rows.data ?? []).map((row) => row.name) };
 }

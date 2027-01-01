@@ -3,6 +3,7 @@
 import { Button } from '@web-app/ui/components/button';
 import { Input } from '@web-app/ui/components/input';
 import { Label } from '@web-app/ui/components/label';
+import { Problem } from '@web-app/ui/components/page';
 import { Select } from '@web-app/ui/components/select';
 import { Textarea } from '@web-app/ui/components/textarea';
 import type { ReactNode } from 'react';
@@ -154,11 +155,7 @@ export function ModelForm({
           </form.Field>
         );
       })}
-      {failure !== undefined && (
-        <p role="alert" className="text-sm text-destructive">
-          {failure}
-        </p>
-      )}
+      {failure !== undefined && <Problem>{failure}</Problem>}
       <div className="flex gap-2">
         <form.Subscribe selector={(state) => state.isSubmitting}>
           {(busy) => (

@@ -4,6 +4,7 @@ import { useQueryClient } from '@tanstack/react-query';
 import { Button } from '@web-app/ui/components/button';
 import { DataTable, textColumn, type Row } from '@web-app/ui/components/data-table';
 import { ModelForm } from '@web-app/ui/components/model-form';
+import { Page, Section } from '@web-app/ui/components/page';
 import { sysRole } from '@web-app/validation';
 import Link from 'next/link';
 import { useAction } from '../hooks/use-action';
@@ -14,7 +15,10 @@ const columns = [
   {
     id: 'name',
     cell: (row: Row) => (
-      <Link className="underline" href={`/admin/roles/${String(row['id'])}`}>
+      <Link
+        className="font-medium text-primary underline underline-offset-4"
+        href={`/admin/roles/${String(row['id'])}`}
+      >
         {String(row['name'])}
       </Link>
     ),
@@ -28,13 +32,7 @@ export function Roles() {
   const action = useAction();
   const cache = useQueryClient();
   return (
-    <div className="grid gap-6">
-      <h1 className="text-lg font-semibold">Roles</h1>
-      {action.failure !== undefined && (
-        <p role="alert" className="text-sm text-destructive">
-          {action.failure}
-        </p>
-      )}
+    <Page title="Roles" failure={action.failure ?? roles.error?.message}>
       <DataTable
         columns={columns}
         rows={roles.data}
@@ -52,31 +50,32 @@ export function Roles() {
           </Button>
         )}
       />
-      <h2 className="font-medium">New role</h2>
-      <ModelForm
-        title="New role"
-        submitLabel="Create role"
-        fields={[
-          { name: 'name', label: 'Role name', control: 'text', required: true },
-          { name: 'description', label: 'Description', control: 'text' },
-          {
-            name: 'is_administrator',
-            label: 'Administrator',
-            control: 'checkbox',
-            help: 'Its users may do everything, here and through the API.',
-          },
-        ]}
-        onSubmit={async (values) => {
-          await api.roles.create({
-            name: String(values['name']),
-            ...(typeof values['description'] === 'string'
-              ? { description: values['description'] }
-              : {}),
-            is_administrator: values['is_administrator'] === true,
-          });
-          await cache.invalidateQueries();
-        }}
-      />
-    </div>
+      <Section title="New role">
+        <ModelForm
+          title="New role"
+          submitLabel="Create role"
+          fields={[
+            { name: 'name', label: 'Role name', control: 'text', required: true },
+            { name: 'description', label: 'Description', control: 'text' },
+            {
+              name: 'is_administrator',
+              label: 'Administrator',
+              control: 'checkbox',
+              help: 'Its users may do everything, here and through the API.',
+            },
+          ]}
+          onSubmit={async (values) => {
+            await api.roles.create({
+              name: String(values['name']),
+              ...(typeof values['description'] === 'string'
+                ? { description: values['description'] }
+                : {}),
+              is_administrator: values['is_administrator'] === true,
+            });
+            await cache.invalidateQueries();
+          }}
+        />
+      </Section>
+    </Page>
   );
 }

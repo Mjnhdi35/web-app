@@ -24,6 +24,26 @@ export function renewed(): void {
   notify();
 }
 
+// Every tab shares one cookie, so each hears who signed in elsewhere.
+const CHANNEL = 'signed-in';
+
+export function announceSignIn(email: string): void {
+  const channel = new BroadcastChannel(CHANNEL);
+  channel.postMessage(email);
+  channel.close();
+}
+
+/** Calls back with the address of whoever signs in in another tab. */
+export function onSignInElsewhere(listener: (email: string) => void): () => void {
+  const channel = new BroadcastChannel(CHANNEL);
+  channel.onmessage = ({ data }: MessageEvent<unknown>) => {
+    if (typeof data === 'string') listener(data);
+  };
+  return () => {
+    channel.close();
+  };
+}
+
 export const sessionEnded = (): boolean => waiting !== undefined;
 
 export function subscribe(listener: () => void): () => void {

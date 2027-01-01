@@ -3,8 +3,10 @@
 import { Button } from '@web-app/ui/components/button';
 import { Input } from '@web-app/ui/components/input';
 import { Label } from '@web-app/ui/components/label';
+import { Problem } from '@web-app/ui/components/page';
 import { useId, useState, type SyntheticEvent } from 'react';
 import { problemOf } from '../lib/problem';
+import { announceSignIn } from '../lib/session-renewal';
 
 export function SignInForm({
   email,
@@ -30,6 +32,8 @@ export function SignInForm({
         body: JSON.stringify({ email: given.get('email'), password: given.get('password') }),
       });
       if (response.ok) {
+        const address = given.get('email');
+        if (typeof address === 'string') announceSignIn(address);
         if (onSignedIn !== undefined) {
           onSignedIn();
           return;
@@ -70,11 +74,7 @@ export function SignInForm({
           required
         />
       </div>
-      {problem !== undefined && (
-        <p role="alert" className="text-sm text-destructive">
-          {problem}
-        </p>
-      )}
+      {problem !== undefined && <Problem>{problem}</Problem>}
       <Button type="submit" disabled={busy}>
         Sign in
       </Button>

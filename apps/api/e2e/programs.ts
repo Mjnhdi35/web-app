@@ -1,0 +1,89 @@
+// Starts the built programs on free ports, as the end-to-end tests need them.
+import { spawn, type ChildProcess } from 'node:child_process';
+import { randomBytes } from 'node:crypto';
+import { once } from 'node:events';
+import { createRequire } from 'node:module';
+import { createServer } from 'node:net';
+import { setTimeout as sleep } from 'node:timers/promises';
+import { fileURLToPath } from 'node:url';
+
+const main = fileURLToPath(new URL('../dist/main.js', import.meta.url));
+const web = fileURLToPath(new URL('../../web/', import.meta.url));
+const next = createRequire(new URL('../../web/package.json', import.meta.url)).resolve(
+  'next/dist/bin/next',
+);
+
+/** The installed browser: none is downloaded. */
+export const channel =
+  process.env['BROWSER_CHANNEL'] ?? (process.platform === 'win32' ? 'msedge' : 'chrome');
+
+export interface Program {
+  readonly url: string;
+  readonly stop: () => Promise<void>;
+}
+
+async function freePort(): Promise<number> {
+  const probe = createServer().listen(0);
+  await once(probe, 'listening');
+  const address = probe.address();
+  probe.close();
+  if (address === null || typeof address === 'string') throw new Error('no TCP address');
+  return address.port;
+}
+
+async function answering(server: ChildProcess, address: string): Promise<void> {
+  for (let attempt = 0; attempt < 100; attempt += 1) {
+    try {
+      if ((await fetch(address)).ok) return;
+    } catch (error) {
+      if (server.exitCode !== null) throw error;
+    }
+    await sleep(100);
+  }
+  throw new Error(`${address} did not answer`);
+}
+
+async function stop(server: ChildProcess): Promise<void> {
+  if (server.exitCode !== null) return;
+  const closed = once(server, 'close');
+  server.kill();
+  await closed;
+}
+
+async function started(server: ChildProcess, url: string, path: string): Promise<Program> {
+  try {
+    await answering(server, `${url}${path}`);
+  } catch (error) {
+    await stop(server);
+    throw error;
+  }
+  return { url, stop: () => stop(server) };
+}
+
+export async function startApi(databaseUrl: string): Promise<Program & { readonly token: string }> {
+  const port = String(await freePort());
+  const token = randomBytes(32).toString('hex');
+  const server = spawn(process.execPath, [main], {
+    env: {
+      ...process.env,
+      DATABASE_URL: databaseUrl,
+      PORT: port,
+      ADMIN_TOKEN: token,
+      AUTO_MIGRATE: 'true',
+    },
+    stdio: ['ignore', 'ignore', 'inherit'],
+  });
+  return { ...(await started(server, `http://127.0.0.1:${port}`, '/health')), token };
+}
+
+export async function startWeb(apiUrl: string): Promise<Program> {
+  const port = String(await freePort());
+  // `localhost`: the browser accepts a `Secure` cookie from it over http.
+  const url = `http://localhost:${port}`;
+  const server = spawn(process.execPath, [next, 'start', '--port', port], {
+    cwd: web,
+    env: { ...process.env, API_URL: apiUrl, ADMIN_URL: url },
+    stdio: ['ignore', 'ignore', 'inherit'],
+  });
+  return started(server, url, '/admin/sign-in');
+}

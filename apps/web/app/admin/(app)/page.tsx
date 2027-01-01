@@ -1,3 +1,4 @@
+import { Page } from '@web-app/ui/components/page';
 import { sysTable, z } from '@web-app/validation';
 import Link from 'next/link';
 import { currentAdministrator } from '../../../lib/current-user';
@@ -9,8 +10,7 @@ export default async function Home() {
     .parse(await api.schema.tables({ limit: 1000 }))
     .filter((table) => !table.is_system);
   return (
-    <div className="grid gap-4">
-      <h1 className="text-lg font-semibold">Content</h1>
+    <Page title="Content">
       {tables.length === 0 ? (
         <p>There is no table yet. Make one under Data model.</p>
       ) : (
@@ -18,7 +18,7 @@ export default async function Home() {
           {tables.map(({ name, label }) => (
             <li key={name}>
               <Link
-                className="block rounded-lg border p-4"
+                className="block rounded-xl border bg-card p-4 text-card-foreground transition-colors hover:border-primary"
                 href={`/admin/content/${encodeURIComponent(name)}`}
               >
                 {label ?? name}
@@ -27,6 +27,6 @@ export default async function Home() {
           ))}
         </ul>
       )}
-    </div>
+    </Page>
   );
 }

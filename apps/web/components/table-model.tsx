@@ -5,9 +5,11 @@ import type { Field } from '@web-app/sdk';
 import { Button } from '@web-app/ui/components/button';
 import { DataTable, textColumn, type Row } from '@web-app/ui/components/data-table';
 import { ModelForm } from '@web-app/ui/components/model-form';
+import { Page, Section } from '@web-app/ui/components/page';
 import { api } from '../lib/client';
 import { usePlan } from '../hooks/use-plan';
 import { PlanReview } from './plan-review';
+import { TableTabs } from './table-tabs';
 
 const types: readonly Field['type'][] = [
   'string',
@@ -47,9 +49,11 @@ export function TableModel({ name }: { readonly name: string }) {
   };
 
   return (
-    <div className="grid gap-6">
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <h1 className="text-lg font-semibold">Table {name}</h1>
+    <Page
+      title={found.data.label ?? name}
+      intro={found.data.description}
+      tabs={<TableTabs table={name} current="model" />}
+      actions={
         <Button
           variant="destructive"
           onClick={() => {
@@ -58,7 +62,8 @@ export function TableModel({ name }: { readonly name: string }) {
         >
           Delete table
         </Button>
-      </div>
+      }
+    >
       <PlanReview state={plan} />
       <DataTable
         columns={columns}
@@ -77,57 +82,58 @@ export function TableModel({ name }: { readonly name: string }) {
           )
         }
       />
-      <h2 className="font-medium">New field</h2>
-      <ModelForm
-        title="New field"
-        submitLabel="Plan"
-        fields={[
-          { name: 'name', label: 'Field name', control: 'text', required: true },
-          {
-            name: 'type',
-            label: 'Type',
-            control: 'select',
-            required: true,
-            options: types.map((type) => ({ value: type, label: type })),
-          },
-          { name: 'is_nullable', label: 'May be empty', control: 'checkbox' },
-          { name: 'is_unique', label: 'Unique', control: 'checkbox' },
-          { name: 'label', label: 'Label', control: 'text' },
-          {
-            name: 'format',
-            label: 'Format',
-            control: 'select',
-            options: options(['email', 'slug']),
-            help: 'For string fields.',
-          },
-          {
-            name: 'choices',
-            label: 'Choices',
-            control: 'text',
-            help: 'For string fields: the only values, separated by commas.',
-            read: list,
-          },
-          {
-            name: 'widget',
-            label: 'Input',
-            control: 'select',
-            options: options(['text', 'textarea']),
-          },
-          {
-            name: 'auto',
-            label: 'Set by the server',
-            control: 'select',
-            options: options(['created_at', 'updated_at', 'created_by', 'updated_by']),
-            help: 'A datetime for _at, an integer for _by; may then always be empty.',
-          },
-        ]}
-        onSubmit={(column) => {
-          const is_nullable = column['auto'] !== undefined || column['is_nullable'] === true;
-          return plan.propose([
-            { kind: 'add_column', table: name, column: { ...column, is_nullable } },
-          ]);
-        }}
-      />
-    </div>
+      <Section title="New field">
+        <ModelForm
+          title="New field"
+          submitLabel="Plan"
+          fields={[
+            { name: 'name', label: 'Field name', control: 'text', required: true },
+            {
+              name: 'type',
+              label: 'Type',
+              control: 'select',
+              required: true,
+              options: types.map((type) => ({ value: type, label: type })),
+            },
+            { name: 'is_nullable', label: 'May be empty', control: 'checkbox' },
+            { name: 'is_unique', label: 'Unique', control: 'checkbox' },
+            { name: 'label', label: 'Label', control: 'text' },
+            {
+              name: 'format',
+              label: 'Format',
+              control: 'select',
+              options: options(['email', 'slug']),
+              help: 'For string fields.',
+            },
+            {
+              name: 'choices',
+              label: 'Choices',
+              control: 'text',
+              help: 'For string fields: the only values, separated by commas.',
+              read: list,
+            },
+            {
+              name: 'widget',
+              label: 'Input',
+              control: 'select',
+              options: options(['text', 'textarea']),
+            },
+            {
+              name: 'auto',
+              label: 'Set by the server',
+              control: 'select',
+              options: options(['created_at', 'updated_at', 'created_by', 'updated_by']),
+              help: 'A datetime for _at, an integer for _by; may then always be empty.',
+            },
+          ]}
+          onSubmit={(column) => {
+            const is_nullable = column['auto'] !== undefined || column['is_nullable'] === true;
+            return plan.propose([
+              { kind: 'add_column', table: name, column: { ...column, is_nullable } },
+            ]);
+          }}
+        />
+      </Section>
+    </Page>
   );
 }

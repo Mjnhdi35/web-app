@@ -5,6 +5,7 @@ import type { EndpointMethod } from '@web-app/sdk';
 import { Button } from '@web-app/ui/components/button';
 import { DataTable, textColumn, type Row } from '@web-app/ui/components/data-table';
 import { ModelForm } from '@web-app/ui/components/model-form';
+import { Page, Section } from '@web-app/ui/components/page';
 import type { Read } from '@web-app/ui/lib/form-model';
 import {
   sysEndpoint,
@@ -70,17 +71,11 @@ export function Endpoint({ name }: { readonly name: string }) {
   ];
 
   return (
-    <div className="grid gap-6">
-      <h1 className="text-lg font-semibold">Endpoint {name}</h1>
-      <p className="text-sm text-muted-foreground">
-        Called at /api/{name}. A method that is neither public nor lists a role is for
-        administrators only.
-      </p>
-      {action.failure !== undefined && (
-        <p role="alert" className="text-sm text-destructive">
-          {action.failure}
-        </p>
-      )}
+    <Page
+      title={`Endpoint ${name}`}
+      intro={`Called at /api/${name}. A method that is neither public nor lists a role is for administrators only.`}
+      failure={action.failure ?? defined.error?.message}
+    >
       <DataTable
         columns={columns}
         rows={defined.data}
@@ -97,60 +92,61 @@ export function Endpoint({ name }: { readonly name: string }) {
           </Button>
         )}
       />
-      <h2 className="font-medium">Set a method</h2>
-      <ModelForm
-        title="Set a method"
-        submitLabel="Save method"
-        fields={[
-          {
-            name: 'method',
-            label: 'Method',
-            control: 'select',
-            required: true,
-            options: methods.map((value) => ({ value, label: value })),
-          },
-          {
-            name: 'is_public',
-            label: 'Public',
-            control: 'checkbox',
-            help: 'Anyone may call it without signing in. Only get and post.',
-          },
-          {
-            name: 'roles',
-            label: 'Roles',
-            control: 'text',
-            help: 'Role names separated by commas.',
-            read: (text) => {
-              const found = split(text).map(
-                (role) => roles.data?.find((item) => item.name === role)?.id,
-              );
-              return found.includes(undefined)
-                ? { ok: false, message: 'no role with that name' }
-                : { ok: true, value: found.map(Number) };
+      <Section title="Set a method">
+        <ModelForm
+          title="Set a method"
+          submitLabel="Save method"
+          fields={[
+            {
+              name: 'method',
+              label: 'Method',
+              control: 'select',
+              required: true,
+              options: methods.map((value) => ({ value, label: value })),
             },
-          },
-          {
-            name: 'fields',
-            label: 'Fields',
-            control: 'text',
-            help: 'Names separated by commas; none for delete.',
-            read: (text) => ({ ok: true, value: split(text) }),
-          },
-          {
-            name: 'filter',
-            label: 'Filter',
-            control: 'textarea',
-            help: 'A query filter as JSON; every record when empty.',
-            read: json,
-          },
-        ]}
-        onSubmit={async ({ method, is_public: open, ...input }) => {
-          const wanted = methodOf(method);
-          if (wanted === undefined) return;
-          await api.endpoints.setMethod(name, wanted, { ...input, is_public: open === true });
-          await cache.invalidateQueries();
-        }}
-      />
-    </div>
+            {
+              name: 'is_public',
+              label: 'Public',
+              control: 'checkbox',
+              help: 'Anyone may call it without signing in. Only get and post.',
+            },
+            {
+              name: 'roles',
+              label: 'Roles',
+              control: 'text',
+              help: 'Role names separated by commas.',
+              read: (text) => {
+                const found = split(text).map(
+                  (role) => roles.data?.find((item) => item.name === role)?.id,
+                );
+                return found.includes(undefined)
+                  ? { ok: false, message: 'no role with that name' }
+                  : { ok: true, value: found.map(Number) };
+              },
+            },
+            {
+              name: 'fields',
+              label: 'Fields',
+              control: 'text',
+              help: 'Names separated by commas; none for delete.',
+              read: (text) => ({ ok: true, value: split(text) }),
+            },
+            {
+              name: 'filter',
+              label: 'Filter',
+              control: 'textarea',
+              help: 'A query filter as JSON; every record when empty.',
+              read: json,
+            },
+          ]}
+          onSubmit={async ({ method, is_public: open, ...input }) => {
+            const wanted = methodOf(method);
+            if (wanted === undefined) return;
+            await api.endpoints.setMethod(name, wanted, { ...input, is_public: open === true });
+            await cache.invalidateQueries();
+          }}
+        />
+      </Section>
+    </Page>
   );
 }

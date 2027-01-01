@@ -1,66 +1,31 @@
 // The SDK against the built API: an answer that changes shape fails here.
-import { spawn, type ChildProcess } from 'node:child_process';
 import { randomBytes } from 'node:crypto';
-import { once } from 'node:events';
-import { createServer } from 'node:net';
-import { setTimeout as sleep } from 'node:timers/promises';
-import { fileURLToPath } from 'node:url';
 import { createScratchDatabase } from '@web-app/adapter-postgres/testing';
 import { createClient } from '@web-app/sdk';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { startApi, type Program } from './programs.ts';
 
-const main = fileURLToPath(new URL('../dist/main.js', import.meta.url));
 const url = process.env['DATABASE_URL'];
-const adminToken = randomBytes(32).toString('hex');
 const password = randomBytes(12).toString('hex');
 const email = 'ann@example.test';
-
-async function freePort(): Promise<number> {
-  const probe = createServer().listen(0);
-  await once(probe, 'listening');
-  const address = probe.address();
-  probe.close();
-  if (address === null || typeof address === 'string') throw new Error('no TCP address');
-  return address.port;
-}
 
 // Needs a real PostgreSQL.
 describe.skipIf(url === undefined)('the SDK', () => {
   let database: { url: string; drop: () => Promise<void> };
-  let server: ChildProcess | undefined;
+  let server: Program | undefined;
   let baseUrl: string;
+  let adminToken: string;
 
   beforeAll(async () => {
     database = await createScratchDatabase(url ?? '');
-    const port = await freePort();
-    baseUrl = `http://127.0.0.1:${String(port)}`;
-    server = spawn(process.execPath, [main], {
-      env: {
-        ...process.env,
-        DATABASE_URL: database.url,
-        PORT: String(port),
-        ADMIN_TOKEN: adminToken,
-        AUTO_MIGRATE: 'true',
-      },
-      stdio: ['ignore', 'ignore', 'inherit'],
-    });
-    for (let attempt = 0; attempt < 100; attempt += 1) {
-      try {
-        if ((await fetch(`${baseUrl}/health`)).ok) return;
-      } catch (error) {
-        if (server.exitCode !== null) throw error;
-      }
-      await sleep(100);
-    }
-    throw new Error('the API did not start');
+    const api = await startApi(database.url);
+    server = api;
+    baseUrl = api.url;
+    adminToken = api.token;
   });
 
   afterAll(async () => {
-    if (server !== undefined && server.exitCode === null) {
-      const closed = once(server, 'close');
-      server.kill();
-      await closed;
-    }
+    await server?.stop();
     await database.drop();
   });
 

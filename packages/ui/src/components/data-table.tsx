@@ -43,11 +43,12 @@ export const textColumn = (id: string): Column => ({
 /** Rows that the server already ordered and cut into pages. */
 export function DataTable({
   columns,
-  rows = none,
+  rows,
   sort,
   actions,
 }: {
   readonly columns: readonly Column[];
+  /** Missing while they are read. */
   readonly rows?: Row[] | undefined;
   readonly sort?: Sort;
   readonly actions?: (row: Row) => ReactNode;
@@ -65,58 +66,70 @@ export function DataTable({
       ),
     [columns],
   );
-  const table = useTable({ features, columns: defined, data: rows });
+  const table = useTable({ features, columns: defined, data: rows ?? none });
 
   return (
-    <Table>
-      <TableHeader>
-        {table.getHeaderGroups().map((group) => (
-          <TableRow key={group.id}>
-            {group.headers.map((header) => {
-              const sorted = sort?.column === header.column.id;
-              return (
-                <TableHead
-                  key={header.id}
-                  aria-sort={sorted ? (sort.descending ? 'descending' : 'ascending') : undefined}
-                >
-                  {sort === undefined ? (
-                    <table.FlexRender header={header} />
-                  ) : (
-                    <button
-                      type="button"
-                      className="font-medium"
-                      onClick={() => {
-                        sort.onSort(header.column.id, sorted && !sort.descending);
-                      }}
-                    >
+    <div className="overflow-hidden rounded-xl border bg-card text-card-foreground">
+      <Table aria-busy={rows === undefined}>
+        <TableHeader>
+          {table.getHeaderGroups().map((group) => (
+            <TableRow key={group.id}>
+              {group.headers.map((header) => {
+                const sorted = sort?.column === header.column.id;
+                return (
+                  <TableHead
+                    key={header.id}
+                    aria-sort={sorted ? (sort.descending ? 'descending' : 'ascending') : undefined}
+                  >
+                    {sort === undefined ? (
                       <table.FlexRender header={header} />
-                    </button>
-                  )}
+                    ) : (
+                      <button
+                        type="button"
+                        className="font-medium"
+                        onClick={() => {
+                          sort.onSort(header.column.id, sorted && !sort.descending);
+                        }}
+                      >
+                        <table.FlexRender header={header} />
+                      </button>
+                    )}
+                  </TableHead>
+                );
+              })}
+              {actions !== undefined && (
+                <TableHead>
+                  <span className="sr-only">Actions</span>
                 </TableHead>
-              );
-            })}
-            {actions !== undefined && (
-              <TableHead>
-                <span className="sr-only">Actions</span>
-              </TableHead>
-            )}
-          </TableRow>
-        ))}
-      </TableHeader>
-      <TableBody>
-        {table.getRowModel().rows.map((row) => (
-          <TableRow key={row.id}>
-            {row.getAllCells().map((cell) => (
-              <TableCell key={cell.id} className="max-w-64 truncate">
-                <table.FlexRender cell={cell} />
+              )}
+            </TableRow>
+          ))}
+        </TableHeader>
+        <TableBody>
+          {table.getRowModel().rows.map((row) => (
+            <TableRow key={row.id}>
+              {row.getAllCells().map((cell) => (
+                <TableCell key={cell.id} className="max-w-64 truncate">
+                  <table.FlexRender cell={cell} />
+                </TableCell>
+              ))}
+              {actions !== undefined && (
+                <TableCell className="text-right">{actions(row.original)}</TableCell>
+              )}
+            </TableRow>
+          ))}
+          {rows?.length === 0 && (
+            <TableRow>
+              <TableCell
+                colSpan={columns.length + (actions === undefined ? 0 : 1)}
+                className="py-6 text-center text-muted-foreground"
+              >
+                Nothing here yet
               </TableCell>
-            ))}
-            {actions !== undefined && (
-              <TableCell className="text-right">{actions(row.original)}</TableCell>
-            )}
-          </TableRow>
-        ))}
-      </TableBody>
-    </Table>
+            </TableRow>
+          )}
+        </TableBody>
+      </Table>
+    </div>
   );
 }
