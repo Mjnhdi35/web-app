@@ -77,6 +77,58 @@ describe('definition cache', () => {
     await expect(cache.get('a')).resolves.toMatchObject({ name: 'a' });
   });
 
+  it('loads a table once for a hundred requests that miss it together', async () => {
+    const database = store();
+    database.put('a', '1:0');
+    const cache = createDefinitionCache(database);
+    const found = await Promise.all(Array.from({ length: 100 }, () => cache.get('a')));
+    expect(new Set(found).size).toBe(1);
+    expect(database.loads).toEqual(['a']);
+  });
+
+  it('asks again after a load that failed', async () => {
+    const database = store();
+    database.put('a', '1:0');
+    let failing = true;
+    const cache = createDefinitionCache({
+      ...database,
+      loadTable: (name) =>
+        failing ? Promise.reject(new Error('no connection')) : database.loadTable(name),
+    });
+    await expect(cache.get('a')).rejects.toThrow('no connection');
+    failing = false;
+    await expect(cache.get('a')).resolves.toMatchObject({ name: 'a' });
+  });
+
+  it('neither joins nor keeps a load that began before it was cleared', async () => {
+    const database = store();
+    database.put('a', '1:0');
+    const begun = Promise.withResolvers<undefined>();
+    const held = Promise.withResolvers<undefined>();
+    let first = true;
+    const cache = createDefinitionCache({
+      ...database,
+      loadTable: async (name) => {
+        const loaded = await database.loadTable(name);
+        if (first) {
+          first = false;
+          begun.resolve(undefined);
+          await held.promise;
+        }
+        return loaded;
+      },
+    });
+    const early = cache.get('a');
+    await begun.promise;
+    database.put('a', '1:1');
+    cache.clear();
+    const fresh = await cache.get('a');
+    held.resolve(undefined);
+
+    expect(await early).not.toBe(fresh);
+    await expect(cache.get('a')).resolves.toBe(fresh);
+  });
+
   it('drops the table used longest ago when it is full', async () => {
     const database = store();
     for (const name of ['a', 'b', 'c']) database.put(name, '1:0');

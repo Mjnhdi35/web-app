@@ -16,6 +16,8 @@
     "lint": "eslint . --max-warnings 0"
   },
   "dependencies": {
+    "@web-app/flow-control": "workspace:*",
+    "@web-app/structures": "workspace:*",
     "@web-app/validation": "workspace:*"
   },
   "devDependencies": {

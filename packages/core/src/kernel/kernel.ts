@@ -1,4 +1,5 @@
 /** The life cycle of the parts of the program (ADR 0015). */
+import { topologicalOrder } from '@web-app/structures/graph';
 import { Registry } from '../records/registry.ts';
 
 export interface Module {
@@ -14,24 +15,19 @@ export interface Module {
 
 /** Every module after all that it needs; otherwise in the order they were added. */
 function inOrder(modules: ReadonlyMap<string, Module>): Module[] {
-  const ordered = new Set<Module>();
-  const visit = (module: Module, path: readonly string[]) => {
-    if (ordered.has(module)) return;
-    const trail = [...path, module.name];
-    if (path.includes(module.name)) {
-      throw new Error(`modules need each other: ${trail.join(' -> ')}`);
-    }
-    for (const name of module.needs ?? []) {
+  const needs = (module: Module) =>
+    (module.needs ?? []).map((name) => {
       const needed = modules.get(name);
       if (needed === undefined) {
         throw new Error(`${module.name} needs ${name}, which is not added`);
       }
-      visit(needed, trail);
-    }
-    ordered.add(module);
-  };
-  for (const module of modules.values()) visit(module, []);
-  return [...ordered];
+      return needed;
+    });
+  const { order, cycle } = topologicalOrder(modules.values(), needs);
+  if (cycle !== undefined) {
+    throw new Error(`modules need each other: ${cycle.map((m) => m.name).join(' -> ')}`);
+  }
+  return order;
 }
 
 export class Kernel {

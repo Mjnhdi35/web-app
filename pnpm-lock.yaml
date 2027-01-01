@@ -359,9 +359,30 @@ importers:
 
   packages/core:
     dependencies:
+      '@web-app/flow-control':
+        specifier: workspace:*
+        version: link:../flow-control
+      '@web-app/structures':
+        specifier: workspace:*
+        version: link:../structures
       '@web-app/validation':
         specifier: workspace:*
         version: link:../validation
+    devDependencies:
+      '@web-app/eslint-config':
+        specifier: workspace:*
+        version: link:../../tooling/eslint
+      '@web-app/tsconfig':
+        specifier: workspace:*
+        version: link:../../tooling/typescript
+      eslint:
+        specifier: 'catalog:'
+        version: 10.17.0(jiti@2.7.0)
+      typescript:
+        specifier: 'catalog:'
+        version: 6.0.3
+
+  packages/flow-control:
     devDependencies:
       '@web-app/eslint-config':
         specifier: workspace:*
@@ -381,6 +402,21 @@ importers:
       '@web-app/validation':
         specifier: workspace:*
         version: link:../validation
+    devDependencies:
+      '@web-app/eslint-config':
+        specifier: workspace:*
+        version: link:../../tooling/eslint
+      '@web-app/tsconfig':
+        specifier: workspace:*
+        version: link:../../tooling/typescript
+      eslint:
+        specifier: 'catalog:'
+        version: 10.17.0(jiti@2.7.0)
+      typescript:
+        specifier: 'catalog:'
+        version: 6.0.3
+
+  packages/structures:
     devDependencies:
       '@web-app/eslint-config':
         specifier: workspace:*
