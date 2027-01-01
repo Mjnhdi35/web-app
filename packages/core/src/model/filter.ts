@@ -73,33 +73,58 @@ export const MAX_CONDITIONS = 50;
 
 export const tooManyConditions = `a filter may hold ${String(MAX_CONDITIONS)} conditions at most`;
 
+/** A condition on one column. */
+export type Comparison = Extract<Filter, { readonly column: string }>;
+
+/** What each kind of node becomes, given what its parts became. */
+interface Cases<R> {
+  readonly and: (parts: readonly R[]) => R;
+  readonly or: (parts: readonly R[]) => R;
+  readonly not: (part: R) => R;
+  readonly comparison: (comparison: Comparison) => R;
+}
+
+/** The one walk over a filter, from the comparisons up. */
+function fold<R>(filter: Filter, cases: Cases<R>): R {
+  const inner = (part: Filter) => fold(part, cases);
+  if ('not' in filter) return cases.not(inner(filter.not));
+  if ('and' in filter) return cases.and(filter.and.map(inner));
+  if ('or' in filter) return cases.or(filter.or.map(inner));
+  return cases.comparison(filter);
+}
+
 export function countConditions(filter: Filter): number {
-  if ('not' in filter) return 1 + countConditions(filter.not);
-  const parts = 'and' in filter ? filter.and : 'or' in filter ? filter.or : [];
-  return parts.reduce((total, part) => total + countConditions(part), 1);
+  const group = (parts: readonly number[]) => parts.reduce((total, part) => total + part, 1);
+  return fold(filter, { and: group, or: group, not: (part) => part + 1, comparison: () => 1 });
 }
 
 export function filterColumns(filter: Filter): string[] {
-  if ('not' in filter) return filterColumns(filter.not);
-  if ('and' in filter) return [...new Set(filter.and.flatMap(filterColumns))];
-  if ('or' in filter) return [...new Set(filter.or.flatMap(filterColumns))];
-  return [filter.column];
+  const group = (parts: readonly string[][]) => [...new Set(parts.flat())];
+  return fold<string[]>(filter, {
+    and: group,
+    or: group,
+    not: (part) => part,
+    comparison: ({ column }) => [column],
+  });
 }
 
 export function renameColumns(filter: Filter, name: (column: string) => string): Filter {
-  if ('not' in filter) return { not: renameColumns(filter.not, name) };
-  if ('and' in filter) return { and: filter.and.map((part) => renameColumns(part, name)) };
-  if ('or' in filter) return { or: filter.or.map((part) => renameColumns(part, name)) };
-  return { ...filter, column: name(filter.column) };
+  return fold<Filter>(filter, {
+    and: (and) => ({ and }),
+    or: (or) => ({ or }),
+    not: (not) => ({ not }),
+    comparison: (comparison) => ({ ...comparison, column: name(comparison.column) }),
+  });
 }
 
 /** The reverse of `storedFilter`. */
 export function toStored(filter: Filter, columnId: (name: string) => number): unknown {
-  if ('not' in filter) return { not: toStored(filter.not, columnId) };
-  if ('and' in filter) return { and: filter.and.map((part) => toStored(part, columnId)) };
-  if ('or' in filter) return { or: filter.or.map((part) => toStored(part, columnId)) };
-  const { column, ...rest } = filter;
-  return { column_id: columnId(column), ...rest };
+  return fold<unknown>(filter, {
+    and: (and) => ({ and }),
+    or: (or) => ({ or }),
+    not: (not) => ({ not }),
+    comparison: ({ column, ...rest }) => ({ column_id: columnId(column), ...rest }),
+  });
 }
 
 /** The ids of the columns a stored filter compares. */
@@ -111,27 +136,15 @@ export function storedColumnIds(stored: unknown): unknown[] {
   );
 }
 
-/** As in SQL, a comparison with a missing value is unknown (null), not false. */
-export function matches(filter: Filter, record: Readonly<Record<string, unknown>>): boolean | null {
-  if ('not' in filter) {
-    const result = matches(filter.not, record);
-    return result === null ? null : !result;
-  }
-  if ('and' in filter || 'or' in filter) {
-    const all = 'and' in filter;
-    const results = ('and' in filter ? filter.and : filter.or).map((part) => matches(part, record));
-    if (results.includes(!all)) return !all;
-    return results.includes(null) ? null : all;
-  }
-  const value = record[filter.column] ?? null;
-  if (filter.op === 'is_null') return (value === null) === filter.value;
+function holds(comparison: Comparison, value: unknown): boolean | null {
+  if (comparison.op === 'is_null') return (value === null) === comparison.value;
   if (value === null) return null;
-  if (filter.op === 'in') return filter.value.some((candidate) => candidate === value);
-  if (filter.op === 'eq') return value === filter.value;
-  if (filter.op === 'ne') return value !== filter.value;
+  if (comparison.op === 'in') return comparison.value.some((candidate) => candidate === value);
+  if (comparison.op === 'eq') return value === comparison.value;
+  if (comparison.op === 'ne') return value !== comparison.value;
   if (typeof value !== 'number' && typeof value !== 'string') return false;
-  const order = value < filter.value ? -1 : value > filter.value ? 1 : 0;
-  switch (filter.op) {
+  const order = value < comparison.value ? -1 : value > comparison.value ? 1 : 0;
+  switch (comparison.op) {
     case 'gt':
       return order > 0;
     case 'gte':
@@ -141,6 +154,21 @@ export function matches(filter: Filter, record: Readonly<Record<string, unknown>
     case 'lte':
       return order <= 0;
   }
+}
+
+/** As in SQL, a comparison with a missing value is unknown (null), not false. */
+export function matches(filter: Filter, record: Readonly<Record<string, unknown>>): boolean | null {
+  /** One part that is `decisive` settles the group; failing that, an unknown one leaves it open. */
+  const group = (decisive: boolean) => (parts: readonly (boolean | null)[]) => {
+    if (parts.includes(decisive)) return decisive;
+    return parts.includes(null) ? null : !decisive;
+  };
+  return fold<boolean | null>(filter, {
+    and: group(false),
+    or: group(true),
+    not: (part) => (part === null ? null : !part),
+    comparison: (comparison) => holds(comparison, record[comparison.column] ?? null),
+  });
 }
 
 export const equals = (column: string, value: number | string): Filter => ({
