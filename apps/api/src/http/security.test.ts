@@ -44,27 +44,27 @@ describe.skipIf(url === undefined)('security', () => {
     return { status: response.status, answer };
   }
 
-  const plan = (change: object) => call('POST', '/schema/plan', { changes: [change] });
+  const plan = (change: object) => call('POST', '/system/schema/plan', { changes: [change] });
   const makeNote = async () => {
     const planned = await plan({ kind: 'create_table', table: 'note', columns: [column('body')] });
-    await call('POST', '/schema/apply', { plan: planned.answer });
+    await call('POST', '/system/schema/apply', { plan: planned.answer });
   };
 
   it.each([
-    ['POST', '/schema/plan'],
-    ['POST', '/schema/apply'],
-    ['GET', '/schema/tables'],
-    ['GET', '/schema/tables/sys_tables'],
-    ['GET', '/schema/changes'],
-    ['GET', '/schema/changes/1'],
-    ['GET', '/data/sys_tables'],
-    ['POST', '/data/sys_tables'],
-    ['PATCH', '/data/sys_tables'],
-    ['DELETE', '/data/sys_tables'],
-    ['POST', '/data/sys_tables/query'],
-    ['GET', '/data/sys_tables/1'],
-    ['PATCH', '/data/sys_tables/1'],
-    ['DELETE', '/data/sys_tables/1'],
+    ['POST', '/system/schema/plan'],
+    ['POST', '/system/schema/apply'],
+    ['GET', '/system/schema/tables'],
+    ['GET', '/system/schema/tables/sys_tables'],
+    ['GET', '/system/schema/changes'],
+    ['GET', '/system/schema/changes/1'],
+    ['GET', '/system/data/sys_tables'],
+    ['POST', '/system/data/sys_tables'],
+    ['PATCH', '/system/data/sys_tables'],
+    ['DELETE', '/system/data/sys_tables'],
+    ['POST', '/system/data/sys_tables/query'],
+    ['GET', '/system/data/sys_tables/1'],
+    ['PATCH', '/system/data/sys_tables/1'],
+    ['DELETE', '/system/data/sys_tables/1'],
   ])('refuses %s %s without the token', async (method, path) => {
     const response = await call(method, path, undefined, 'wrong');
     expect(response.status).toBe(401);
@@ -88,22 +88,24 @@ describe.skipIf(url === undefined)('security', () => {
     ['a relation', { include: { [hostile]: {} } }],
   ])('refuses a hostile name in %s of a query', async (_case, query) => {
     await makeNote();
-    await expect(call('POST', '/data/note/query', query)).resolves.toMatchObject({ status: 400 });
+    await expect(call('POST', '/system/data/note/query', query)).resolves.toMatchObject({
+      status: 400,
+    });
   });
 
   it('refuses a hostile table name in the path', async () => {
-    const response = await call('GET', `/data/${encodeURIComponent(hostile)}`);
+    const response = await call('GET', `/system/data/${encodeURIComponent(hostile)}`);
     expect(response.status).toBe(404);
   });
 
   it('keeps SQL sent as a value as text', async () => {
     await makeNote();
-    await call('POST', '/data/note', { records: [{ body: hostile }] });
+    await call('POST', '/system/data/note', { records: [{ body: hostile }] });
     const filter = { column: 'body', op: 'eq', value: hostile };
-    await expect(call('POST', '/data/note/query', { filter })).resolves.toEqual({
+    await expect(call('POST', '/system/data/note/query', { filter })).resolves.toEqual({
       status: 200,
       answer: { data: [{ id: 1, body: hostile }] },
     });
-    await expect(call('GET', '/data/sys_tables')).resolves.toMatchObject({ status: 200 });
+    await expect(call('GET', '/system/data/sys_tables')).resolves.toMatchObject({ status: 200 });
   });
 });

@@ -75,7 +75,7 @@ describe('the admin', () => {
 
     expect(response?.status()).toBe(200);
     await page.getByLabel('Password').waitFor({ timeout: 5000 });
-    expect(new URL(page.url()).pathname).toBe('/sign-in');
+    expect(new URL(page.url()).pathname).toBe('/admin/sign-in');
     expect(errors).toEqual([]);
   });
 });

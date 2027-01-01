@@ -108,7 +108,7 @@ describe.skipIf(url === undefined)('signing in to the admin', () => {
       env: { ...process.env, API_URL: apiUrl, ADMIN_URL: base },
       stdio: ['ignore', 'ignore', 'inherit'],
     });
-    await answering(admin, `${base}/sign-in`);
+    await answering(admin, `${base}/admin/sign-in`);
     browser = await chromium.launch({ channel });
   });
 
@@ -132,7 +132,7 @@ describe.skipIf(url === undefined)('signing in to the admin', () => {
   });
 
   const signIn = async (email: string, given: string) => {
-    await page.goto('/sign-in');
+    await page.goto('/admin/sign-in');
     await page.getByLabel('Email').fill(email);
     await page.getByLabel('Password').fill(given);
     await page.getByRole('button', { name: 'Sign in' }).click();
@@ -182,17 +182,21 @@ describe.skipIf(url === undefined)('signing in to the admin', () => {
       return { status: answer.status(), text: await answer.text() };
     };
 
-    await expect(call('/api/schema/tables')).resolves.toMatchObject({ status: 200 });
-    await expect(call('/api/auth/sign-in', { method: 'POST' })).resolves.toMatchObject({
-      status: 404,
-    });
-    await expect(call('/api/data/%2e%2e/auth/sign-in', { method: 'POST' })).resolves.toMatchObject({
+    await expect(call('/admin/api/system/schema/tables')).resolves.toMatchObject({ status: 200 });
+    await expect(call('/admin/api/system/auth/sign-in', { method: 'POST' })).resolves.toMatchObject(
+      {
+        status: 404,
+      },
+    );
+    await expect(
+      call('/admin/api/system/data/%2e%2e/auth/sign-in', { method: 'POST' }),
+    ).resolves.toMatchObject({
       status: 404,
     });
     const foreign = { method: 'POST', origin: 'http://evil.test' };
-    await expect(call('/api/roles', foreign)).resolves.toMatchObject({ status: 403 });
-    await expect(call('/session', foreign)).resolves.toMatchObject({ status: 403 });
-    const signedIn = await call('/session', { method: 'POST' });
+    await expect(call('/admin/api/system/roles', foreign)).resolves.toMatchObject({ status: 403 });
+    await expect(call('/admin/session', foreign)).resolves.toMatchObject({ status: 403 });
+    const signedIn = await call('/admin/session', { method: 'POST' });
     expect(signedIn).toEqual({ status: 204, text: '' });
   });
 
@@ -299,7 +303,7 @@ describe.skipIf(url === undefined)('signing in to the admin', () => {
     await page.getByText('is required').waitFor();
     await page.getByText('must be of type integer').waitFor();
     await expect(input('title').getAttribute('aria-invalid')).resolves.toBe('true');
-    expect(new URL(page.url()).pathname).toBe('/content/product/new');
+    expect(new URL(page.url()).pathname).toBe('/admin/content/product/new');
   });
 
   it('refuses to save over a newer value and shows both', async () => {
@@ -308,7 +312,7 @@ describe.skipIf(url === undefined)('signing in to the admin', () => {
     const [id] = ids;
     await signIn('ann@example.test', password);
     await page.getByText('ann@example.test').waitFor();
-    await page.goto(`/content/product/${String(id)}`);
+    await page.goto(`/admin/content/product/${String(id)}`);
     await input('title').fill('Sencha by Ann');
     await operator.records.update('product', { ids }, { title: 'Sencha by Bob', price: '3.50' });
 
@@ -467,7 +471,7 @@ describe.skipIf(url === undefined)('signing in to the admin', () => {
     await operator.schema.apply(await operator.schema.plan(changes));
     const [first] = await operator.records.create('message', [{ body: 'hello' }]);
 
-    await page.goto('/content/message/new');
+    await page.goto('/admin/content/message/new');
     await input('body').fill('hi there');
     await input('answers_id').selectOption({ label: 'hello' });
     await page.getByRole('button', { name: 'Save' }).click();
@@ -553,6 +557,6 @@ describe.skipIf(url === undefined)('signing in to the admin', () => {
     await page.reload();
 
     await page.getByLabel('Password').waitFor();
-    expect(new URL(page.url()).pathname).toBe('/sign-in');
+    expect(new URL(page.url()).pathname).toBe('/admin/sign-in');
   });
 });

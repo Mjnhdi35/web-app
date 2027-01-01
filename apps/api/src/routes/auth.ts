@@ -48,6 +48,6 @@ export function ownRoutes(auth: AuthService): Router {
  */
 export const onlyAdministrator: RequestHandler = (request, response, next) => {
   const administrates = isAdministrator(callerOf(response));
-  if (administrates || request.path.startsWith('/data/')) next();
+  if (administrates || request.path.startsWith('/system/data/')) next();
   else sendError(response, 403);
 };

@@ -19,7 +19,7 @@ export function SignInAgain({ email }: { readonly email: string }) {
         <DialogTitle>Your session has ended</DialogTitle>
         <DialogDescription>Sign in again to go on. What you typed is still here.</DialogDescription>
         <SignInForm email={email} onSignedIn={renewed} />
-        <a className="underline" href="/sign-in">
+        <a className="underline" href="/admin/sign-in">
           Use another account
         </a>
       </DialogContent>

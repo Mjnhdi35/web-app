@@ -9,7 +9,7 @@ const open = new Set(['data', 'schema', 'users', 'roles', 'tokens', 'endpoints']
 
 /** The path for the API, or undefined when the browser may not ask for it. */
 function target(pathname: string): string | undefined {
-  const path = pathname.replace(/^\/api\//, '');
+  const path = pathname.replace(/^\/admin\/api\//, '');
   const segments: string[] = [];
   for (const segment of path.split('/')) {
     let decoded: string;
@@ -24,8 +24,9 @@ function target(pathname: string): string | undefined {
     }
     segments.push(decoded);
   }
-  const [first] = segments;
-  return first !== undefined && (open.has(first) || path === 'auth/me') ? `/${path}` : undefined;
+  const [system, first] = segments;
+  if (system !== 'system' || first === undefined) return undefined;
+  return open.has(first) || path === 'system/auth/me' ? `/${path}` : undefined;
 }
 
 export async function forward(request: NextRequest): Promise<NextResponse> {

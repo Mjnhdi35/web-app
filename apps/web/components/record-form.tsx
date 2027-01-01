@@ -23,7 +23,7 @@ export function RecordForm({
 }) {
   const router = useRouter();
   const cache = useQueryClient();
-  const path = `/content/${encodeURIComponent(definition.name)}`;
+  const path = `/admin/content/${encodeURIComponent(definition.name)}`;
   const called = definition.label ?? definition.name;
   const title = id === undefined ? `New ${called}` : `${called} ${String(id)}`;
   // What the record held when it was last read, which a save must find unchanged.

@@ -40,14 +40,14 @@ export function createApp(
   app.get('/health', (_request, response) => {
     response.json({ status: 'ok' });
   });
-  if (auth !== undefined) app.use(signInRoute(auth));
+  if (auth !== undefined) app.use('/system', signInRoute(auth));
   const identify = identifier(adminToken, auth);
   if (endpoints !== undefined) app.use(publicRoutes(endpoints, identify));
   app.use(requireToken(identify));
   // After the token, so that a stranger's body is never read.
   app.use(express.json({ limit: '1mb' }));
   app.use(refuseBadInput);
-  if (auth !== undefined) app.use(ownRoutes(auth));
+  if (auth !== undefined) app.use('/system', ownRoutes(auth));
   app.use(onlyAdministrator);
   addRoutes?.(app);
   app.use(notFound);

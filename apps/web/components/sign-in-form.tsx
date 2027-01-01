@@ -24,7 +24,7 @@ export function SignInForm({
     setBusy(true);
     const given = new FormData(event.currentTarget);
     try {
-      const response = await fetch('/session', {
+      const response = await fetch('/admin/session', {
         method: 'POST',
         headers: { 'content-type': 'application/json' },
         body: JSON.stringify({ email: given.get('email'), password: given.get('password') }),
@@ -35,7 +35,7 @@ export function SignInForm({
           return;
         }
         // A full load, so nothing of an earlier session stays in memory.
-        window.location.assign('/');
+        window.location.assign('/admin');
         return;
       }
       setProblem(await problemOf(response));

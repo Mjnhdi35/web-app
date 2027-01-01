@@ -9,7 +9,7 @@ import { renewal } from './session-renewal';
  * repeated (UI7). It was refused before it did anything, so repeating it is safe.
  */
 export const api = createClient({
-  baseUrl: '/api',
+  baseUrl: '/admin/api',
   fetch: async (input, init) => {
     let response = await fetch(input, init);
     while (response.status === 401) {

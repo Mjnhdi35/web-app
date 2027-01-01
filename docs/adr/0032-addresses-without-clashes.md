@@ -1,8 +1,8 @@
 # 0032. Addresses without clashes
 
-- Status: Proposed
+- Status: Accepted by the owner on 2027-01-01 ("Tôi muốn bạn làm hết plan của staff", do the whole plan)
 - Date: 2027-01-01
-- Plan: [0020](../plans/0020-one-address-many-processes.md), lot 2a. Changes the addresses of [0019](0019-frontend-in-the-monorepo.md)
+- Plan: [0020](../plans/0020-one-address-many-processes.md), lot 2a. Changes the addresses of [0019](0019-frontend.md)
 
 ## Context
 

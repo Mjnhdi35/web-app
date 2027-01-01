@@ -61,7 +61,7 @@ export function Users() {
           <>
             <Button
               variant="ghost"
-              render={<Link href={`/users/${String(row['id'])}`} />}
+              render={<Link href={`/admin/users/${String(row['id'])}`} />}
               nativeButton={false}
             >
               Manage

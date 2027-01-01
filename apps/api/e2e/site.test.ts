@@ -111,7 +111,19 @@ describe.skipIf(url === undefined)('the public site', () => {
   });
 
   it('keeps the admin behind sign-in', async () => {
-    const response = await fetch(`${siteUrl}/model`, { redirect: 'manual' });
-    expect(response.headers.get('location')).toBe('/sign-in');
+    const response = await fetch(`${siteUrl}/admin/model`, { redirect: 'manual' });
+    expect(response.headers.get('location')).toBe('/admin/sign-in');
+  });
+
+  it('asks for a session on every page of the admin, and on none outside it', async () => {
+    const inside = ['', '/model', '/model/post', '/content/post', '/content/post/new', '/users'];
+    for (const path of [...inside, '/users/1', '/roles', '/roles/1', '/endpoints', '/sessions']) {
+      const response = await fetch(`${siteUrl}/admin${path}`, { redirect: 'manual' });
+      expect([path, response.headers.get('location')]).toEqual([path, '/admin/sign-in']);
+    }
+    for (const path of ['/site', '/admin/sign-in']) {
+      expect((await fetch(`${siteUrl}${path}`, { redirect: 'manual' })).status).toBe(200);
+    }
+    expect((await fetch(`${siteUrl}/model`, { redirect: 'manual' })).status).toBe(404);
   });
 });

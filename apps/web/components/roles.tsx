@@ -14,7 +14,7 @@ const columns = [
   {
     id: 'name',
     cell: (row: Row) => (
-      <Link className="underline" href={`/roles/${String(row['id'])}`}>
+      <Link className="underline" href={`/admin/roles/${String(row['id'])}`}>
         {String(row['name'])}
       </Link>
     ),

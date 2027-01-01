@@ -80,13 +80,15 @@ describe.skipIf(url === undefined)('data API', () => {
   }
 
   async function change(changes: unknown[]) {
-    const plan = await call('POST', '/schema/plan', { changes });
+    const plan = await call('POST', '/system/schema/plan', { changes });
     if (plan.status !== 200) return plan;
-    return call('POST', '/schema/apply', { plan: plan.answer, confirmDataLoss: true });
+    return call('POST', '/system/schema/apply', { plan: plan.answer, confirmDataLoss: true });
   }
 
-  const create = (table: string, records: unknown[]) => call('POST', `/data/${table}`, { records });
-  const list = (table: string, query: object = {}) => call('POST', `/data/${table}/query`, query);
+  const create = (table: string, records: unknown[]) =>
+    call('POST', `/system/data/${table}`, { records });
+  const list = (table: string, query: object = {}) =>
+    call('POST', `/system/data/${table}/query`, query);
 
   it('answers 500 and logs when the database fails a write', async () => {
     const failure = new AdapterError('other', 'the database refused the operation (code 53100)');
@@ -115,11 +117,11 @@ describe.skipIf(url === undefined)('data API', () => {
       return response.status;
     };
 
-    await expect(statusOf('POST', '/data/product', { records: [{ title: 'tea' }] })).resolves.toBe(
-      500,
-    );
-    await expect(statusOf('PATCH', '/data/product/1', { title: 'cup' })).resolves.toBe(500);
-    await expect(statusOf('DELETE', '/data/product/1')).resolves.toBe(500);
+    await expect(
+      statusOf('POST', '/system/data/product', { records: [{ title: 'tea' }] }),
+    ).resolves.toBe(500);
+    await expect(statusOf('PATCH', '/system/data/product/1', { title: 'cup' })).resolves.toBe(500);
+    await expect(statusOf('DELETE', '/system/data/product/1')).resolves.toBe(500);
     expect(logged.mock.calls).toEqual([[failure], [failure], [failure]]);
 
     logged.mockRestore();
@@ -152,30 +154,30 @@ describe.skipIf(url === undefined)('data API', () => {
 
   it('reads, changes and deletes records', async () => {
     await create('product', [{ title: 'tea' }, { title: 'cup' }]);
-    await expect(call('GET', '/data/product?limit=1&offset=1')).resolves.toEqual({
+    await expect(call('GET', '/system/data/product?limit=1&offset=1')).resolves.toEqual({
       status: 200,
       answer: { data: [{ id: 2, title: 'cup' }] },
     });
     await expect(
-      call('PATCH', '/data/product', { ids: [1], values: { title: 'green tea' } }),
+      call('PATCH', '/system/data/product', { ids: [1], values: { title: 'green tea' } }),
     ).resolves.toEqual({ status: 200, answer: { ids: [1] } });
-    await expect(call('GET', '/data/product/1')).resolves.toEqual({
+    await expect(call('GET', '/system/data/product/1')).resolves.toEqual({
       status: 200,
       answer: { id: 1, title: 'green tea' },
     });
     await expect(
-      call('DELETE', '/data/product', { filter: { column: 'id', op: 'eq', value: 2 } }),
+      call('DELETE', '/system/data/product', { filter: { column: 'id', op: 'eq', value: 2 } }),
     ).resolves.toEqual({ status: 200, answer: { ids: [2] } });
-    await expect(call('GET', '/data/product/2')).resolves.toMatchObject({ status: 404 });
+    await expect(call('GET', '/system/data/product/2')).resolves.toMatchObject({ status: 404 });
   });
 
   it('gives the total with a page when asked', async () => {
     await create('product', [{ title: 'tea' }, { title: 'cup' }]);
-    await expect(call('GET', '/data/product?limit=1&total=true')).resolves.toEqual({
+    await expect(call('GET', '/system/data/product?limit=1&total=true')).resolves.toEqual({
       status: 200,
       answer: { data: [{ id: 1, title: 'tea' }], total: 2 },
     });
-    await expect(call('GET', '/data/product?limit=1&total=false')).resolves.toEqual({
+    await expect(call('GET', '/system/data/product?limit=1&total=false')).resolves.toEqual({
       status: 200,
       answer: { data: [{ id: 1, title: 'tea' }] },
     });
@@ -184,28 +186,30 @@ describe.skipIf(url === undefined)('data API', () => {
       status: 200,
       answer: { data: [{ id: 1, title: 'tea' }], total: 1 },
     });
-    await expect(call('GET', '/data/product?total=1')).resolves.toMatchObject({ status: 400 });
+    await expect(call('GET', '/system/data/product?total=1')).resolves.toMatchObject({
+      status: 400,
+    });
     await expect(list('product', { total: 'true' })).resolves.toMatchObject({ status: 400 });
   });
 
   it('does not choose records to delete by matching text', async () => {
     await create('product', [{ title: 'tea' }]);
     const filter = { column: 'title', op: 'contains', value: 't' };
-    await expect(call('DELETE', '/data/product', { filter })).resolves.toMatchObject({
+    await expect(call('DELETE', '/system/data/product', { filter })).resolves.toMatchObject({
       status: 400,
     });
-    await expect(call('GET', '/data/product/1')).resolves.toMatchObject({ status: 200 });
+    await expect(call('GET', '/system/data/product/1')).resolves.toMatchObject({ status: 200 });
   });
 
   it('U2 and U3: keeps data through a rename and counts what a delete loses', async () => {
     await create('product', [{ title: 'tea' }]);
     await change([{ kind: 'rename_column', table: 'product', column: 'title', to: 'name' }]);
     // The same instance sees its own change at once.
-    await expect(call('GET', '/data/product/1')).resolves.toMatchObject({
+    await expect(call('GET', '/system/data/product/1')).resolves.toMatchObject({
       answer: { name: 'tea' },
     });
     await expect(
-      call('POST', '/schema/plan', {
+      call('POST', '/system/schema/plan', {
         changes: [{ kind: 'delete_column', table: 'product', column: 'name' }],
       }),
     ).resolves.toMatchObject({ answer: { destructive: true, steps: [{ lost: 1 }] } });
@@ -223,14 +227,14 @@ describe.skipIf(url === undefined)('data API', () => {
   it('U11: does not delete a product that an order refers to', async () => {
     await create('product', [{ title: 'tea' }]);
     await create('order', [{ items: [{ product_id: 1 }] }]);
-    await expect(call('DELETE', '/data/product', { ids: [1] })).resolves.toMatchObject({
+    await expect(call('DELETE', '/system/data/product', { ids: [1] })).resolves.toMatchObject({
       status: 400,
     });
-    await expect(call('GET', '/data/product/1')).resolves.toMatchObject({ status: 200 });
+    await expect(call('GET', '/system/data/product/1')).resolves.toMatchObject({ status: 200 });
   });
 
   it('reads the system tables, which describe themselves too', async () => {
-    const tables = await call('GET', '/data/sys_tables');
+    const tables = await call('GET', '/system/data/sys_tables');
     expect(tables.status).toBe(200);
     const listed = JSON.stringify(tables.answer);
     expect(listed).toContain('"name":"sys_tables"');
@@ -246,28 +250,30 @@ describe.skipIf(url === undefined)('data API', () => {
       'sys_schema_changes',
       'sys_schema_change_steps',
     ]) {
-      await expect(call('GET', `/data/${name}`)).resolves.toMatchObject({ status: 200 });
+      await expect(call('GET', `/system/data/${name}`)).resolves.toMatchObject({ status: 200 });
     }
   });
 
   it('gives a table made at run time the REST methods at once', async () => {
-    await expect(call('GET', '/data/note')).resolves.toMatchObject({ status: 404 });
+    await expect(call('GET', '/system/data/note')).resolves.toMatchObject({ status: 404 });
     await change([{ kind: 'create_table', table: 'note', columns: [column('body', 'string')] }]);
 
     await expect(create('note', [{ body: 'a' }])).resolves.toMatchObject({ status: 201 });
-    await expect(call('PATCH', '/data/note/1', { body: 'b' })).resolves.toEqual({
+    await expect(call('PATCH', '/system/data/note/1', { body: 'b' })).resolves.toEqual({
       status: 200,
       answer: { id: 1, body: 'b' },
     });
-    await expect(call('GET', '/data/note/1')).resolves.toMatchObject({ answer: { body: 'b' } });
-    await expect(call('DELETE', '/data/note/1')).resolves.toEqual({
+    await expect(call('GET', '/system/data/note/1')).resolves.toMatchObject({
+      answer: { body: 'b' },
+    });
+    await expect(call('DELETE', '/system/data/note/1')).resolves.toEqual({
       status: 200,
       answer: { ids: [1] },
     });
     for (const method of ['GET', 'DELETE']) {
-      await expect(call(method, '/data/note/1')).resolves.toMatchObject({ status: 404 });
+      await expect(call(method, '/system/data/note/1')).resolves.toMatchObject({ status: 404 });
     }
-    await expect(call('PATCH', '/data/note/1', { body: 'c' })).resolves.toMatchObject({
+    await expect(call('PATCH', '/system/data/note/1', { body: 'c' })).resolves.toMatchObject({
       status: 404,
     });
   });
@@ -282,22 +288,28 @@ describe.skipIf(url === undefined)('data API', () => {
   });
 
   it.each<[string, string, string, unknown, number]>([
-    ['changing a system record', 'PATCH', '/data/sys_tables', { ids: [1], values: {} }, 400],
-    ['deleting a system record', 'DELETE', '/data/sys_tables', { ids: [1] }, 400],
-    ['writing a system table', 'POST', '/data/sys_tables', { records: [{ name: 'x' }] }, 400],
-    ['a missing table', 'GET', '/data/nope', undefined, 404],
-    ['a delete of everything', 'DELETE', '/data/product', {}, 400],
-    ['a body without records', 'POST', '/data/product', [{ title: 'x' }], 400],
-    ['changing a system record by id', 'PATCH', '/data/sys_tables/1', { name: 'x' }, 400],
-    ['deleting a system record by id', 'DELETE', '/data/sys_tables/1', undefined, 400],
-    ['an id that is no number', 'GET', '/data/product/abc', undefined, 400],
+    ['changing a system record', 'PATCH', '/system/data/sys_tables', { ids: [1], values: {} }, 400],
+    ['deleting a system record', 'DELETE', '/system/data/sys_tables', { ids: [1] }, 400],
+    [
+      'writing a system table',
+      'POST',
+      '/system/data/sys_tables',
+      { records: [{ name: 'x' }] },
+      400,
+    ],
+    ['a missing table', 'GET', '/system/data/nope', undefined, 404],
+    ['a delete of everything', 'DELETE', '/system/data/product', {}, 400],
+    ['a body without records', 'POST', '/system/data/product', [{ title: 'x' }], 400],
+    ['changing a system record by id', 'PATCH', '/system/data/sys_tables/1', { name: 'x' }, 400],
+    ['deleting a system record by id', 'DELETE', '/system/data/sys_tables/1', undefined, 400],
+    ['an id that is no number', 'GET', '/system/data/product/abc', undefined, 400],
   ])('refuses %s', async (_case, method, path, body, status) => {
     const refused = await call(method, path, body);
     expect(refused.status).toBe(status);
     expect(refused.answer).toHaveProperty('error.message');
   });
 
-  const plan = (changes: unknown[]) => call('POST', '/schema/plan', { changes });
+  const plan = (changes: unknown[]) => call('POST', '/system/schema/plan', { changes });
   const refusal = (status: number, message: string) => {
     const text: unknown = expect.stringContaining(message);
     return { status, answer: { error: { message: text } } };
@@ -344,7 +356,7 @@ describe.skipIf(url === undefined)('data API', () => {
 
     await expect(list('order', values(1000))).resolves.toMatchObject({ status: 200 });
     await expect(list('order', values(1001))).resolves.toMatchObject({ status: 400 });
-    await expect(call('DELETE', '/data/order', values(1001))).resolves.toMatchObject({
+    await expect(call('DELETE', '/system/data/order', values(1001))).resolves.toMatchObject({
       status: 400,
     });
   });
@@ -353,7 +365,7 @@ describe.skipIf(url === undefined)('data API', () => {
     let filter: unknown = { column: 'total', op: 'eq', value: 1 };
     for (let level = 0; level < 20_000; level += 1) filter = { not: filter };
 
-    await expect(call('DELETE', '/data/order', { filter })).resolves.toMatchObject(
+    await expect(call('DELETE', '/system/data/order', { filter })).resolves.toMatchObject(
       refusal(400, 'nested too deep'),
     );
   });
@@ -388,8 +400,10 @@ describe.skipIf(url === undefined)('data API', () => {
   });
 
   it('answers 404 for an id beyond the integers', async () => {
-    await expect(call('GET', '/data/product/3000000000')).resolves.toMatchObject({ status: 404 });
-    await expect(call('GET', '/schema/changes/3000000000')).resolves.toMatchObject({
+    await expect(call('GET', '/system/data/product/3000000000')).resolves.toMatchObject({
+      status: 404,
+    });
+    await expect(call('GET', '/system/schema/changes/3000000000')).resolves.toMatchObject({
       status: 404,
     });
   });
@@ -409,8 +423,8 @@ describe.skipIf(url === undefined)('data API', () => {
     await expect(list('order', { filter })).resolves.toMatchObject(bad);
     await expect(create('order', [{ status: '\ud800' }])).resolves.toMatchObject(bad);
     await expect(create('order', [{ [zero]: 1 }])).resolves.toMatchObject(bad);
-    await expect(call('GET', '/data/%00')).resolves.toMatchObject(bad);
-    await expect(call('GET', '/schema/tables/a%00')).resolves.toMatchObject(bad);
+    await expect(call('GET', '/system/data/%00')).resolves.toMatchObject(bad);
+    await expect(call('GET', '/system/schema/tables/a%00')).resolves.toMatchObject(bad);
     await expect(create('order', [{ status: '\u{1F600}' }])).resolves.toMatchObject({
       status: 201,
     });
@@ -457,7 +471,7 @@ describe.skipIf(url === undefined)('data API', () => {
       ]),
     ).resolves.toMatchObject({ status: 200 });
     await create('counter', [{}]);
-    await expect(call('GET', '/data/counter/1')).resolves.toMatchObject({
+    await expect(call('GET', '/system/data/counter/1')).resolves.toMatchObject({
       answer: { big, amount: '1.10' },
     });
     await expect(create('counter', [{ big: '9223372036854775808' }])).resolves.toMatchObject({

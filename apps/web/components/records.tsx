@@ -29,7 +29,7 @@ export function Records({ definition }: { readonly definition: Definition }) {
     () => definition.columns.filter((field) => field.is_hidden !== true),
     [definition],
   );
-  const path = `/content/${encodeURIComponent(definition.name)}`;
+  const path = `/admin/content/${encodeURIComponent(definition.name)}`;
   const { references, failure: unnamed } = useReferences(definition);
 
   const show = (next: { page: number; sort: string; descending: boolean }) => {

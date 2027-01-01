@@ -88,12 +88,12 @@ describe('the first run', () => {
   const admin = (method: string, path: string, body?: unknown) =>
     call(method, path, adminToken, body);
 
-  const planOf = (changes: unknown[]) => admin('POST', '/schema/plan', { changes });
+  const planOf = (changes: unknown[]) => admin('POST', '/system/schema/plan', { changes });
 
   async function change(...changes: unknown[]) {
     const plan = await planOf(changes);
     if (plan.status !== 200) return plan;
-    return admin('POST', '/schema/apply', { plan: plan.answer });
+    return admin('POST', '/system/schema/apply', { plan: plan.answer });
   }
 
   const refusal = (status: number, part: string) => {
@@ -102,7 +102,8 @@ describe('the first run', () => {
   };
 
   const column = (name: string, type: string, is_nullable = true) => ({ name, type, is_nullable });
-  const signIn = (secret: string) => call('POST', '/auth/sign-in', '', { email, password: secret });
+  const signIn = (secret: string) =>
+    call('POST', '/system/auth/sign-in', '', { email, password: secret });
 
   let session = '';
   let machine = '';
@@ -157,11 +158,13 @@ describe('the first run', () => {
       { kind: 'add_column', table: 'product', column: column('a', 'string') },
     ]);
     await change({ kind: 'add_column', table: 'product', column: column('price', 'integer') });
-    const late = await admin('POST', '/schema/apply', { plan: stale.answer });
+    const late = await admin('POST', '/system/schema/apply', { plan: stale.answer });
     expect(late).toMatchObject(refusal(409, 'plan again'));
 
-    await admin('POST', '/data/category', { records: [{ label: 'drinks' }, { label: 'food' }] });
-    await admin('POST', '/data/product', {
+    await admin('POST', '/system/data/category', {
+      records: [{ label: 'drinks' }, { label: 'food' }],
+    });
+    await admin('POST', '/system/data/product', {
       records: [
         { title: 'tea', note: 'green', price: 3 },
         { title: 'cake', note: 'plain', price: 5 },
@@ -181,7 +184,7 @@ describe('the first run', () => {
       is_nullable: true,
     });
     expect(related.status).toBe(200);
-    const linked = await admin('PATCH', '/data/product/1', { category_id: 1 });
+    const linked = await admin('PATCH', '/system/data/product/1', { category_id: 1 });
     expect(linked.status).toBe(200);
     const refused = await change({
       kind: 'add_reference',
@@ -200,52 +203,55 @@ describe('the first run', () => {
       constraint: { kind: 'unique', columns: [name] },
     });
     expect((await change(unique('product', 'title'))).status).toBe(200);
-    await admin('POST', '/data/category', { records: [{ label: 'food' }] });
+    await admin('POST', '/system/data/category', { records: [{ label: 'food' }] });
     expect(await change(unique('category', 'label'))).toMatchObject(refusal(400, 'repeat'));
   });
 
   it('UC7 reads definitions and history and refuses an unknown table', async () => {
-    const table = await admin('GET', '/schema/tables/product');
+    const table = await admin('GET', '/system/schema/tables/product');
     expect(table.status).toBe(200);
     expect(JSON.stringify(table.answer)).toContain('category_id');
-    const history = await admin('GET', '/schema/changes');
+    const history = await admin('GET', '/system/schema/changes');
     expect(history.status).toBe(200);
-    expect((await admin('GET', '/schema/tables/nowhere')).status).toBe(404);
+    expect((await admin('GET', '/system/schema/tables/nowhere')).status).toBe(404);
   });
 
   it('UC8 creates a user and a token and refuses a short password and a taken email', async () => {
-    expect((await admin('POST', '/users', { email, password })).status).toBe(201);
-    const short = await admin('POST', '/users', { email: 'bo@example.test', password: 'short' });
+    expect((await admin('POST', '/system/users', { email, password })).status).toBe(201);
+    const short = await admin('POST', '/system/users', {
+      email: 'bo@example.test',
+      password: 'short',
+    });
     expect(short.status).toBe(400);
-    expect((await admin('POST', '/users', { email, password })).status).toBe(409);
-    const issued = await admin('POST', '/users/1/tokens', { name: 'job' });
+    expect((await admin('POST', '/system/users', { email, password })).status).toBe(409);
+    const issued = await admin('POST', '/system/users/1/tokens', { name: 'job' });
     expect(issued.status).toBe(201);
     machine = textOf(issued.answer, 'token');
   });
 
   it('UC9 creates a role and refuses to grant a system table', async () => {
-    expect((await admin('POST', '/roles', { name: 'member' })).status).toBe(201);
+    expect((await admin('POST', '/system/roles', { name: 'member' })).status).toBe(201);
     const grants = ['product/read', 'product/create', 'product/update', 'category/read'];
     for (const grant of grants) {
-      expect((await admin('PUT', `/roles/1/permissions/${grant}`, {})).status).toBe(204);
+      expect((await admin('PUT', `/system/roles/1/permissions/${grant}`, {})).status).toBe(204);
     }
-    expect((await admin('PUT', '/users/1/role', { roleId: 1 })).status).toBe(204);
-    const refused = await admin('PUT', '/roles/1/permissions/sys_users/read', {});
+    expect((await admin('PUT', '/system/users/1/role', { roleId: 1 })).status).toBe(204);
+    const refused = await admin('PUT', '/system/roles/1/permissions/sys_users/read', {});
     expect(refused).toMatchObject(refusal(400, 'not granted'));
   });
 
   it('UC2 signs in and out and refuses a wrong password', async () => {
     expect((await signIn(`${password}x`)).status).toBe(401);
     const first = textOf((await signIn(password)).answer, 'token');
-    expect((await call('GET', '/auth/me', first)).status).toBe(200);
-    expect((await call('POST', '/auth/sign-out', first)).status).toBe(204);
-    expect((await call('GET', '/auth/me', first)).status).toBe(401);
+    expect((await call('GET', '/system/auth/me', first)).status).toBe(200);
+    expect((await call('POST', '/system/auth/sign-out', first)).status).toBe(204);
+    expect((await call('GET', '/system/auth/me', first)).status).toBe(401);
     session = textOf((await signIn(password)).answer, 'token');
   });
 
   it('UC10 reads records and refuses a table without a grant', async () => {
     for (const bearer of [session, machine]) {
-      const read = await call('POST', '/data/product/query', bearer, {
+      const read = await call('POST', '/system/data/product/query', bearer, {
         filter: { column: 'price', op: 'gt', value: 2 },
         sort: [{ field: 'price', descending: true }],
         include: { category: {} },
@@ -255,20 +261,24 @@ describe('the first run', () => {
         data: [{ title: 'cake' }, { title: 'tea', category: { label: 'drinks' } }],
       });
     }
-    expect((await call('GET', '/data/sys_users', session)).status).toBe(403);
+    expect((await call('GET', '/system/data/sys_users', session)).status).toBe(403);
   });
 
   it('UC11 writes records and refuses what is not granted or not valid', async () => {
-    const created = await call('POST', '/data/product', session, {
+    const created = await call('POST', '/system/data/product', session, {
       records: [{ title: 'juice', price: 4 }],
     });
     expect(created.status).toBe(201);
-    expect((await call('PATCH', '/data/product/1', session, { price: 6 })).status).toBe(200);
-    const invalid = await call('POST', '/data/product', session, { records: [{ title: 7 }] });
+    expect((await call('PATCH', '/system/data/product/1', session, { price: 6 })).status).toBe(200);
+    const invalid = await call('POST', '/system/data/product', session, {
+      records: [{ title: 7 }],
+    });
     expect(invalid.status).toBe(400);
-    expect((await call('DELETE', '/data/product/1', session)).status).toBe(403);
-    expect(await admin('DELETE', '/data/category/1')).toMatchObject(refusal(400, 'referred'));
-    expect((await admin('DELETE', '/data/product/2')).status).toBe(200);
+    expect((await call('DELETE', '/system/data/product/1', session)).status).toBe(403);
+    expect(await admin('DELETE', '/system/data/category/1')).toMatchObject(
+      refusal(400, 'referred'),
+    );
+    expect((await admin('DELETE', '/system/data/product/2')).status).toBe(200);
   });
 
   it('logs no errors', () => {

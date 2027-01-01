@@ -24,7 +24,7 @@ describe.skipIf(url === undefined)('schema API', () => {
     await once(server, 'listening');
     const address = server.address();
     if (address === null || typeof address === 'string') throw new Error('no TCP address');
-    base = `http://127.0.0.1:${String(address.port)}/schema`;
+    base = `http://127.0.0.1:${String(address.port)}/system/schema`;
   });
 
   afterEach(async () => {

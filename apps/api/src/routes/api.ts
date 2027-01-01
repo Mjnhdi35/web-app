@@ -9,10 +9,13 @@ import type { Services } from '../services.ts';
 /** Every route here sits behind the token, because `createApp` adds them after it. */
 export function addApiRoutes(services: Services): (app: Express) => void {
   return (app) => {
-    app.use(userRoutes(services));
-    app.use('/schema', schemaRoutes(services));
-    app.use('/data', dataRoutes(services));
-    app.use(roleRoutes(services));
-    app.use(endpointRoutes(services.endpoints));
+    app.use('/system/schema', schemaRoutes(services));
+    app.use('/system/data', dataRoutes(services));
+    app.use(
+      '/system',
+      userRoutes(services),
+      roleRoutes(services),
+      endpointRoutes(services.endpoints),
+    );
   };
 }

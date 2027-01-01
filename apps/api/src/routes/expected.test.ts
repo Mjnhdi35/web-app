@@ -53,9 +53,11 @@ describe.skipIf(url === undefined)('an update that says what it expects', () => 
       column('secret', 'string'),
     ];
     const changes = [{ kind: 'create_table', table: 'item', columns }];
-    const plan = await call('POST', '/schema/plan', { changes });
-    await call('POST', '/schema/apply', { plan: plan.answer });
-    expect(await call('POST', '/data/item', { records: [record] })).toMatchObject({ status: 201 });
+    const plan = await call('POST', '/system/schema/plan', { changes });
+    await call('POST', '/system/schema/apply', { plan: plan.answer });
+    expect(await call('POST', '/system/data/item', { records: [record] })).toMatchObject({
+      status: 201,
+    });
   });
 
   afterEach(async () => {
@@ -75,10 +77,10 @@ describe.skipIf(url === undefined)('an update that says what it expects', () => 
   }
 
   const update = (expected: object, values: object, token?: string) =>
-    call('PATCH', '/data/item', { ids: [1], expected, values }, token);
+    call('PATCH', '/system/data/item', { ids: [1], expected, values }, token);
 
   it('saves when every field is as it was read, whatever its type', async () => {
-    const { answer } = await call('GET', '/data/item/1');
+    const { answer } = await call('GET', '/system/data/item/1');
     const { title, price, at, extra } = read.parse(answer);
 
     const saved = await update({ title, price, at, extra }, { title: 'second', extra: null });
@@ -99,7 +101,7 @@ describe.skipIf(url === undefined)('an update that says what it expects', () => 
       status: 409,
       answer: { error: { fields: [{ path: 'title' }] } },
     });
-    expect(await call('GET', '/data/item/1')).toMatchObject({
+    expect(await call('GET', '/system/data/item/1')).toMatchObject({
       answer: { title: 'by ann', price: '4.50' },
     });
   });
@@ -108,13 +110,13 @@ describe.skipIf(url === undefined)('an update that says what it expects', () => 
     await update({ title: 'first' }, { title: 'by ann' });
     await update({ price: '4.50' }, { price: '5.00' });
 
-    expect(await call('GET', '/data/item/1')).toMatchObject({
+    expect(await call('GET', '/system/data/item/1')).toMatchObject({
       answer: { title: 'by ann', price: '5.00' },
     });
   });
 
   it('answers no id for a record that is gone', async () => {
-    await call('DELETE', '/data/item/1');
+    await call('DELETE', '/system/data/item/1');
 
     expect(await update({ title: 'first' }, { title: 'x' })).toEqual({
       status: 200,
@@ -133,18 +135,21 @@ describe.skipIf(url === undefined)('an update that says what it expects', () => 
       { ids: [1], expected: { nope: 1 }, values },
       { ids: [1], expected: { price: 'many' }, values },
     ]) {
-      expect(await call('PATCH', '/data/item', body)).toMatchObject({ status: 400 });
+      expect(await call('PATCH', '/system/data/item', body)).toMatchObject({ status: 400 });
     }
   });
 
   it('does not tell what a field holds that the caller may not read', async () => {
-    await call('POST', '/users', { email: 'ann@example.test', password });
-    await call('POST', '/roles', { name: 'editor' });
-    await call('PUT', '/users/1/role', { roleId: 1 });
+    await call('POST', '/system/users', { email: 'ann@example.test', password });
+    await call('POST', '/system/roles', { name: 'editor' });
+    await call('PUT', '/system/users/1/role', { roleId: 1 });
     const fields = ['title'];
-    await call('PUT', '/roles/1/permissions/item/read', { fields });
-    await call('PUT', '/roles/1/permissions/item/update', { fields });
-    const signedIn = await call('POST', '/auth/sign-in', { email: 'ann@example.test', password });
+    await call('PUT', '/system/roles/1/permissions/item/read', { fields });
+    await call('PUT', '/system/roles/1/permissions/item/update', { fields });
+    const signedIn = await call('POST', '/system/auth/sign-in', {
+      email: 'ann@example.test',
+      password,
+    });
     const { token } = issued.parse(signedIn.answer);
 
     for (const secret of ['abc', 'wrong']) {

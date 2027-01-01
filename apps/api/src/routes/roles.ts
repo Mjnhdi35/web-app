@@ -3,7 +3,7 @@ import { idOf } from '../http/id.ts';
 import type { Services } from '../services.ts';
 import { callerOf } from './auth.ts';
 
-/** For the administrator. The roles and permissions are listed through `/data/sys_*`. */
+/** For the administrator. The roles and permissions are listed through `/system/data/sys_*`. */
 export function roleRoutes({ roles }: Services): Router {
   const router = Router();
   router.post('/roles', async (request, response) => {

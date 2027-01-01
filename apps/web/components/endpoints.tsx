@@ -21,7 +21,10 @@ export function Endpoints() {
     {
       id: 'name',
       cell: (row: Row) => (
-        <Link className="underline" href={`/endpoints/${encodeURIComponent(String(row['name']))}`}>
+        <Link
+          className="underline"
+          href={`/admin/endpoints/${encodeURIComponent(String(row['name']))}`}
+        >
           {String(row['name'])}
         </Link>
       ),

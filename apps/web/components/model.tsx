@@ -12,7 +12,7 @@ const columns = [
   {
     id: 'name',
     cell: (row: Readonly<Record<string, unknown>>) => (
-      <Link className="underline" href={`/model/${encodeURIComponent(String(row['name']))}`}>
+      <Link className="underline" href={`/admin/model/${encodeURIComponent(String(row['name']))}`}>
         {String(row['name'])}
       </Link>
     ),

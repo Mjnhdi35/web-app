@@ -72,19 +72,19 @@ describe.skipIf(url === undefined)('the primary key a table describes', () => {
   }
 
   async function change(changes: unknown[]) {
-    const plan = await call('POST', '/schema/plan', { changes });
+    const plan = await call('POST', '/system/schema/plan', { changes });
     if (plan.status !== 200) return plan;
-    return call('POST', '/schema/apply', { plan: plan.answer });
+    return call('POST', '/system/schema/apply', { plan: plan.answer });
   }
 
   const create = (table: string, ...records: unknown[]) =>
-    call('POST', `/data/${table}`, { records });
+    call('POST', `/system/data/${table}`, { records });
 
   it('is described, and a reference takes the type of its target', async () => {
-    await expect(call('GET', '/schema/tables/room')).resolves.toMatchObject({
+    await expect(call('GET', '/system/schema/tables/room')).resolves.toMatchObject({
       answer: { columns: [{ name: 'id', type: 'integer' }, { name: 'title' }] },
     });
-    await expect(call('GET', '/schema/tables/message')).resolves.toMatchObject({
+    await expect(call('GET', '/system/schema/tables/message')).resolves.toMatchObject({
       answer: {
         columns: [
           { name: 'id', type: 'uuid' },
@@ -93,7 +93,7 @@ describe.skipIf(url === undefined)('the primary key a table describes', () => {
         ],
       },
     });
-    await expect(call('GET', '/schema/tables/reply')).resolves.toMatchObject({
+    await expect(call('GET', '/system/schema/tables/reply')).resolves.toMatchObject({
       answer: {
         columns: [
           { name: 'id', type: 'integer' },
@@ -109,7 +109,7 @@ describe.skipIf(url === undefined)('the primary key a table describes', () => {
     const answer = await create('message', ...titles.map((text) => ({ title: text })));
     const { ids } = made.parse(answer.answer);
     for (const [index, id] of ids.entries()) {
-      await expect(call('GET', `/data/message/${id}`)).resolves.toMatchObject({
+      await expect(call('GET', `/system/data/message/${id}`)).resolves.toMatchObject({
         answer: { id, title: titles[index] },
       });
     }
@@ -122,7 +122,7 @@ describe.skipIf(url === undefined)('the primary key a table describes', () => {
     await expect(
       create('message', { title: 'new' }, { id: own, title: 'again' }),
     ).resolves.toMatchObject({ status: 409 });
-    await expect(call('GET', '/data/message')).resolves.toMatchObject({
+    await expect(call('GET', '/system/data/message')).resolves.toMatchObject({
       answer: { data: [{ id: own, title: 'offline' }] },
     });
   });
@@ -135,7 +135,9 @@ describe.skipIf(url === undefined)('the primary key a table describes', () => {
       }),
     ).resolves.toMatchObject({ status: 201, answer: { ids: [1] } });
     await expect(
-      call('POST', '/data/room/query', { include: { messages: { include: { replies: {} } } } }),
+      call('POST', '/system/data/room/query', {
+        include: { messages: { include: { replies: {} } } },
+      }),
     ).resolves.toMatchObject({
       answer: {
         data: [{ id: 1, messages: [{ id: own, room_id: 1, replies: [{ message_id: own }] }] }],
@@ -146,7 +148,7 @@ describe.skipIf(url === undefined)('the primary key a table describes', () => {
   it('changes and deletes by either kind', async () => {
     await create('message', { id: own, title: 'a' });
     await create('room', { title: 'a' });
-    for (const path of [`/data/message/${own}`, '/data/room/1']) {
+    for (const path of [`/system/data/message/${own}`, '/system/data/room/1']) {
       await expect(call('PATCH', path, { title: 'b' })).resolves.toMatchObject({
         status: 200,
         answer: { title: 'b' },
@@ -157,21 +159,35 @@ describe.skipIf(url === undefined)('the primary key a table describes', () => {
   });
 
   it.each<[string, string, string, unknown, number]>([
-    ['an id that is no UUID', 'POST', '/data/message', { records: [{ id: 'x' }] }, 400],
-    ['a number as the id of a UUID table', 'POST', '/data/message', { records: [{ id: 7 }] }, 400],
-    ['an id for a table that counts', 'POST', '/data/room', { records: [{ id: 7 }] }, 400],
-    ['a number in the address of a UUID table', 'GET', '/data/message/1', undefined, 400],
-    ['a UUID in the address of a counting table', 'GET', `/data/room/${own}`, undefined, 400],
-    ['a number in a delete of a UUID table', 'DELETE', '/data/message', { ids: [1] }, 400],
-    ['a UUID in a delete of a counting table', 'DELETE', '/data/room', { ids: [own] }, 400],
-    ['an unknown UUID', 'GET', `/data/message/${unknown}`, undefined, 404],
+    ['an id that is no UUID', 'POST', '/system/data/message', { records: [{ id: 'x' }] }, 400],
+    [
+      'a number as the id of a UUID table',
+      'POST',
+      '/system/data/message',
+      { records: [{ id: 7 }] },
+      400,
+    ],
+    ['an id for a table that counts', 'POST', '/system/data/room', { records: [{ id: 7 }] }, 400],
+    ['a number in the address of a UUID table', 'GET', '/system/data/message/1', undefined, 400],
+    [
+      'a UUID in the address of a counting table',
+      'GET',
+      `/system/data/room/${own}`,
+      undefined,
+      400,
+    ],
+    ['a number in a delete of a UUID table', 'DELETE', '/system/data/message', { ids: [1] }, 400],
+    ['a UUID in a delete of a counting table', 'DELETE', '/system/data/room', { ids: [own] }, 400],
+    ['an unknown UUID', 'GET', `/system/data/message/${unknown}`, undefined, 404],
   ])('refuses %s', async (_case, method, path, body, status) => {
     await expect(call(method, path, body)).resolves.toMatchObject({ status });
   });
 
   it('never changes an id', async () => {
     await create('message', { id: own });
-    await expect(call('PATCH', `/data/message/${own}`, { id: unknown })).resolves.toMatchObject({
+    await expect(
+      call('PATCH', `/system/data/message/${own}`, { id: unknown }),
+    ).resolves.toMatchObject({
       status: 400,
       answer: { error: { fields: [{ path: 'id', message: 'cannot be changed' }] } },
     });
@@ -203,9 +219,9 @@ describe.skipIf(url === undefined)('the primary key a table describes', () => {
   });
 
   it('is what an endpoint asks for and describes', async () => {
-    await call('POST', '/endpoints', { name: 'messages', table: 'message' });
+    await call('POST', '/system/endpoints', { name: 'messages', table: 'message' });
     for (const method of ['get', 'post']) {
-      await call('PUT', `/endpoints/messages/methods/${method}`, {
+      await call('PUT', `/system/endpoints/messages/methods/${method}`, {
         is_public: true,
         fields: ['title'],
       });
