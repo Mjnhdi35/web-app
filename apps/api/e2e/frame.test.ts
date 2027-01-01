@@ -11,6 +11,7 @@ const password = randomBytes(12).toString('hex');
 const screens = [
   '',
   '/model',
+  '/model/new',
   '/model/product',
   '/content/product',
   '/content/product/new',

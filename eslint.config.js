@@ -46,7 +46,6 @@ const oversized = [
   '**/src/records/records.ts',
   '**/src/schema/operations.ts',
   '**/src/client.ts',
-  '**/src/components/model-form.tsx',
 ];
 
 /** @type {import('eslint').Linter.RulesRecord} */

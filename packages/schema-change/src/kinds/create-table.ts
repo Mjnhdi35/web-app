@@ -2,6 +2,7 @@ import type { SysTable } from '@web-app/validation';
 import { idColumn } from '@web-app/model';
 import { createdNow, names, TABLES } from '@web-app/metadata';
 import { requireFreeName, type DraftColumn, type DraftTable } from '../draft.ts';
+import { below } from '../refusal.ts';
 import { modelOf } from '../requests.ts';
 import { insertField } from '../stored-fields.ts';
 import { verdict, type Kind } from './kind.ts';
@@ -17,9 +18,13 @@ export const createTable: Kind<'create_table'> = {
       indexes: new Map(),
       relations: new Set(),
     };
-    for (const spec of change.columns) {
-      requireFreeName(table, change.table, spec.name);
-      table.columns.set(spec.name, { origin: null, model: modelOf(spec) });
+    for (const [index, spec] of change.columns.entries()) {
+      try {
+        requireFreeName(table, change.table, spec.name);
+        table.columns.set(spec.name, { origin: null, model: modelOf(spec) });
+      } catch (error) {
+        throw below(`columns.${String(index)}`, error);
+      }
     }
     draft.tables.set(change.table, table);
     return verdict();
@@ -29,6 +34,7 @@ export const createTable: Kind<'create_table'> = {
     const columns = change.columns.map(modelOf);
     const tableId = await writer.insert(system(TABLES), {
       name: change.table,
+      label: change.label ?? null,
       description: change.description ?? null,
       version: 0,
       is_system: false,

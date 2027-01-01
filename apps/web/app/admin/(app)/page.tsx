@@ -12,7 +12,15 @@ export default async function Home() {
   return (
     <Page title="Content">
       {tables.length === 0 ? (
-        <p>There is no table yet. Make one under Data model.</p>
+        <p>
+          There is no table yet.{' '}
+          <Link
+            href="/admin/model/new"
+            className="font-medium text-primary underline underline-offset-4"
+          >
+            Create the first one
+          </Link>
+        </p>
       ) : (
         <ul className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
           {tables.map(({ name, label }) => (

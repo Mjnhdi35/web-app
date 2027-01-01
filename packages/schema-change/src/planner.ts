@@ -4,7 +4,8 @@ import { columnIn, Draft } from './draft.ts';
 import { readVersion } from './history.ts';
 import { planChange } from './kinds/index.ts';
 import type { Verdict } from './kinds/kind.ts';
-import { referenceSteps, type Change, type Requested } from './requests.ts';
+import { below } from './refusal.ts';
+import { referenceSteps, type Asked, type Change } from './requests.ts';
 import { protectSystemTables } from './rules.ts';
 
 export type { Cost } from './kinds/kind.ts';
@@ -20,25 +21,25 @@ export interface Plan {
   readonly destructive: boolean;
 }
 
-/** One at a time, because the target of a reference may be made earlier in the same plan. */
-async function* writtenOut(draft: Draft, changes: readonly Requested[]): AsyncGenerator<Change> {
-  for (const change of changes) {
-    if (change.kind === 'add_reference') {
-      const target = await draft.existing(change.target);
-      yield* referenceSteps(change, columnIn(target, change.target, 'id').model.type);
-    } else yield change;
-  }
+/** A reference takes the type of its column from the target, which the same plan may make. */
+async function writtenOut(draft: Draft, { change }: Asked): Promise<Change[]> {
+  if (change.kind !== 'add_reference') return [change];
+  const target = await draft.existing(change.target);
+  return referenceSteps(change, columnIn(target, change.target, 'id').model.type);
 }
 
-export async function buildPlan(
-  reader: SchemaReader,
-  changes: readonly Requested[],
-): Promise<Plan> {
+export async function buildPlan(reader: SchemaReader, asked: readonly Asked[]): Promise<Plan> {
   const draft = new Draft(reader);
   const steps: Step[] = [];
-  for await (const change of writtenOut(draft, changes)) {
-    await protectSystemTables(draft, change);
-    steps.push({ change, ...(await planChange(draft, change)) });
+  for (const one of asked) {
+    try {
+      for (const change of await writtenOut(draft, one)) {
+        await protectSystemTables(draft, change);
+        steps.push({ change, ...(await planChange(draft, change)) });
+      }
+    } catch (error) {
+      throw below(String(one.at), error);
+    }
   }
   return {
     baseVersion: await readVersion(reader),

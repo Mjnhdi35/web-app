@@ -16,7 +16,7 @@ import { type Caller, requireAdministrator } from '@web-app/access';
 import { type Outcome, raiseVersions, readVersion, record } from './history.ts';
 import { applyChange } from './kinds/index.ts';
 import { buildPlan, type Plan } from './planner.ts';
-import { parseChanges, type Requested, type SchemaChange } from './requests.ts';
+import { type Asked, parseChanges, type SchemaChange } from './requests.ts';
 import { systemTables } from './site.ts';
 
 /** Only the changes and the version are used; everything else is worked out again. */
@@ -33,8 +33,8 @@ export interface ApplyOptions {
 /** The system tables a plan may alter; their records are counted and converted like any other. */
 const lockable = new Set([USERS, TABLES, FIELDS]);
 
-function tablesOf(changes: readonly Requested[]): string[] {
-  const names = changes.flatMap((change) => [
+function tablesOf(asked: readonly Asked[]): string[] {
+  const names = asked.flatMap(({ change }) => [
     change.table,
     ...(change.kind === 'add_relation' || change.kind === 'add_reference' ? [change.target] : []),
     ...(change.kind === 'add_many_to_many' ? [change.through] : []),

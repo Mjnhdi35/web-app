@@ -27,6 +27,12 @@ export interface FormField {
   readonly options?: readonly { readonly value: string; readonly label: string }[];
   readonly required?: boolean;
   readonly help?: string;
+  /** What a new form starts with. */
+  readonly start?: string;
+  /** Filled in from another field until somebody types here. */
+  readonly follows?: { readonly field: string; readonly make: (text: string) => string };
+  /** Kept under "More". */
+  readonly more?: boolean;
   /** The value to send, or why it is refused; the text itself when not given. */
   readonly read?: (text: string) => Read;
 }

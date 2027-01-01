@@ -2,6 +2,7 @@
 import { type ColumnModel, SchemaError, storedColumnIds } from '@web-app/model';
 import { ENDPOINT_METHODS, ENDPOINTS, FIELDS, PERMISSIONS, TABLES, USERS } from '@web-app/metadata';
 import { columnIn, type Draft, type DraftColumn, type DraftTable } from './draft.ts';
+import { refusal } from './refusal.ts';
 import type { Change } from './requests.ts';
 
 /** The system tables a developer may add columns to. */
@@ -10,7 +11,7 @@ const takesColumns = new Set([USERS, TABLES, FIELDS]);
 /** The core adds records to these tables with only the columns it knows. */
 export function requireFillable(table: string, model: ColumnModel): void {
   if (takesColumns.has(table) && !model.is_nullable && model.default === null) {
-    throw new SchemaError(`${table}.${model.name}: must be nullable or have a default`);
+    throw refusal(`${table}.${model.name}`, 'must be nullable or have a default', 'is_nullable');
   }
 }
 
@@ -18,7 +19,7 @@ export function requireFillable(table: string, model: ColumnModel): void {
 export function refuseAutomatic(table: string, model: ColumnModel): void {
   if (takesColumns.has(table) && model.auto !== undefined) {
     const refused = table === USERS ? 'users take' : `${table} takes`;
-    throw new SchemaError(`${table}.${model.name}: ${refused} no automatic field`);
+    throw refusal(`${table}.${model.name}`, `${refused} no automatic field`, 'auto');
   }
 }
 

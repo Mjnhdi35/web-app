@@ -33,7 +33,8 @@ function Entry({
   readonly onOpen: () => void;
 }) {
   const path = usePathname();
-  const current = path === href || path.startsWith(`${href}/`);
+  // Making a table is an entry of its own, though its address is under the data model.
+  const current = path === href || (path.startsWith(`${href}/`) && path !== '/admin/model/new');
   return (
     <li>
       <Link
@@ -60,6 +61,9 @@ function Navigation({ onOpen }: { readonly onOpen: () => void }) {
     .sort((a, b) => a.label.localeCompare(b.label));
   return (
     <nav aria-label="Main" className="grid content-start gap-4 overflow-y-auto">
+      <ul>
+        <Entry href="/admin/model/new" label="Create table" icon="plus" onOpen={onOpen} />
+      </ul>
       <div className="grid gap-1">
         <p className="px-2.5 text-xs font-medium text-muted-foreground">Content</p>
         {data.length >= MANY && (

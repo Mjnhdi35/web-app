@@ -366,23 +366,21 @@ describe.skipIf(url === undefined)('signing in to the admin', () => {
   };
 
   it('makes a table and a field, and deletes data only after it is accepted', async () => {
-    await open('Data model', 'Data model');
-    await form('New table').getByLabel('Table name').fill('tag');
-    await form('New table').getByRole('button', { name: 'Plan' }).click();
-    await plan().getByText('create table: tag').waitFor();
-    await apply();
-    await main().getByRole('link', { name: 'tag', exact: true }).click();
+    await open('Create table', 'New table');
+    await form('New table').getByLabel('What is it called?').fill('Thẻ màu');
+    await form('New table').getByRole('button', { name: 'Save and add fields' }).click();
+    await main().getByRole('heading', { name: 'Thẻ màu' }).waitFor();
+    expect(new URL(page.url()).pathname).toBe('/admin/model/the_mau');
+    await sidebar().getByRole('link', { name: 'Thẻ màu' }).waitFor();
 
     await form('New field').getByLabel('Field name').fill('label');
     await form('New field').getByLabel('Type').selectOption('string');
     await form('New field').getByLabel('May be empty').check();
-    await form('New field').getByRole('button', { name: 'Plan' }).click();
-    await plan().getByText('add column: tag.label').waitFor();
-    await apply();
+    await form('New field').getByRole('button', { name: 'Add field' }).click();
     await cell('label').waitFor();
 
     const operator = createClient({ baseUrl: apiUrl, token: adminToken });
-    await operator.records.create('tag', [{ label: 'green' }]);
+    await operator.records.create('the_mau', [{ label: 'green' }]);
     await page.getByRole('button', { name: 'Delete field label' }).click();
     await plan().getByText('loses data: 1 values').waitFor();
     const confirm = plan().getByRole('button', { name: 'Apply' });
@@ -390,18 +388,17 @@ describe.skipIf(url === undefined)('signing in to the admin', () => {
     await plan().getByLabel('I accept losing this data').check();
     await apply();
     await cell('label').waitFor({ state: 'detached' });
-    const table = await operator.schema.table('tag');
+    const table = await operator.schema.table('the_mau');
     expect(table.columns.map((column) => column.name)).not.toContain('label');
   });
 
   it('makes a table identified by UUIDs and keeps its records', async () => {
-    await open('Data model', 'Data model');
-    await form('New table').getByLabel('Table name').fill('message');
+    await open('Create table', 'New table');
+    await form('New table').getByLabel('What is it called?').fill('message');
+    await form('New table').getByText('More').click();
     await form('New table').getByLabel('Primary key').selectOption('uuid');
-    await form('New table').getByRole('button', { name: 'Plan' }).click();
-    await plan().getByText('create table: message').waitFor();
-    await apply();
-    await main().getByRole('link', { name: 'message', exact: true }).waitFor();
+    await form('New table').getByRole('button', { name: 'Save and add fields' }).click();
+    await main().getByRole('heading', { name: 'message' }).waitFor();
 
     const operator = createClient({ baseUrl: apiUrl, token: adminToken });
     const body = { name: 'body', type: 'string', is_nullable: true };
@@ -444,20 +441,64 @@ describe.skipIf(url === undefined)('signing in to the admin', () => {
     });
   });
 
-  it('plans again when the schema changed after the plan was made', async () => {
-    await open('Data model', 'Data model');
-    await form('New table').getByLabel('Table name').fill('note');
-    await form('New table').getByRole('button', { name: 'Plan' }).click();
-    await plan().getByText('create table: note').waitFor();
+  it('says why a field that something uses cannot be deleted', async () => {
     const operator = createClient({ baseUrl: apiUrl, token: adminToken });
+    const column = { name: 'code', type: 'string', is_nullable: true, is_unique: true };
     await operator.schema.apply(
-      await operator.schema.plan([{ kind: 'create_table', table: 'other', columns: [] }]),
+      await operator.schema.plan([{ kind: 'create_table', table: 'coupon', columns: [column] }]),
     );
+    await open('Data model', 'Data model');
+    await main().getByRole('link', { name: 'coupon', exact: true }).click();
+    await page.getByRole('button', { name: 'Delete field code' }).click();
+    await expect(problem()).resolves.toContain('a constraint or index uses the column');
+  });
+
+  it('marks a name that is taken, keeps the rest, and proposes another', async () => {
+    await open('Create table', 'New table');
+    const name = form('New table').getByLabel('Technical name');
+    await form('New table').getByLabel('What is it called?').fill('Product');
+    await form('New table').getByLabel('Remember who').uncheck();
+    await form('New table').getByRole('button', { name: 'Save and add fields' }).click();
+
+    // "More" opened by itself, because the refused input is in it.
+    await form('New table').getByText('product_2 is free', { exact: false }).first().waitFor();
+    await expect(name.getAttribute('aria-invalid')).resolves.toBe('true');
+    await expect(form('New table').getByLabel('What is it').inputValue()).resolves.toBe('Product');
+    await name.fill('product_2');
+    // A name somebody typed is not overwritten by the label.
+    await form('New table').getByLabel('What is it called?').fill('Products of the shop');
+    await expect(name.inputValue()).resolves.toBe('product_2');
+    await form('New table').getByRole('button', { name: 'Save and add fields' }).click();
+    await main().getByRole('heading', { name: 'Products of the shop' }).waitFor();
+    const operator = createClient({ baseUrl: apiUrl, token: adminToken });
+    const table = await operator.schema.table('product_2');
+    expect(table.columns.map((column) => column.name)).toEqual(['id']);
+    await operator.schema.apply(
+      await operator.schema.plan([{ kind: 'delete_table', table: 'product_2' }]),
+      { confirmDataLoss: true },
+    );
+  });
+
+  it('plans again when the schema changed after the plan was made', async () => {
+    const operator = createClient({ baseUrl: apiUrl, token: adminToken });
+    const apply1 = async (change: object) =>
+      operator.schema.apply(await operator.schema.plan([change]));
+    const body = { name: 'body', type: 'string', is_nullable: true };
+    await apply1({ kind: 'create_table', table: 'note', columns: [body] });
+    await open('Data model', 'Data model');
+    await main().getByRole('link', { name: 'note', exact: true }).click();
+    await page.getByRole('button', { name: 'Delete field body' }).click();
+    const accept = () => plan().getByLabel('I accept losing this data').check();
+    await accept();
+    await apply1({ kind: 'create_table', table: 'other', columns: [] });
 
     await plan().getByRole('button', { name: 'Apply' }).click();
     await plan().getByRole('button', { name: 'Plan again' }).click();
+    // The new plan has to be accepted anew.
+    await plan().getByRole('button', { name: 'Apply' }).waitFor();
+    await accept();
     await apply();
-    await main().getByRole('link', { name: 'note', exact: true }).waitFor();
+    await cell('body').waitFor({ state: 'detached' });
   });
 
   it('gives a new user a role and a token that may do what the role grants', async () => {

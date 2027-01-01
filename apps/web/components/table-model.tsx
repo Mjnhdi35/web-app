@@ -1,7 +1,7 @@
 'use client';
 
 import { useQuery } from '@tanstack/react-query';
-import type { Field } from '@web-app/sdk';
+import { ApiError, type Field } from '@web-app/sdk';
 import { Button } from '@web-app/ui/components/button';
 import { DataTable, textColumn, type Row } from '@web-app/ui/components/data-table';
 import { ModelForm } from '@web-app/ui/components/model-form';
@@ -37,6 +37,20 @@ const list = (text: string) => ({
   value: text.split(',').map((item) => item.trim()),
 });
 
+async function addField(plan: ReturnType<typeof usePlan>, table: string, column: object) {
+  try {
+    await plan.save([{ kind: 'add_column', table, column }]);
+  } catch (error) {
+    if (!(error instanceof ApiError)) throw error;
+    // The form knows its inputs without the change they are sent in.
+    const fields = error.fields.map(({ path, message }) => ({
+      path: path.replace('column.', ''),
+      message,
+    }));
+    throw Object.assign(new Error(error.message), { fields });
+  }
+}
+
 export function TableModel({ name }: { readonly name: string }) {
   const found = useQuery({ queryKey: ['table', name], queryFn: () => api.schema.table(name) });
   const plan = usePlan();
@@ -45,13 +59,15 @@ export function TableModel({ name }: { readonly name: string }) {
 
   const rows: Row[] = found.data.columns.map((column) => ({ ...column }));
   const propose = (change: object) => {
-    void plan.propose([{ table: name, ...change }]);
+    void plan.request([{ table: name, ...change }]);
   };
 
   return (
     <Page
       title={found.data.label ?? name}
       intro={found.data.description}
+      // With a plan on the screen its own box says it.
+      failure={plan.plan === undefined ? plan.failure : undefined}
       tabs={<TableTabs table={name} current="model" />}
       actions={
         <Button
@@ -85,7 +101,7 @@ export function TableModel({ name }: { readonly name: string }) {
       <Section title="New field">
         <ModelForm
           title="New field"
-          submitLabel="Plan"
+          submitLabel="Add field"
           fields={[
             { name: 'name', label: 'Field name', control: 'text', required: true },
             {
@@ -128,9 +144,7 @@ export function TableModel({ name }: { readonly name: string }) {
           ]}
           onSubmit={(column) => {
             const is_nullable = column['auto'] !== undefined || column['is_nullable'] === true;
-            return plan.propose([
-              { kind: 'add_column', table: name, column: { ...column, is_nullable } },
-            ]);
+            return addField(plan, name, { ...column, is_nullable });
           }}
         />
       </Section>

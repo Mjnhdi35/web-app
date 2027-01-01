@@ -43,7 +43,10 @@ export function useModelForm({ fields, initial, onSubmit }: ModelFormOptions) {
   // A page that was left may stay in the document, hidden, so ids must differ between forms.
   const scope = useId();
   const defaultValues: Texts = Object.fromEntries(
-    fields.map(({ name }) => [name, initial?.[name] ?? '']),
+    fields.map(({ name, start = '' }) => [
+      name,
+      initial === undefined ? start : (initial[name] ?? ''),
+    ]),
   );
 
   const form = useForm({
@@ -78,5 +81,14 @@ export function useModelForm({ fields, initial, onSubmit }: ModelFormOptions) {
     [form],
   );
 
-  return { form, problems, failure, scope };
+  const change = (name: string, value: string) => {
+    const before = form.getFieldValue(name);
+    form.setFieldValue(name, value);
+    for (const { name: other, follows } of fields) {
+      if (follows?.field !== name || form.getFieldValue(other) !== follows.make(before)) continue;
+      form.setFieldValue(other, follows.make(value));
+    }
+  };
+
+  return { form, problems, failure, scope, change };
 }

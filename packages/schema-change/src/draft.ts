@@ -1,6 +1,7 @@
 /** The schema as it will be at one point of a plan, and where its data is now. */
 import { type ColumnModel, filterColumns, SchemaError, type TableDefinition } from '@web-app/model';
 import type { SchemaReader } from '@web-app/database';
+import { refusal } from './refusal.ts';
 
 /** `origin` is the present name of what holds the values; null for what the plan makes. */
 export interface DraftColumn {
@@ -87,16 +88,27 @@ export class Draft {
     return table;
   }
 
-  async requireFree(name: string): Promise<void> {
+  /** `input` is where the change gives the name. */
+  async requireFree(name: string, input = 'table'): Promise<void> {
     for (const prefix of ['sys_', 'pg_']) {
       // PostgreSQL finds its own `pg_` tables before one of ours with the same name.
       if (name.startsWith(prefix)) {
-        throw new SchemaError(`${name}: names with ${prefix} are reserved`);
+        throw refusal(name, `names with ${prefix} are reserved`, input);
       }
     }
     if ((await this.find(name)) !== null) {
-      throw new SchemaError(`${name}: the table already exists`);
+      const other = await this.#freeLike(name);
+      const hint = other === undefined ? '' : `; ${other} is free`;
+      throw refusal(name, `the table already exists${hint}`, input);
     }
+  }
+
+  async #freeLike(name: string): Promise<string | undefined> {
+    for (let number = 2; number < 10; number += 1) {
+      const other = `${name.slice(0, 61)}_${String(number)}`;
+      if ((await this.find(other)) === null) return other;
+    }
+    return undefined;
   }
 
   /** A key for a constraint or index that has no name before it is made. */
@@ -121,9 +133,14 @@ export function changeable(table: DraftTable, tableName: string, column: string)
 }
 
 /** Columns and relations share one set of names, because a query uses both. */
-export function requireFreeName(table: DraftTable, tableName: string, name: string): void {
+export function requireFreeName(
+  table: DraftTable,
+  tableName: string,
+  name: string,
+  input = 'name',
+): void {
   if (table.columns.has(name) || table.relations.has(name)) {
-    throw new SchemaError(`${tableName}.${name}: the name already exists`);
+    throw refusal(`${tableName}.${name}`, 'the name already exists', input);
   }
 }
 

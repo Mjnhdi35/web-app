@@ -2,6 +2,7 @@
 import { describeProblems, fits, outsideBounds, parse, ruleProblem, z } from '@web-app/validation';
 import { type Auto, autoValues, columnTypes, formats, idTypes, widgets } from '@web-app/validation';
 import { type ColumnModel, condition, name, SchemaError } from '@web-app/model';
+import { refusal } from './refusal.ts';
 
 // Every PostgreSQL table has these columns already.
 const systemColumns = new Set(['tableoid', 'xmin', 'cmin', 'xmax', 'cmax', 'ctid']);
@@ -51,6 +52,7 @@ const requestedChange = z.discriminatedUnion('kind', [
   z.strictObject({
     kind: z.literal('create_table'),
     table: name,
+    label: label.optional(),
     description: description.optional(),
     idType: z.enum(idTypes).default('integer'),
     columns: z.array(columnSpec),
@@ -144,6 +146,11 @@ const requestedChange = z.discriminatedUnion('kind', [
 /** What was asked for. A reference takes the type of its column from the target. */
 export type Requested = z.output<typeof requestedChange>;
 export type SchemaChange = z.input<typeof requestedChange>;
+/** A change with the index of the one it was sent as. */
+export interface Asked {
+  readonly at: number;
+  readonly change: Requested;
+}
 /** What the planner and the steps work on: the shorthands are written out. */
 export type Change = Exclude<Requested, { kind: 'add_reference' }>;
 export type ColumnSpec = z.output<typeof columnSpec>;
@@ -199,17 +206,17 @@ function expand(change: Requested): Requested[] {
   return [change];
 }
 
-export function parseChanges(changes: readonly unknown[]): Requested[] {
+export function parseChanges(changes: readonly unknown[]): Asked[] {
   return parse(
     z.array(requestedChange).min(1),
     changes,
-    (problems) => new SchemaError(describeProblems(problems)),
-  ).flatMap(expand);
+    (problems) => new SchemaError(describeProblems(problems), 'invalid', problems),
+  ).flatMap((sent, at) => expand(sent).map((change) => ({ at, change })));
 }
 
 function checked(column: ColumnModel): ColumnModel {
   if (column.default !== null && !fits(column, column.default)) {
-    throw new SchemaError(`${column.name}: the default has the wrong type`);
+    throw refusal(column.name, 'the default has the wrong type', 'default');
   }
   checkBounds(column);
   checkContent(column);
@@ -229,36 +236,41 @@ export const namesRecords = (column: ColumnModel): boolean =>
 
 /** The settings of ADR 0021. */
 function checkContent(column: ColumnModel): void {
-  const refuse = (message: string) => new SchemaError(`${column.name}: ${message}`);
+  const refuse: Refuse = (message, path) => refusal(column.name, message, path);
   checkText(column, refuse);
   checkAutomatic(column, refuse);
   if (column.default !== null && ruleProblem(column, column.default) !== undefined) {
-    throw refuse('the default is refused by the rules of the field');
+    throw refuse('the default is refused by the rules of the field', 'default');
   }
 }
 
-type Refuse = (message: string) => SchemaError;
+type Refuse = (message: string, path: string) => SchemaError;
 
 function checkText({ type, length, format, choices, widget }: ColumnModel, refuse: Refuse): void {
   if ((format !== undefined || choices !== undefined) && type !== 'string') {
-    throw refuse('format and choices are for string fields');
+    throw refuse(
+      'format and choices are for string fields',
+      format === undefined ? 'choices' : 'format',
+    );
   }
   if (format !== undefined && choices !== undefined) {
-    throw refuse('give a format or choices, not both');
+    throw refuse('give a format or choices, not both', 'choices');
   }
   if (length !== null && choices?.some((choice) => choice.length > length) === true) {
-    throw refuse('a choice is longer than the field');
+    throw refuse('a choice is longer than the field', 'choices');
   }
   const plainText = (type === 'string' || type === 'text') && choices === undefined;
-  if (widget !== undefined && !plainText) throw refuse('a widget is for text without choices');
+  if (widget !== undefined && !plainText)
+    throw refuse('a widget is for text without choices', 'widget');
 }
 
 function checkAutomatic(column: ColumnModel, refuse: Refuse): void {
   const { auto } = column;
   if (auto === undefined) return;
-  if (column.type !== autoTypes[auto]) throw refuse(`${auto} needs the type ${autoTypes[auto]}`);
+  if (column.type !== autoTypes[auto])
+    throw refuse(`${auto} needs the type ${autoTypes[auto]}`, 'auto');
   if (!column.is_nullable || column.default !== null) {
-    throw refuse(`${auto} must be nullable and have no default`);
+    throw refuse(`${auto} must be nullable and have no default`, 'auto');
   }
 }
 
@@ -266,15 +278,16 @@ function checkBounds(column: ColumnModel): void {
   const { name, type, min, max } = column;
   const bounds = [min, max].filter((bound) => bound !== undefined);
   if (bounds.length === 0) return;
-  if (!NUMBERS.has(type)) throw new SchemaError(`${name}: min and max are for numbers`);
+  const bound = min === undefined ? 'max' : 'min';
+  if (!NUMBERS.has(type)) throw refusal(name, 'min and max are for numbers', bound);
   if (type !== 'decimal' && type !== 'float' && !bounds.every((bound) => Number.isInteger(bound))) {
-    throw new SchemaError(`${name}: min and max of a whole number must be whole`);
+    throw refusal(name, 'min and max of a whole number must be whole', bound);
   }
   if (min !== undefined && max !== undefined && min > max) {
-    throw new SchemaError(`${name}: min is above max`);
+    throw refusal(name, 'min is above max', 'min');
   }
   if (outsideBounds(column, column.default) !== undefined) {
-    throw new SchemaError(`${name}: the default is outside min and max`);
+    throw refusal(name, 'the default is outside min and max', 'default');
   }
 }
 
