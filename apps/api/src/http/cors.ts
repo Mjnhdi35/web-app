@@ -23,7 +23,7 @@ export function cors(origins: readonly string[]): RequestHandler {
     }
     response.set({
       'access-control-allow-methods': 'GET,POST,PUT,PATCH,DELETE',
-      'access-control-allow-headers': 'authorization,content-type',
+      'access-control-allow-headers': 'authorization,content-type,idempotency-key',
       'access-control-max-age': '600',
     });
     response.status(204).end();

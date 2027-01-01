@@ -153,6 +153,14 @@ export const sysSignInAttempt = z.object({
   until: time,
 });
 
+export const sysWriteKey = z.object({
+  id,
+  key_digest: text,
+  request_digest: text,
+  record_ids: z.array(z.union([z.int(), z.string()])),
+  created_at: time,
+});
+
 export const sysApiToken = z.object({
   id,
   user_id: id,
@@ -216,6 +224,7 @@ export const systemRecords = {
   sys_endpoint_fields: sysEndpointField,
   sys_endpoint_roles: sysEndpointRole,
   sys_sign_in_attempts: sysSignInAttempt,
+  sys_write_keys: sysWriteKey,
 } as const;
 
 // The columns every database has, without those a developer added.

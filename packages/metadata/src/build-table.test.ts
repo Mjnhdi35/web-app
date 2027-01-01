@@ -110,6 +110,7 @@ describe('parseSchema', () => {
       sys_endpoint_fields: ['id', 'endpoint_method_id', 'field_id'],
       sys_endpoint_roles: ['id', 'endpoint_method_id', 'role_id'],
       sys_sign_in_attempts: ['id', 'user_id', 'address', 'failures', 'until'],
+      sys_write_keys: ['id', 'key_digest', 'request_digest', 'record_ids', 'created_at'],
     });
   });
 
@@ -140,6 +141,8 @@ describe('parseSchema', () => {
       'sys_users.password_hash',
       'sys_sessions.token_digest',
       'sys_api_tokens.token_digest',
+      'sys_write_keys.key_digest',
+      'sys_write_keys.request_digest',
     ]);
   });
 

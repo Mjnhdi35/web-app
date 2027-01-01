@@ -54,7 +54,8 @@ export function dataRoutes({ records }: Services): Router {
 
   router.post('/:table', async (request, response) => {
     const body = bodyOf(createBody, request.body, '{ "records": [...] }');
-    const ids = await records.create(callerOf(response), request.params.table, body.records);
+    const key = request.headers['idempotency-key'];
+    const ids = await records.create(callerOf(response), request.params.table, body.records, key);
     response.status(201).json({ ids });
   });
 

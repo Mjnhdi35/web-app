@@ -8,7 +8,7 @@ import { Page } from '@web-app/ui/components/page';
 import { conflictFields, tableFields, tableTexts } from '../lib/table-form';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { useReferences } from '../hooks/use-references';
 import { api } from '../lib/client';
 
@@ -29,6 +29,7 @@ export function RecordForm({
   const title = id === undefined ? `New ${called}` : `${called} ${String(id)}`;
   // What the record held when it was last read, which a save must find unchanged.
   const [known, setKnown] = useState(record);
+  const sent = useRef<{ readonly text: string; readonly key: string }>(undefined);
   const { references, pending, failure } = useReferences(definition, id, record);
   if (pending) return <p>Loading</p>;
 
@@ -40,7 +41,10 @@ export function RecordForm({
         initial={record === undefined ? undefined : tableTexts(definition, record, references)}
         onSubmit={async (values) => {
           if (id === undefined) {
-            await api.records.create(definition.name, [values]);
+            const text = JSON.stringify(values);
+            // After a lost answer the same text is sent under the same key.
+            if (sent.current?.text !== text) sent.current = { text, key: crypto.randomUUID() };
+            await api.records.create(definition.name, [values], sent.current.key);
           } else if (Object.keys(values).length > 0) {
             // Links are added and removed one by one, so two people do not undo each other.
             const expected = Object.fromEntries(

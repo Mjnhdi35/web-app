@@ -40,8 +40,13 @@ export class RecordService {
     return this.#model(table).get(caller, id);
   }
 
-  async create(caller: Caller, table: string, records: readonly unknown[]): Promise<RecordId[]> {
-    return this.#model(table).create(caller, records);
+  async create(
+    caller: Caller,
+    table: string,
+    records: readonly unknown[],
+    key?: unknown,
+  ): Promise<RecordId[]> {
+    return this.#model(table).create(caller, records, key);
   }
 
   async update(

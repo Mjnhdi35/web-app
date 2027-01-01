@@ -54,8 +54,10 @@ export class ModelService {
     return record;
   }
 
-  async create(caller: Caller, records: readonly unknown[]): Promise<RecordId[]> {
-    return this.#writer.create(this.table, records, this.#access.for(caller), userOf(caller));
+  /** With the same `key`, what is sent again within a day is created once. */
+  async create(caller: Caller, records: readonly unknown[], key?: unknown): Promise<RecordId[]> {
+    const access = this.#access.for(caller);
+    return this.#writer.create(this.table, records, access, userOf(caller), key);
   }
 
   async update(caller: Caller, target: UpdateTarget, values: unknown): Promise<RecordId[]> {

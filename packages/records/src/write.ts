@@ -25,6 +25,7 @@ import {
   requireLinkable,
   unlink,
 } from './links.ts';
+import { once } from './once.ts';
 import { inFields } from './refusals.ts';
 import { MAX_RECORDS, targeted, type Target, type UpdateTarget } from './targets.ts';
 import { refuseChanged, unchanged } from './unchanged.ts';
@@ -36,6 +37,8 @@ export interface Writer {
     records: readonly unknown[],
     access: Access,
     actor?: number | null,
+    /** Set by the caller to create once what is sent twice. */
+    key?: unknown,
   ): Promise<RecordId[]>;
   update(
     table: string,
@@ -98,10 +101,10 @@ export function createWriter(
     return definition;
   };
   return {
-    async create(table, records, access, actor = null) {
+    async create(table, records, access, actor = null, key) {
       const nested = (name: string, wanted: Action) => definitionOf(name, access, wanted);
       const drafts = await draftRecords(await nested(table, 'create'), records, nested, access);
-      return adapter.writeRecords(async (writer) => {
+      return once(adapter, definitions, { key, actor, table, records }, async (writer) => {
         await requireLinkable(writer, withNested(drafts));
         const stamp = { actor, now: new Date().toISOString() };
         const created = await new Inserter(writer, hooks, stamp).insert(drafts);

@@ -92,7 +92,7 @@ export function publicRoutes(endpoints: EndpointService, identify: Identify): Ro
   });
 
   router.post('/api/:name', gate('post'), json, refuseBadInput, async (request, response) => {
-    const id = await gated(response).create(request.body);
+    const id = await gated(response).create(request.body, request.headers['idempotency-key']);
     response.status(201).json({ id });
   });
 

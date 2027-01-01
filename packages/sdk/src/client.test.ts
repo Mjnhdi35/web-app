@@ -51,6 +51,20 @@ describe('requests', () => {
     expect(sent[0]?.authorization).toBe('Bearer abc');
   });
 
+  it('sends the key of a create as a header', async () => {
+    const headers: Headers[] = [];
+    const client = createClient({
+      baseUrl: 'http://api.test',
+      fetch: (_url, init) => {
+        headers.push(new Headers(init?.headers));
+        return Promise.resolve(new Response('{"ids":[1]}', { status: 201 }));
+      },
+    });
+    await client.records.create('product', [{}], 'one-save-1');
+    await client.records.create('product', [{}]);
+    expect(headers.map((sent) => sent.get('idempotency-key'))).toEqual(['one-save-1', null]);
+  });
+
   it('puts the target and the values of an update side by side', async () => {
     const { client, sent } = json(200, { ids: [3] });
     await expect(client.records.update('product', { ids: [3] }, { name: 'n' })).resolves.toEqual([

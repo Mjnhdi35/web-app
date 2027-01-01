@@ -34,4 +34,5 @@ export {
   TABLES,
   TOKENS,
   USERS,
+  WRITE_KEYS,
 } from './system-tables.ts';

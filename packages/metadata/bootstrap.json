@@ -139,6 +139,13 @@
       "description": "Wrong passwords, for a user and an address together",
       "version": 0,
       "is_system": true
+    },
+    {
+      "id": 22,
+      "name": "sys_write_keys",
+      "description": "What was created under a key, so that a repeat creates nothing",
+      "version": 0,
+      "is_system": true
     }
   ],
   "sys_fields": [
@@ -1409,6 +1416,62 @@
       "is_system": true,
       "is_hidden": false,
       "options": {}
+    },
+    {
+      "id": 100,
+      "table_id": 22,
+      "name": "key_digest",
+      "position": 1,
+      "type": "string",
+      "is_nullable": false,
+      "is_unique": true,
+      "is_indexed": false,
+      "is_system": true,
+      "is_hidden": true,
+      "options": {
+        "length": 64
+      }
+    },
+    {
+      "id": 101,
+      "table_id": 22,
+      "name": "request_digest",
+      "position": 2,
+      "type": "string",
+      "is_nullable": false,
+      "is_unique": false,
+      "is_indexed": false,
+      "is_system": true,
+      "is_hidden": true,
+      "options": {
+        "length": 64
+      }
+    },
+    {
+      "id": 102,
+      "table_id": 22,
+      "name": "record_ids",
+      "position": 3,
+      "type": "json",
+      "is_nullable": false,
+      "is_unique": false,
+      "is_indexed": false,
+      "is_system": true,
+      "is_hidden": false,
+      "options": {}
+    },
+    {
+      "id": 103,
+      "table_id": 22,
+      "name": "created_at",
+      "position": 4,
+      "type": "datetime",
+      "is_nullable": false,
+      "is_unique": false,
+      "is_indexed": true,
+      "is_system": true,
+      "is_hidden": false,
+      "options": {}
     }
   ],
   "sys_relations": [
@@ -1963,5 +2026,6 @@
   "sys_endpoint_methods": [],
   "sys_endpoint_fields": [],
   "sys_endpoint_roles": [],
-  "sys_sign_in_attempts": []
+  "sys_sign_in_attempts": [],
+  "sys_write_keys": []
 }

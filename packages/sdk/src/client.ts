@@ -77,11 +77,12 @@ function search(options: Readonly<Record<string, number | boolean | undefined>>)
 export function createClient({ baseUrl, token, fetch: send = fetch }: ClientOptions) {
   const base = withoutTrailingSlashes(baseUrl);
 
-  async function call(method: string, path: string, body?: unknown) {
+  async function call(method: string, path: string, body?: unknown, key?: string) {
     const given = typeof token === 'function' ? token() : token;
     const headers: Record<string, string> = {};
     if (given !== undefined) headers['authorization'] = `Bearer ${given}`;
     if (body !== undefined) headers['content-type'] = 'application/json';
+    if (key !== undefined) headers['idempotency-key'] = key;
     let status: number;
     let text: string;
     try {
@@ -114,8 +115,9 @@ export function createClient({ baseUrl, token, fetch: send = fetch }: ClientOpti
     method: string,
     path: string,
     body?: unknown,
+    key?: string,
   ): Promise<T> {
-    const { status, answer } = await call(method, path, body);
+    const { status, answer } = await call(method, path, body, key);
     const checked = check(schema, answer);
     if (!checked.ok) throw new ApiError(status, 'unexpected answer from the API');
     return checked.value;
@@ -145,8 +147,9 @@ export function createClient({ baseUrl, token, fetch: send = fetch }: ClientOpti
         read(answers.page, 'POST', `${data(table)}/query`, query),
       get: async (table: string, id: answers.RecordId) =>
         read(answers.row, 'GET', `${data(table)}/${segment(id)}`),
-      create: async (table: string, records: readonly unknown[]) =>
-        (await read(answers.createdIds, 'POST', data(table), { records })).ids,
+      /** With the same `key`, what is sent again within a day is created once. */
+      create: async (table: string, records: readonly unknown[], key?: string) =>
+        (await read(answers.createdIds, 'POST', data(table), { records }, key)).ids,
       update: async (table: string, target: UpdateTarget, values: unknown) =>
         (await read(answers.createdIds, 'PATCH', data(table), { ...target, values })).ids,
       remove: async (table: string, target: Target) =>

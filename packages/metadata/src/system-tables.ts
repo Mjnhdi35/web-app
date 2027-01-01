@@ -9,6 +9,7 @@ export const CHECKS = 'sys_checks';
 export const USERS = 'sys_users';
 export const ROLES = 'sys_roles';
 export const SESSIONS = 'sys_sessions';
+export const WRITE_KEYS = 'sys_write_keys';
 export const ATTEMPTS = 'sys_sign_in_attempts';
 export const TOKENS = 'sys_api_tokens';
 export const CHANGES = 'sys_schema_changes';

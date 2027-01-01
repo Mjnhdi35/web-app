@@ -40,14 +40,17 @@ export async function forward(request: NextRequest): Promise<NextResponse> {
   const body = reads ? undefined : await request.arrayBuffer();
   if (body !== undefined && body.byteLength > MAX_BODY)
     return refused(413, 'the body is too large');
-  const type = request.headers.get('content-type');
+  const passed = ['content-type', 'idempotency-key'].flatMap((name) => {
+    const value = request.headers.get(name);
+    return value === null ? [] : [[name, value] as const];
+  });
   let answer: Response;
   try {
     answer = await fetch(`${config().apiUrl}${path}${request.nextUrl.search}`, {
       method: request.method,
       headers: {
         authorization: `Bearer ${token}`,
-        ...(type === null ? {} : { 'content-type': type }),
+        ...Object.fromEntries(passed),
       },
       ...(body === undefined || body.byteLength === 0 ? {} : { body }),
       redirect: 'error',

@@ -92,7 +92,8 @@ export interface Call {
   /** `limit` and `offset`, checked here. */
   list(query: unknown): Promise<Page>;
   get(id: RecordId): Promise<Row>;
-  create(record: unknown): Promise<RecordId>;
+  /** With the same `key`, what is sent again within a day is created once. */
+  create(record: unknown, key?: unknown): Promise<RecordId>;
   update(id: RecordId, values: unknown): Promise<void>;
   delete(id: RecordId): Promise<void>;
 }
@@ -402,8 +403,8 @@ export class EndpointService {
     return {
       list: (query) => model.page(caller, query),
       get: (id) => model.get(caller, id),
-      create: async (record) => {
-        const [id] = await model.create(caller, [record]);
+      create: async (record, key) => {
+        const [id] = await model.create(caller, [record], key);
         if (id === undefined) throw new Error(`${table}: no id for the new record`);
         return id;
       },
