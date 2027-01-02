@@ -31,3 +31,24 @@ describe('the formats that come with meanings', () => {
     expect(ruleProblem({ format }, value) === undefined).toBe(passes);
   });
 });
+
+describe('the digits of a decimal', () => {
+  const rules = { precision: 5, scale: 2 };
+
+  it.each([
+    ['123.45', true],
+    ['-123.4500', true],
+    ['00123.4', true],
+    ['123.456', false],
+    ['123.4501', false],
+    ['1234.5', false],
+  ])('%s fits: %s', (value, passes) => {
+    expect(ruleProblem(rules, value) === undefined).toBe(passes);
+  });
+
+  it('are counted at once in a very long text', () => {
+    const began = performance.now();
+    expect(ruleProblem(rules, `1.${'0'.repeat(200_000)}1`)).toContain('at most 2 digits');
+    expect(performance.now() - began).toBeLessThan(1000);
+  });
+});

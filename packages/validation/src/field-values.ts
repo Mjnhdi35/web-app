@@ -142,7 +142,8 @@ function digitsProblem({ precision, scale }: ValueRules, value: unknown): string
       : String(value);
   const [whole = '', part = ''] = text.replace('-', '').split('.');
   const after = scale ?? 0;
-  if (part.replace(/0+$/, '').length > after) {
+  // Not by cutting the zeros at the end: that takes minutes for a long text of zeros.
+  if (/[^0]/.test(part.slice(after))) {
     return after === 0
       ? 'must be a whole number'
       : `must have at most ${String(after)} digits after the point`;

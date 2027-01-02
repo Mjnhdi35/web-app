@@ -69,7 +69,11 @@ describe('ownerOf', () => {
 describe('Gateway', () => {
   it('passes the request and the answer on, with their bodies', async () => {
     const url = await inFrontOf((incoming, response) => {
-      response.writeHead(201, { 'x-from': 'web', 'set-cookie': ['a=1', 'b=2'] });
+      response.writeHead(201, {
+        'content-type': 'text/plain',
+        'x-from': 'web',
+        'set-cookie': ['a=1', 'b=2'],
+      });
       response.write(`${incoming.method ?? ''} ${incoming.url ?? ''} `);
       incoming.pipe(response);
     });
