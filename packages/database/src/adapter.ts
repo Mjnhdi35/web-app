@@ -8,11 +8,6 @@ import type {
   TableDefinition,
 } from '@web-app/model';
 
-export interface LoadedTable {
-  readonly definition: TableDefinition;
-  readonly version: string;
-}
-
 export interface Capabilities {
   readonly transactions: boolean;
   readonly transactionalSchemaChanges: boolean;
@@ -47,7 +42,7 @@ export interface SchemaReader {
   ): Promise<{ readonly invalid: number; readonly lossy: number }>;
 }
 
-export interface SchemaWriter extends SchemaReader {
+export interface SchemaWriter extends SchemaReader, RevisionWriter {
   /** Keeps other writes out of these tables until the change ends; unknown names are skipped. */
   lockTables(names: readonly string[]): Promise<void>;
   /** Returns the id the database gave the record. */
@@ -89,8 +84,14 @@ export interface RecordReader {
 /** A number or a UUID, as the table says (ADR 0030). */
 export type RecordId = string | number;
 
+/** What a transaction does that changes definitions, permissions or endpoints. */
+export interface RevisionWriter {
+  /** Called last: from then on other changes of this kind wait for the end of this one. */
+  raiseRevision(): Promise<void>;
+}
+
 /** Changes to the records of one table, inside one transaction. */
-export interface RecordWriter {
+export interface RecordWriter extends RevisionWriter {
   /** For a table with numbers as ids: returns the one the database gave the record. */
   insert(table: TableDefinition, record: Row): Promise<number>;
   /**
@@ -118,10 +119,9 @@ export interface Adapter {
   migrate(): Promise<string[]>;
   /** The names of the migrations not yet applied. Reads only. */
   pendingMigrations(): Promise<string[]>;
-  /** The definition and its version, read from one snapshot. */
-  loadTable(name: string): Promise<LoadedTable | undefined>;
-  /** Changes when the definition of the table does; undefined when there is no such table. */
-  tableVersion(name: string): Promise<string | undefined>;
+  loadTable(name: string): Promise<TableDefinition | undefined>;
+  /** Another number after each change of definitions, permissions or endpoints (ADR 0022). */
+  revision(): Promise<number>;
   readSchema<T>(work: (reader: SchemaReader) => Promise<T>): Promise<T>;
   /** One transaction, holding the lock that lets one schema change run across all instances. */
   changeSchema<T>(work: (writer: SchemaWriter) => Promise<T>): Promise<T>;

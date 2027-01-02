@@ -176,6 +176,8 @@ export const sysJob = z.object({
   ended_at: time.nullish(),
 });
 
+export const sysMeta = z.object({ id, revision: z.int() });
+
 export const sysApiToken = z.object({
   id,
   user_id: id,
@@ -241,6 +243,7 @@ export const systemRecords = {
   sys_sign_in_attempts: sysSignInAttempt,
   sys_write_keys: sysWriteKey,
   sys_jobs: sysJob,
+  sys_meta: sysMeta,
 } as const;
 
 // The columns every database has, without those a developer added.

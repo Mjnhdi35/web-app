@@ -87,7 +87,7 @@ describe.skipIf(url === undefined)('queries', () => {
     const schema = new ChangeService({ adapter, definitions: createDefinitionCache(adapter) });
     await schema.apply(administrator, await schema.plan(administrator, shop));
     const definitions = createDefinitionCache(adapter);
-    const access = new AccessCheck({ adapter });
+    const access = new AccessCheck({ adapter, definitions });
     const records = new RecordService({ adapter, definitions, access });
     queries = { find: (table, query) => records.list(administrator, table, query) };
     page = (table, query) => records.page(administrator, table, query);

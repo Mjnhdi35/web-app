@@ -153,6 +153,13 @@
       "description": "What must still be done, and what was",
       "version": 0,
       "is_system": true
+    },
+    {
+      "id": 24,
+      "name": "sys_meta",
+      "description": "One number, raised by every change of definitions, permissions and endpoints",
+      "version": 0,
+      "is_system": true
     }
   ],
   "sys_fields": [
@@ -1602,6 +1609,19 @@
       "is_system": true,
       "is_hidden": false,
       "options": {}
+    },
+    {
+      "id": 113,
+      "table_id": 24,
+      "name": "revision",
+      "position": 1,
+      "type": "integer",
+      "is_nullable": false,
+      "is_unique": false,
+      "is_indexed": false,
+      "is_system": true,
+      "is_hidden": false,
+      "options": {}
     }
   ],
   "sys_relations": [
@@ -2167,5 +2187,11 @@
   "sys_endpoint_roles": [],
   "sys_sign_in_attempts": [],
   "sys_write_keys": [],
-  "sys_jobs": []
+  "sys_jobs": [],
+  "sys_meta": [
+    {
+      "id": 1,
+      "revision": 1
+    }
+  ]
 }

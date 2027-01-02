@@ -9,7 +9,8 @@ import type {
 import knex, { type Knex } from 'knex';
 import { toAdapterError } from './errors.ts';
 import { transactionsOf } from './transactions.ts';
-import { loadTable, tableVersion } from './schema/load-table.ts';
+import { raiseRevision, readRevision } from './revision.ts';
+import { loadTable } from './schema/load-table.ts';
 import { migrate, pendingMigrations } from './migrate/migrate.ts';
 import { recordReader, recordWriter } from './records/records.ts';
 import { schemaReader, schemaWriter } from './schema/operations.ts';
@@ -48,7 +49,10 @@ export function adapterFor(db: Knex, pool?: number): Adapter {
       db.transaction(async (trx) => {
         await trx.raw(NO_TIME_LIMIT);
         await trx.raw(MIGRATION_LOCK);
-        return migrate(trx);
+        const applied = await migrate(trx);
+        // Other instances keep what the older system tables said.
+        if (applied.length > 0) await raiseRevision(trx);
+        return applied;
       }),
     pendingMigrations: async () => {
       try {
@@ -57,21 +61,9 @@ export function adapterFor(db: Knex, pool?: number): Adapter {
         throw toAdapterError(error);
       }
     },
-    loadTable: (name) =>
-      run(async (trx) => {
-        const version = await tableVersion(trx, name);
-        if (version === undefined) return undefined;
-        const definition = await loadTable(trx, name);
-        return definition === undefined ? undefined : { definition, version };
-      }, snapshot),
-    // No transaction of its own: this is asked often and reads one row.
-    tableVersion: async (name) => {
-      try {
-        return await tableVersion(db, name);
-      } catch (error) {
-        throw toAdapterError(error);
-      }
-    },
+    loadTable: (name) => run((trx) => loadTable(trx, name), snapshot),
+    // No transaction of its own: this is asked by nearly every request and reads one row.
+    revision: () => readRevision(db),
     readSchema: <T>(work: (reader: SchemaReader) => Promise<T>) =>
       run((trx) => work(schemaReader(trx)), snapshot),
     changeSchema: <T>(work: (writer: SchemaWriter) => Promise<T>) =>

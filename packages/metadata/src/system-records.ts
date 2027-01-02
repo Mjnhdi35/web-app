@@ -16,9 +16,9 @@ const page = z.strictObject({
 });
 
 export async function systemTable(adapter: Adapter, name: string): Promise<TableDefinition> {
-  const loaded = await adapter.loadTable(name);
-  if (loaded === undefined) throw new SchemaError(`${name} is missing; migrate first`);
-  return loaded.definition;
+  const definition = await adapter.loadTable(name);
+  if (definition === undefined) throw new SchemaError(`${name} is missing; migrate first`);
+  return definition;
 }
 
 export function readRows(

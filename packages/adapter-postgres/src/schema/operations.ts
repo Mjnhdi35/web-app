@@ -1,6 +1,7 @@
 import { type ColumnModel, keepsStorage } from '@web-app/model';
 import type { SchemaReader, SchemaWriter } from '@web-app/database';
 import type { Knex } from 'knex';
+import { raiseRevision } from '../revision.ts';
 import { addConstraint, createIndex, sqlType, toDriver } from './create-tables.ts';
 import { conditionSql, literal } from '../records/condition.ts';
 import { loadTable, selectRows } from './load-table.ts';
@@ -94,6 +95,7 @@ export function schemaWriter(db: Knex): SchemaWriter {
     execute(db, `${db.raw('alter table ??', [table]).toQuery()} ${rest}`);
   return {
     ...schemaReader(db),
+    raiseRevision: () => raiseRevision(db),
     lockTables: async (names) => {
       for (const name of names) {
         const answer: { rows: { found: boolean }[] } = await db.raw(

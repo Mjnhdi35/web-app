@@ -36,11 +36,10 @@ export class DefinitionService {
 
   async getTable(caller: Caller, name: string): Promise<TableDescription> {
     requireAdministrator(caller);
-    const loaded = await this.#adapter.loadTable(name);
-    if (loaded === undefined) {
+    const definition = await this.#adapter.loadTable(name);
+    if (definition === undefined) {
       throw new SchemaError(`${name}: no table with that name`, 'not_found');
     }
-    const { definition } = loaded;
     const alone = new Set(
       definition.constraints.flatMap((c) =>
         c.kind !== 'check' && c.kind !== 'foreign_key' && c.columns.length === 1 ? c.columns : [],

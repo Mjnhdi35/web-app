@@ -28,6 +28,7 @@ import {
   ENDPOINT_ROLES,
   ENDPOINTS,
   ID_FIELD,
+  RevisionCache,
   ROLES,
   tableOf,
   TABLES,
@@ -118,33 +119,49 @@ async function listedFields(reader: SchemaReader, methodId: number): Promise<Set
   return new Set(rows.map((row) => Number(row['field_id'])));
 }
 
-async function roleOf(reader: SchemaReader, caller: Caller): Promise<number | undefined> {
-  if (typeof caller === 'string') return undefined;
-  const [user] = await reader.find(USERS, { id: caller.userId });
-  const role = user?.['role_id'];
-  return typeof role === 'number' ? role : undefined;
-}
-
 /** A method with all that a call needs to know, as it was at one moment. */
 interface Reach {
+  readonly endpoint: Row;
   readonly table: string;
   readonly method: Method;
   readonly columns: readonly Row[];
   /** The ids of the fields it lists. */
   readonly listed: ReadonlySet<number>;
+  /** The ids of the roles it lets through. */
+  readonly roles: ReadonlySet<unknown>;
 }
 
-/** Whether the method lets the caller through. */
-async function allows(reader: SchemaReader, method: Method, caller: Caller): Promise<boolean> {
-  if (method.is_public) return true;
-  if (isAdministrator(caller)) return true;
-  const role = await roleOf(reader, caller);
-  if (role === undefined) return false;
-  const found = await reader.find(ENDPOINT_ROLES, {
-    endpoint_method_id: method.id,
-    role_id: role,
+const allows = ({ method, roles }: Reach, caller: Caller, role: unknown): boolean =>
+  method.is_public || isAdministrator(caller) || roles.has(role);
+
+/** The names of the fields a method lists. */
+const shownBy = ({ columns, listed }: Reach): ReadonlySet<string> =>
+  new Set(columns.filter((c) => listed.has(Number(c['id']))).map((c) => String(c['name'])));
+
+async function readReach(
+  reader: SchemaReader,
+  name: string,
+  method: EndpointMethod,
+): Promise<Reach | undefined> {
+  const [endpoint] = await reader.find(ENDPOINTS, { name });
+  if (endpoint === undefined) return undefined;
+  const [row] = await reader.find(ENDPOINT_METHODS, {
+    endpoint_id: Number(endpoint['id']),
+    method,
   });
-  return found.length > 0;
+  if (row === undefined) return undefined;
+  const own = methodOf(row);
+  const tableId = Number(endpoint['table_id']);
+  const [table] = await reader.find(TABLES, { id: tableId });
+  const roles = await reader.find(ENDPOINT_ROLES, { endpoint_method_id: own.id });
+  return {
+    endpoint,
+    table: String(table?.['name']),
+    method: own,
+    columns: await columnsIn(reader, tableId),
+    listed: await listedFields(reader, own.id),
+    roles: new Set(roles.map((role) => role['role_id'])),
+  };
 }
 
 export interface EndpointDependencies extends ModelDependencies {
@@ -183,6 +200,7 @@ export class EndpointService {
   readonly #dependencies: ModelDependencies;
   readonly #registry: Registry;
   readonly #adapter: Adapter;
+  readonly #reaches = new RevisionCache<Reach>();
 
   constructor({
     adapter,
@@ -208,22 +226,26 @@ export class EndpointService {
       throw new SchemaError(`${given.table}: no table with that name`, 'not_found');
     }
     const endpoints = await this.#tableOf(ENDPOINTS);
-    return this.#adapter.writeRecords((writer) =>
-      writer.insert(endpoints, {
+    return this.#adapter.writeRecords(async (writer) => {
+      const id = await writer.insert(endpoints, {
         name: given.name,
         table_id: Number(table['id']),
         description: given.description ?? null,
         ...createdNow(),
-      } satisfies Omit<SysEndpoint, 'id'>),
-    );
+      } satisfies Omit<SysEndpoint, 'id'>);
+      await writer.raiseRevision();
+      return id;
+    });
   }
 
   async delete(caller: Caller, name: string): Promise<void> {
     requireAdministrator(caller);
     const endpoints = await this.#tableOf(ENDPOINTS);
-    const removed = await this.#adapter.writeRecords((writer) =>
-      writer.delete(endpoints, equals('name', name)),
-    );
+    const removed = await this.#adapter.writeRecords(async (writer) => {
+      const ids = await writer.delete(endpoints, equals('name', name));
+      if (ids.length > 0) await writer.raiseRevision();
+      return ids;
+    });
     if (removed.length === 0) throw new SchemaError('no endpoint with that name', 'not_found');
   }
 
@@ -263,6 +285,7 @@ export class EndpointService {
         } satisfies Omit<SysEndpointRole, 'id'>);
       }
       await writer.update(endpoints, equals('id', endpoint), changedNow());
+      await writer.raiseRevision();
     });
   }
 
@@ -300,7 +323,9 @@ export class EndpointService {
     const endpoints = await this.#tableOf(ENDPOINTS);
     const removed = await this.#adapter.writeRecords(async (writer) => {
       const ids = await writer.delete(methods, this.#one(endpoint, wanted));
-      if (ids.length > 0) await writer.update(endpoints, equals('id', endpoint), changedNow());
+      if (ids.length === 0) return ids;
+      await writer.update(endpoints, equals('id', endpoint), changedNow());
+      await writer.raiseRevision();
       return ids;
     });
     if (removed.length === 0) throw new SchemaError('the endpoint lacks that method', 'not_found');
@@ -311,77 +336,63 @@ export class EndpointService {
    * is told the same whether the endpoint exists or not.
    */
   async resolve(name: string, method: EndpointMethod, caller: Caller): Promise<Call | undefined> {
-    const found = await this.#adapter.readSchema(async (reader) => {
-      const [endpoint] = await reader.find(ENDPOINTS, { name });
-      if (endpoint === undefined) return undefined;
-      const [row] = await reader.find(ENDPOINT_METHODS, {
-        endpoint_id: Number(endpoint['id']),
-        method,
-      });
-      if (row === undefined) return undefined;
-      const own = methodOf(row);
-      if (!(await allows(reader, own, caller))) return { allowed: false as const };
-      const tableId = Number(endpoint['table_id']);
-      const [table] = await reader.find(TABLES, { id: tableId });
-      const columns = await columnsIn(reader, tableId);
-      const listed = await listedFields(reader, own.id);
-      return {
-        allowed: true as const,
-        reach: { method: own, table: String(table?.['name']), columns, listed },
-      };
-    });
-    if (found === undefined || !found.allowed) {
-      if (caller === anonymous) return undefined;
-      if (found === undefined) {
-        throw new SchemaError('no such endpoint or method', 'not_found');
-      }
-      throw new SchemaError('your role may not call this', 'forbidden');
+    const reach = await this.#reach(await this.#dependencies.definitions.revision(), name, method);
+    if (reach !== undefined && allows(reach, caller, await this.#roleOf(caller, [reach]))) {
+      return this.#call(reach, caller);
     }
-    return this.#call(found.reach, caller);
+    if (caller === anonymous) return undefined;
+    if (reach === undefined) throw new SchemaError('no such endpoint or method', 'not_found');
+    throw new SchemaError('your role may not call this', 'forbidden');
   }
 
   /** The endpoints the caller may call, with what each method reaches. */
   async published(caller: Caller): Promise<PublishedEndpoint[]> {
-    const endpoints = await this.#find(ENDPOINTS, {});
+    const revision = await this.#dependencies.definitions.revision();
     const result: PublishedEndpoint[] = [];
-    for (const endpoint of endpoints) {
-      const [table] = await this.#find(TABLES, { id: Number(endpoint['table_id']) });
-      const name = String(table?.['name']);
-      const definition = await this.#tableOf(name);
-      const { columns } = await columnsOf(this.#adapter, name);
-      const methods = await this.#adapter.readSchema(async (reader) => {
-        const own: Published[] = [];
-        const rows = await reader.find(ENDPOINT_METHODS, { endpoint_id: Number(endpoint['id']) });
-        for (const row of rows) {
-          const method = methodOf(row);
-          if (!(await allows(reader, method, caller))) continue;
-          const listed = await listedFields(reader, method.id);
-          const shown = new Set(
-            columns.filter((c) => listed.has(Number(c['id']))).map((c) => c['name']),
-          );
-          own.push({
-            method: method.method,
-            is_public: method.is_public,
-            columns: definition.columns.filter((c) => c.identity || shown.has(c.name)),
-          });
-        }
-        return own;
-      });
-      if (methods.length === 0) continue;
-      const text = endpoint['description'];
+    for (const { name } of await this.#find(ENDPOINTS, {})) {
+      const reaches: Reach[] = [];
+      for (const method of endpointMethods) {
+        const reach = await this.#reach(revision, String(name), method);
+        if (reach !== undefined) reaches.push(reach);
+      }
+      const role = await this.#roleOf(caller, reaches);
+      const open = reaches.filter((reach) => allows(reach, caller, role));
+      const [first] = open;
+      if (first === undefined) continue;
+      const definition = await this.#tableOf(first.table);
+      const text = first.endpoint['description'];
       result.push({
-        name: String(endpoint['name']),
+        name: String(name),
         ...(typeof text === 'string' ? { description: text } : {}),
-        methods,
+        methods: open.map((reach) => {
+          const shown = shownBy(reach);
+          return {
+            method: reach.method.method,
+            is_public: reach.method.is_public,
+            columns: definition.columns.filter((c) => c.identity || shown.has(c.name)),
+          };
+        }),
       });
     }
     return result;
   }
 
-  #call({ table, method, columns, listed }: Reach, caller: Caller): Call {
-    const fields = new Set(
-      columns.filter((c) => listed.has(Number(c['id']))).map((c) => String(c['name'])),
+  #reach(revision: number, name: string, method: EndpointMethod): Promise<Reach | undefined> {
+    return this.#reaches.get(revision, `${method} ${name}`, () =>
+      this.#adapter.readSchema((reader) => readReach(reader, name, method)),
     );
+  }
+
+  /** Read each time it matters: giving a user another role does not raise the revision. */
+  async #roleOf(caller: Caller, reaches: readonly Reach[]): Promise<unknown> {
+    if (typeof caller === 'string' || reaches.every(({ method }) => method.is_public)) return null;
+    const [user] = await this.#find(USERS, { id: caller.userId });
+    return user?.['role_id'];
+  }
+
+  #call(reach: Reach, caller: Caller): Call {
+    const { table, method, columns } = reach;
+    const fields = shownBy(reach);
     const names = new Map(columns.map((c) => [c['id'], String(c['name'])]));
     const nameOf = (id: number): string => {
       const name = names.get(id);

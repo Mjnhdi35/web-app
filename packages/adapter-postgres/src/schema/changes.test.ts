@@ -57,7 +57,7 @@ describe.skipIf(url === undefined)('schema changes', () => {
 
   const columnsOf = async (table: string) => {
     const definition = await adapterFor(trx).loadTable(table);
-    return definition?.definition.columns.map((c) => c.name);
+    return definition?.columns.map((c) => c.name);
   };
 
   const tableExists = async (table: string) =>
@@ -158,7 +158,7 @@ describe.skipIf(url === undefined)('schema changes', () => {
       extra: { a: [1, '?'] },
     });
     const loaded = await adapterFor(trx).loadTable('product');
-    expect(loaded?.definition.columns.map((c) => c.default)).toEqual([
+    expect(loaded?.columns.map((c) => c.default)).toEqual([
       null,
       null,
       ...added.map((c) => c.default),
@@ -358,7 +358,7 @@ describe.skipIf(url === undefined)('schema changes', () => {
       }),
     ).rejects.toThrow('check');
 
-    const definition = (await adapterFor(trx).loadTable('product'))?.definition;
+    const definition = await adapterFor(trx).loadTable('product');
     expect(definition?.constraints.map((c) => c.kind)).toEqual(['primary_key', 'unique', 'check']);
     expect(definition?.indexes).toMatchObject([{ columns: [{ descending: true }] }]);
 
@@ -467,8 +467,7 @@ describe.skipIf(url === undefined)('schema changes', () => {
     ]);
   });
 
-  const relationsOf = async (table: string) =>
-    (await adapterFor(trx).loadTable(table))?.definition.relations;
+  const relationsOf = async (table: string) => (await adapterFor(trx).loadTable(table))?.relations;
 
   it.each([
     ['another table', 'tag', ['book_id', 'tag_id']],

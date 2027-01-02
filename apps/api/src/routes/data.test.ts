@@ -106,6 +106,7 @@ describe.skipIf(url === undefined)('data API', () => {
               delete: fail,
               matching: fail,
               holdFirst: fail,
+              raiseRevision: fail,
             }),
         }),
       ),

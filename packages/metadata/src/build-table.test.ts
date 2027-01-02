@@ -123,6 +123,7 @@ describe('parseSchema', () => {
         'created_at',
         'ended_at',
       ],
+      sys_meta: ['id', 'revision'],
     });
   });
 

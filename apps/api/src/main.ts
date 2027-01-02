@@ -37,7 +37,7 @@ const services = createServices(adapter, {
 });
 const webUrl = readWebUrl(process.env);
 const gateway = webUrl === undefined ? undefined : new Gateway({ webUrl });
-const readiness = new Readiness(() => adapter.tableVersion('sys_tables'));
+const readiness = new Readiness(() => adapter.revision());
 const app = createApp(
   {
     adminToken,

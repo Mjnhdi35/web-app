@@ -23,7 +23,7 @@ describe.skipIf(url === undefined)('an adapter with limits', () => {
     await adapter.migrate();
     const loaded = await adapter.loadTable('sys_roles');
     if (loaded === undefined) throw new Error('sys_roles is missing');
-    roles = loaded.definition;
+    roles = loaded;
     await other('sys_roles').insert(['a', 'b'].map((name) => ({ name, is_administrator: false })));
   }, HOOK_TIMEOUT);
   afterAll(async () => {
@@ -78,14 +78,14 @@ describe.skipIf(url === undefined)('an adapter with limits', () => {
     await other.raw(
       'select pg_terminate_backend(pid) from pg_stat_activity where datname = current_database() and pid <> pg_backend_pid()',
     );
-    await vi.waitFor(() => adapter.tableVersion('sys_roles'), { timeout: 2000 });
+    await vi.waitFor(() => adapter.revision(), { timeout: 2000 });
   });
 
   it('refuses when no connection becomes free', { timeout: 10_000 }, async () => {
     let release: () => void = () => undefined;
     const end = new Promise<void>((resolve) => (release = resolve));
     const holding = [1, 2].map(() => adapter.readRecords(() => end));
-    await expect(adapter.tableVersion('sys_roles')).rejects.toMatchObject({ kind: 'unavailable' });
+    await expect(adapter.revision()).rejects.toMatchObject({ kind: 'unavailable' });
     release();
     await Promise.all(holding);
   });

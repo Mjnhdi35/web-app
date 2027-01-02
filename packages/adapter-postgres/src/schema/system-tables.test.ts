@@ -2,7 +2,8 @@ import type { TableModel } from '@web-app/model';
 import { readSystemModel } from '@web-app/metadata';
 import knex, { type Knex } from 'knex';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { loadTable, tableVersion } from './load-table.ts';
+import { raiseRevision, readRevision } from '../revision.ts';
+import { loadTable } from './load-table.ts';
 import { migrate } from '../migrate/migrate.ts';
 
 const url = process.env['DATABASE_URL'];
@@ -50,12 +51,11 @@ describe.skipIf(url === undefined)('system tables', () => {
     for (const sql of statements) expect(sql).toMatch(/ where "(id|name|\w+_id)" in /);
   });
 
-  it('changes the version of a table when its record does', async () => {
-    const before = await tableVersion(trx, 'sys_indexes');
-    await expect(tableVersion(trx, 'sys_indexes')).resolves.toBe(before);
-    await trx('sys_tables').where({ name: 'sys_indexes' }).increment('version', 1);
-    await expect(tableVersion(trx, 'sys_indexes')).resolves.not.toBe(before);
-    await expect(tableVersion(trx, 'sys_missing')).resolves.toBeUndefined();
+  it('raises the revision by one each time', async () => {
+    const before = await readRevision(trx);
+    await expect(readRevision(trx)).resolves.toBe(before);
+    await raiseRevision(trx);
+    await expect(readRevision(trx)).resolves.toBe(before + 1);
   });
 
   it('returns nothing for an unknown table', async () => {

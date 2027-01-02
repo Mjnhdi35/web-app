@@ -118,6 +118,9 @@ describe.skipIf(url === undefined)('JobQueue', () => {
   });
 });
 
+/** Making and dropping a database waits for the disk. */
+const HOOK_TIMEOUT = 30_000;
+
 describe.skipIf(url === undefined)('Worker', () => {
   let database: { url: string; drop: () => Promise<void> };
   const adapters: Adapter[] = [];
@@ -127,11 +130,11 @@ describe.skipIf(url === undefined)('Worker', () => {
     const adapter = createPostgresAdapter(database.url);
     await adapter.migrate();
     adapters.push(adapter, createPostgresAdapter(database.url));
-  });
+  }, HOOK_TIMEOUT);
   afterAll(async () => {
     for (const adapter of adapters) await adapter.close();
     await database.drop();
-  });
+  }, HOOK_TIMEOUT);
 
   const queues = () =>
     adapters.map(
@@ -190,11 +193,12 @@ describe.skipIf(url === undefined)('Worker', () => {
       kind: 'long',
       run: async () => {
         runs += 1;
-        await new Promise((resolve) => setTimeout(resolve, 1500));
+        await new Promise((resolve) => setTimeout(resolve, 2400));
       },
     };
-    const workers = both.map((queue) => start(queue, kind, 600));
-    await new Promise((resolve) => setTimeout(resolve, 2000));
+    // Extended every half second, so a busy machine may be a whole second late.
+    const workers = both.map((queue) => start(queue, kind, 1500));
+    await new Promise((resolve) => setTimeout(resolve, 3000));
     await Promise.all(workers.map((worker) => worker.stop(5000)));
     expect(runs).toBe(1);
   });

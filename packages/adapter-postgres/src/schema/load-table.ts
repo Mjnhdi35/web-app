@@ -74,10 +74,3 @@ export async function loadTable(db: Knex, name: string): Promise<TableDefinition
     otherTables: otherTables.filter((row) => row['id'] !== table['id']),
   });
 }
-
-/** One indexed lookup. */
-export async function tableVersion(db: Knex, name: string): Promise<string | undefined> {
-  const row: unknown = await db(TABLES).where('name', name).first('id', 'version');
-  if (!isRow(row)) return undefined;
-  return `${String(toKey(row['id']))}:${String(toKey(row['version']))}`;
-}

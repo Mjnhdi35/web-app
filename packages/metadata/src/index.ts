@@ -1,5 +1,6 @@
 export { buildTable } from './build-table.ts';
 export { createDefinitionCache, type DefinitionCache } from './cache.ts';
+export { RevisionCache } from './revision-cache.ts';
 export { readSystemModel } from './system-model.ts';
 export {
   changedNow,
@@ -26,6 +27,7 @@ export {
   INDEXES,
   JOBS,
   LINKS,
+  META,
   names,
   PERMISSION_FIELDS,
   PERMISSIONS,

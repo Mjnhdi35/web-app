@@ -9,6 +9,7 @@ import type { RecordId, RecordReader, RecordWriter, Selection } from '@web-app/d
 import type { Knex } from 'knex';
 import { toDriver } from '../schema/create-tables.ts';
 import { toAdapterError } from '../errors.ts';
+import { raiseRevision } from '../revision.ts';
 import { selectRows } from '../schema/load-table.ts';
 import { applyCondition } from './where.ts';
 
@@ -102,6 +103,7 @@ export function recordWriter(db: Knex): RecordWriter {
     });
 
   return {
+    raiseRevision: () => raiseRevision(db),
     insert: async (table, record) => Number(await insertOne(table, record)),
     insertMany: async (table, rows) => {
       const size = Math.floor(MAX_PARAMETERS / Math.max(1, table.columns.length));

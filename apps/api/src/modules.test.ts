@@ -50,9 +50,11 @@ describe('Registry', () => {
 
   it('gets the class of the users from the models module', () => {
     const registry = new Registry();
-    modelsModule({ get: () => Promise.resolve(undefined), clear: () => undefined }).register?.(
-      registry,
-    );
+    modelsModule({
+      get: () => Promise.resolve(undefined),
+      revision: () => Promise.resolve(1),
+      clear: () => undefined,
+    }).register?.(registry);
 
     expect(registry.classFor('sys_users')).toBe(UsersModel);
   });

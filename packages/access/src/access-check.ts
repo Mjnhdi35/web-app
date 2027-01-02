@@ -1,7 +1,16 @@
 /** The access that the role of a user gives (ADR 0011). */
-import { type Row, SchemaError, storedFilter, type TableDefinition } from '@web-app/model';
+import { type Row, SchemaError, storedFilter } from '@web-app/model';
 import type { Adapter, SchemaReader } from '@web-app/database';
-import { FIELDS, ID_FIELD, PERMISSION_FIELDS, PERMISSIONS, TABLES, USERS } from '@web-app/metadata';
+import {
+  type DefinitionCache,
+  FIELDS,
+  ID_FIELD,
+  PERMISSION_FIELDS,
+  PERMISSIONS,
+  RevisionCache,
+  TABLES,
+  USERS,
+} from '@web-app/metadata';
 import {
   type Access,
   anonymous,
@@ -37,14 +46,67 @@ export async function columnsIn(reader: SchemaReader, tableId: number): Promise<
   return [{ id: ID_FIELD, name: 'id' }, ...(await reader.find(FIELDS, { table_id: tableId }))];
 }
 
+/** What a role was given for one action on one table, as it was at one moment. */
+interface Stored {
+  readonly filter: unknown;
+  readonly columns: readonly Row[];
+  /** The ids of the fields it lists; undefined when it has all of them. */
+  readonly fields: ReadonlySet<unknown> | undefined;
+}
+
+async function readStored(
+  reader: SchemaReader,
+  role: number,
+  table: string,
+  action: string,
+): Promise<Stored | undefined> {
+  const [record] = await reader.find(TABLES, { name: table });
+  if (record === undefined) return undefined;
+  const tableId = Number(record['id']);
+  const [found] = await reader.find(PERMISSIONS, { role_id: role, table_id: tableId, action });
+  if (found === undefined) return undefined;
+  const listed =
+    found['all_fields'] === true
+      ? undefined
+      : await reader.find(PERMISSION_FIELDS, { permission_id: Number(found['id']) });
+  return {
+    filter: found['filter'] ?? null,
+    columns: await columnsIn(reader, tableId),
+    fields: listed && new Set(listed.map((row) => row['field_id'])),
+  };
+}
+
+function grantOf({ filter, columns, fields }: Stored, table: string, userId: number): Grant {
+  const names = new Map(columns.map((c) => [c['id'], String(c['name'])]));
+  const nameOf = (id: number): string => {
+    const name = names.get(id);
+    if (name === undefined) throw new Error(`${table}: a filter names a missing column`);
+    return name;
+  };
+  return {
+    filter: filter === null ? undefined : storedFilter(nameOf).parse(forUser(filter, userId)),
+    fields:
+      fields && new Set(columns.filter((c) => fields.has(c['id'])).map((c) => String(c['name']))),
+  };
+}
+
 export class AccessCheck {
   readonly #adapter: Adapter;
+  readonly #definitions: DefinitionCache;
+  readonly #stored = new RevisionCache<Stored>();
 
-  constructor({ adapter }: { readonly adapter: Adapter }) {
+  constructor({
+    adapter,
+    definitions,
+  }: {
+    readonly adapter: Adapter;
+    readonly definitions: DefinitionCache;
+  }) {
     this.#adapter = adapter;
+    this.#definitions = definitions;
   }
 
-  /** Reads the grants when they are asked for, so make one for each request. */
+  /** Reads the role and the revision when they are asked for, so make one for each request. */
   for(caller: Caller): Access {
     if (isAdministrator(caller)) return everything;
     if (caller === anonymous) {
@@ -54,58 +116,25 @@ export class AccessCheck {
     // The environment token is an administrator, so what is left is a signed-in user.
     if (typeof caller === 'string') throw new Error(`no access is defined for ${caller}`);
     const { userId } = caller;
-    let role: Promise<Row | undefined> | undefined;
-    const grants = new Map<string, Promise<Grant>>();
+    let now: Promise<{ readonly revision: number; readonly role: unknown }> | undefined;
     return async (table, wanted) => {
-      role ??= this.#find(USERS, { id: userId }).then(([record]) => record);
-      const record = await role;
-      const roleId = record?.['role_id'];
-      if (typeof roleId !== 'number') {
+      now ??= this.#now(userId);
+      const { revision, role } = await now;
+      const stored =
+        typeof role === 'number'
+          ? await this.#stored.get(revision, `${String(role)} ${wanted} ${table.name}`, () =>
+              this.#adapter.readSchema((reader) => readStored(reader, role, table.name, wanted)),
+            )
+          : undefined;
+      if (stored === undefined) {
         throw new SchemaError(`${table.name}: ${wanted} is not granted`, 'forbidden');
       }
-      const key = `${table.name} ${wanted}`;
-      const grant = grants.get(key) ?? this.#load(roleId, table, wanted, userId);
-      grants.set(key, grant);
-      return grant;
+      return grantOf(stored, table.name, userId);
     };
   }
 
-  #find(table: string, where: Readonly<Record<string, string | number>>): Promise<Row[]> {
-    return this.#adapter.readSchema((reader) => reader.find(table, where));
-  }
-
-  async #load(
-    roleId: number,
-    table: TableDefinition,
-    wanted: string,
-    userId: number,
-  ): Promise<Grant> {
-    const { tableId, columns } = await columnsOf(this.#adapter, table.name);
-    const where = { role_id: roleId, table_id: tableId, action: wanted };
-    const [permission] = await this.#find(PERMISSIONS, where);
-    if (permission === undefined) {
-      throw new SchemaError(`${table.name}: ${wanted} is not granted`, 'forbidden');
-    }
-    const names = new Map(columns.map((c) => [c['id'], String(c['name'])]));
-    const nameOf = (id: number): string => {
-      const name = names.get(id);
-      if (name === undefined) throw new Error(`${table.name}: a filter names a missing column`);
-      return name;
-    };
-    const stored: unknown = permission['filter'] ?? null;
-    let fields: Set<unknown> | undefined;
-    if (permission['all_fields'] !== true) {
-      const listed = await this.#find(PERMISSION_FIELDS, {
-        permission_id: Number(permission['id']),
-      });
-      fields = new Set(listed.map((row) => row['field_id']));
-    }
-    return {
-      filter: stored === null ? undefined : storedFilter(nameOf).parse(forUser(stored, userId)),
-      fields:
-        fields === undefined
-          ? undefined
-          : new Set(columns.filter((c) => fields.has(c['id'])).map((c) => String(c['name']))),
-    };
+  async #now(userId: number): Promise<{ readonly revision: number; readonly role: unknown }> {
+    const [user] = await this.#adapter.readSchema((reader) => reader.find(USERS, { id: userId }));
+    return { revision: await this.#definitions.revision(), role: user?.['role_id'] };
   }
 }

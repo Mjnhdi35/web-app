@@ -66,10 +66,11 @@ describe.skipIf(url === undefined)('writes', () => {
   /** The record service as the administrator uses it. */
   const writerWith = (hooks?: WriteHooks) => {
     const adapter = adapterFor(trx);
+    const definitions = createDefinitionCache(adapter, { checkEveryMs: 0 });
     const records = new RecordService({
       adapter,
-      definitions: createDefinitionCache(adapter, { checkEveryMs: 0 }),
-      access: new AccessCheck({ adapter }),
+      definitions,
+      access: new AccessCheck({ adapter, definitions }),
       ...(hooks === undefined ? {} : { hooks }),
     });
     return {
@@ -220,7 +221,7 @@ describe.skipIf(url === undefined)('writes', () => {
     const loaded = await adapter.loadTable('order');
     if (loaded === undefined) throw new Error('no order table');
     const rows = Array.from({ length: 70_000 }, () => ({ status: 'paid' }));
-    const ids = await adapter.writeRecords((writer) => writer.insertMany(loaded.definition, rows));
+    const ids = await adapter.writeRecords((writer) => writer.insertMany(loaded, rows));
     expect([ids.length, ids[0], ids.at(-1)]).toEqual([70_000, 1, 70_000]);
   });
 

@@ -105,6 +105,7 @@ export class ChangeService {
         }
         await raiseVersions(writer, system, touched);
         const id = await record(writer, system, { plan: checked, actorId: actor, startedAt });
+        await writer.raiseRevision();
         return { version: id };
       });
       this.#definitions.clear();

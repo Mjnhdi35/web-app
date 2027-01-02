@@ -105,9 +105,11 @@ export class RoleService {
   async deleteRole(caller: Caller, id: number): Promise<void> {
     requireAdministrator(caller);
     const roles = await this.#tableOf(ROLES);
-    const removed = await this.#adapter.writeRecords((writer) =>
-      writer.delete(roles, equals('id', id)),
-    );
+    const removed = await this.#adapter.writeRecords(async (writer) => {
+      const ids = await writer.delete(roles, equals('id', id));
+      if (ids.length > 0) await writer.raiseRevision();
+      return ids;
+    });
     if (removed.length === 0) throw new SchemaError('no role with that id', 'not_found');
   }
 
@@ -156,6 +158,7 @@ export class RoleService {
         } satisfies Omit<SysPermissionField, 'id'>);
       }
       await writer.update(roles, equals('id', roleId), changedNow());
+      await writer.raiseRevision();
     });
   }
 
@@ -166,7 +169,9 @@ export class RoleService {
     const roles = await this.#tableOf(ROLES);
     const removed = await this.#adapter.writeRecords(async (writer) => {
       const ids = await writer.delete(permissions, same);
-      if (ids.length > 0) await writer.update(roles, equals('id', roleId), changedNow());
+      if (ids.length === 0) return ids;
+      await writer.update(roles, equals('id', roleId), changedNow());
+      await writer.raiseRevision();
       return ids;
     });
     if (removed.length === 0) throw new SchemaError('no such permission', 'not_found');

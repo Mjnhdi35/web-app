@@ -1,69 +1,54 @@
 import { SingleFlight } from '@web-app/flow-control/single-flight';
-import { BoundedMap } from '@web-app/structures/bounded-map';
 import type { TableDefinition } from '@web-app/model';
 import type { Adapter } from '@web-app/database';
+import { RevisionCache } from './revision-cache.ts';
 
 export interface CacheOptions {
   readonly maxTables?: number;
-  /** How long a definition is used before its version is asked again. Keep it under 5 seconds. */
+  /** How long definitions are used before the revision is asked again. Keep it under 5 seconds. */
   readonly checkEveryMs?: number;
   readonly now?: () => number;
 }
 
-interface Entry {
-  readonly definition: TableDefinition;
-  readonly version: string;
-  readonly checkedAt: number;
-}
-
 export interface DefinitionCache {
   get(name: string): Promise<TableDefinition | undefined>;
+  /** Asks the database each time; `get` answers nothing older from then on. */
+  revision(): Promise<number>;
   /** For an instance that has just changed the definitions itself. */
   clear(): void;
 }
 
-/** What is known since the last time everything was forgotten. */
-interface Known {
-  readonly entries: BoundedMap<string, Entry>;
-  readonly asking: SingleFlight<string, TableDefinition | undefined>;
-}
-
-/** Definitions loaded one table at a time, and reloaded only when that table's version moves. */
+/** Definitions loaded one table at a time, and kept while the revision stays the same. */
 export function createDefinitionCache(
-  adapter: Pick<Adapter, 'loadTable' | 'tableVersion'>,
+  adapter: Pick<Adapter, 'loadTable' | 'revision'>,
   { maxTables = 1000, checkEveryMs = 2000, now = Date.now }: CacheOptions = {},
 ): DefinitionCache {
-  const nothing = (): Known => ({
-    entries: new BoundedMap(maxTables),
-    asking: new SingleFlight(),
-  });
-  let known = nothing();
+  const asking = new SingleFlight<'revision', number>();
+  let tables = new RevisionCache<TableDefinition>(maxTables);
+  let last: { readonly revision: number; readonly checkedAt: number } | undefined;
 
-  const ask = async (name: string, { entries }: Known): Promise<TableDefinition | undefined> => {
+  const revision = async (): Promise<number> => {
     // Taken before asking, so the age never hides the time the question took.
     const checkedAt = now();
-    const entry = entries.get(name);
-    if (entry !== undefined && (await adapter.tableVersion(name)) === entry.version) {
-      entries.set(name, { ...entry, checkedAt });
-      return entry.definition;
-    }
-    const loaded = await adapter.loadTable(name);
-    if (loaded === undefined) entries.delete(name);
-    else entries.set(name, { ...loaded, checkedAt });
-    return loaded?.definition;
+    const found = await adapter.revision();
+    last = { revision: found, checkedAt };
+    return found;
   };
 
   return {
-    // Replaced, not emptied: a load that began before a change must not be joined or kept after it.
+    revision,
+
     clear() {
-      known = nothing();
+      tables = new RevisionCache(maxTables);
+      last = undefined;
     },
 
     async get(name) {
-      const current = known;
-      const entry = current.entries.get(name);
-      if (entry !== undefined && now() - entry.checkedAt < checkEveryMs) return entry.definition;
-      return current.asking.run(name, () => ask(name, current));
+      // Taken first: what is asked before a change must not be kept after it was cleared.
+      const own = tables;
+      const fresh = last !== undefined && now() - last.checkedAt < checkEveryMs;
+      const at = fresh && last ? last.revision : await asking.run('revision', revision);
+      return own.get(at, name, () => adapter.loadTable(name));
     },
   };
 }
