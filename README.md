@@ -182,9 +182,12 @@ In PowerShell the second line is `$env:DATABASE_URL='postgres://app:app@127.0.0.
 - `packages/identity`, `packages/endpoints`, `packages/schema-change`: users and tokens, own addresses, changes of the tables
 - `packages/kernel`: starts and stops the parts in order
 - `packages/adapter-postgres`: the PostgreSQL adapter
+- `packages/adapter-redis`: the cache and the notices over Redis or Valkey
 - `packages/validation`: parsing and shared rules
 - `packages/structures`: data arranged and searched in memory
 - `packages/flow-control`: how much runs at once, and when again
+- `packages/cache`, `packages/answers`: texts that may be lost, and the public answers kept in them
+- `packages/notices`: says to every process what changed
 - `packages/program`: what every program promises when it starts and stops
 - `packages/jobs`: what must still be done, and who does it
 - `packages/gateway`: which part answers an address, so that one serves the API and the web app

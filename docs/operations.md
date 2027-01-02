@@ -10,6 +10,18 @@ There is no staging or production environment yet. What follows for them is what
 - A table changed through one process is known to the others within 2 seconds.
 - Automatic times come from the clock of the process that writes, not from the database. Keep the clocks of the machines in step, and do not decide an order by times that two machines wrote.
 
+## Public answers and Redis
+
+The answer of a public endpoint is kept for `CACHE_TTL_SECONDS` (60; 0 keeps none) and ends at once when its table changes (ADR 0023).
+
+- One process needs nothing more. Several need `REDIS_URL`, or each may show public content that old.
+- Redis and Valkey both work. In development, `docker compose up -d --wait` starts Valkey on port 56379; set `REDIS_URL=redis://127.0.0.1:56379` to use it.
+- It holds nothing that must survive. When it is away, answers come from the database and the log says so once a minute. Only a start with a `REDIS_URL` that cannot be reached is refused.
+- Give each installation a Redis database of its own (`redis://host/1`). Empty it with `FLUSHDB` after restoring a backup.
+- Content changed by hand in the database shows after `CACHE_TTL_SECONDS`. Permissions, endpoints or tables changed by hand show after a restart.
+
+`GET /changes` is a stream of server-sent events, open to everybody. `{"endpoint":"posts"}` says that what the public endpoint `posts` shows may have changed; nothing is repeated, so a page reads again after it connects. A process holds 1000 streams. A proxy must not buffer them.
+
 ## Jobs in the background
 
 Work that should not hold up a request is kept in `sys_jobs` and done by a worker (ADR 0034). By default that is the API itself. To do it apart, set `WORKER=apart` for the API and start the program:

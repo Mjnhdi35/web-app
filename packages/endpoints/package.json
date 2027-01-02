@@ -16,6 +16,7 @@
   },
   "dependencies": {
     "@web-app/access": "workspace:*",
+    "@web-app/answers": "workspace:*",
     "@web-app/database": "workspace:*",
     "@web-app/metadata": "workspace:*",
     "@web-app/model": "workspace:*",

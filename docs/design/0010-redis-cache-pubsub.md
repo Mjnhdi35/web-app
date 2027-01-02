@@ -1,6 +1,6 @@
 # 0010: Redis as cache and pub/sub
 
-Status: Proposed (2026-12-30). Builds on [0009](0009-core-restructure.md), slice R2.
+Status: Built (2027-01-02), as [ADR 0023](../adr/0023-redis-cache-pubsub.md) says. Where the two differ, the ADR holds: the contract of section 5 became `@web-app/cache` and `@web-app/notices`, and a version is asked for one table at a time.
 
 ## 1. Requirement
 

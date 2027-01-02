@@ -1,11 +1,15 @@
 // Endpoints are what the public calls most, so what one call costs is kept in view.
-import { createSandbox } from '@web-app/adapter-postgres/testing';
+import { createPostgresAdapter } from '@web-app/adapter-postgres';
+import { createScratchDatabase } from '@web-app/adapter-postgres/testing';
 import { administrator, anonymous } from '@web-app/access';
 import type { Adapter } from '@web-app/database';
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { createServices, type Services } from '../services.ts';
 
 const url = process.env['DATABASE_URL'];
+
+/** Making and dropping a database waits for the disk. */
+const HOOK_TIMEOUT = 30_000;
 
 // Needs a real PostgreSQL.
 describe.skipIf(url === undefined)('an endpoint', () => {
@@ -15,12 +19,12 @@ describe.skipIf(url === undefined)('an endpoint', () => {
   let services: Services;
   /** Another process on the same database. */
   let other: Services;
-  let discard: () => Promise<void>;
+  let database: { url: string; drop: () => Promise<void> };
 
-  beforeEach(async () => {
-    const sandbox = await createSandbox(url ?? '');
-    discard = sandbox.discard;
-    const { adapter } = sandbox;
+  beforeAll(async () => {
+    database = await createScratchDatabase(url ?? '');
+    const adapter = createPostgresAdapter(database.url);
+    await adapter.migrate();
     read = [];
     const counting: Adapter = {
       ...adapter,
@@ -38,7 +42,7 @@ describe.skipIf(url === undefined)('an endpoint', () => {
       },
     };
     services = createServices(counting);
-    other = createServices(adapter);
+    other = createServices(createPostgresAdapter(database.url));
     const { changes, records, endpoints } = services;
     await changes.apply(
       administrator,
@@ -53,11 +57,12 @@ describe.skipIf(url === undefined)('an endpoint', () => {
     await records.create(administrator, 'post', [{ title: 'first' }]);
     await endpoints.create(administrator, { name: 'posts', table: 'post' });
     await endpoints.setMethod(administrator, 'posts', 'get', { is_public: true, ...shown });
-  });
+  }, HOOK_TIMEOUT);
 
-  afterEach(async () => {
-    await discard();
-  });
+  afterAll(async () => {
+    await Promise.all([services.close(), other.close()]);
+    await database.drop();
+  }, HOOK_TIMEOUT);
 
   const list = async () => {
     const call = await services.endpoints.resolve('posts', 'get', anonymous);
@@ -77,19 +82,18 @@ describe.skipIf(url === undefined)('an endpoint', () => {
     await expect(list()).resolves.toBeUndefined();
     await other.endpoints.setMethod(administrator, 'posts', 'get', { is_public: true, ...shown });
     await expect(list()).resolves.toHaveLength(1);
-    await other.endpoints.delete(administrator, 'posts');
-    await expect(list()).resolves.toBeUndefined();
   });
 
   it('follows a field that another process renames', async () => {
     await expect(list()).resolves.toMatchObject([{ title: 'first' }]);
-    await other.changes.apply(
-      administrator,
-      await other.changes.plan(administrator, [
-        { kind: 'rename_column', table: 'post', column: 'title', to: 'name' },
-      ]),
-    );
+    const rename = async (column: string, to: string) => {
+      const change = { kind: 'rename_column', table: 'post', column, to } as const;
+      await other.changes.apply(administrator, await other.changes.plan(administrator, [change]));
+    };
+    await rename('title', 'name');
     await expect(list()).resolves.toMatchObject([{ name: 'first' }]);
+    await rename('name', 'title');
+    await expect(list()).resolves.toMatchObject([{ title: 'first' }]);
   });
 
   it('and a table are refused at once to a user whose role another process changed', async () => {

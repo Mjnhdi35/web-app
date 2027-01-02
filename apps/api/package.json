@@ -16,6 +16,9 @@
   "dependencies": {
     "@web-app/access": "workspace:*",
     "@web-app/adapter-postgres": "workspace:*",
+    "@web-app/adapter-redis": "workspace:*",
+    "@web-app/answers": "workspace:*",
+    "@web-app/cache": "workspace:*",
     "@web-app/database": "workspace:*",
     "@web-app/endpoints": "workspace:*",
     "@web-app/flow-control": "workspace:*",
@@ -25,6 +28,7 @@
     "@web-app/kernel": "workspace:*",
     "@web-app/metadata": "workspace:*",
     "@web-app/model": "workspace:*",
+    "@web-app/notices": "workspace:*",
     "@web-app/program": "workspace:*",
     "@web-app/records": "workspace:*",
     "@web-app/schema-change": "workspace:*",

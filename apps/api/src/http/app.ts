@@ -8,6 +8,7 @@ import { identifier, requireToken } from './auth.ts';
 import { cors } from './cors.ts';
 import { refuseBadInput } from './body.ts';
 import { handleError, notFound } from './errors.ts';
+import type { ChangeStreams } from './change-streams.ts';
 import { closeWhenStopping, type Readiness, readyRoute } from './readiness.ts';
 import { logRequests } from './request-log.ts';
 
@@ -22,6 +23,8 @@ export interface AppOptions {
   readonly corsOrigins?: readonly string[];
   /** Without it only the API answers; with it the web app answers every other address. */
   readonly gateway?: Gateway | undefined;
+  /** Without it there is no `/changes`. */
+  readonly changes?: ChangeStreams;
   /** Without it there is no `/ready`. */
   readonly readiness?: Readiness;
   /** The proxies whose word is taken for where a request comes from; none by default. */
@@ -41,7 +44,7 @@ const toWeb =
 
 /**
  * Routes added by `addRoutes` need the administrator and come before the 404 and error
- * handlers. Open without a token: `/health`, `/ready`, signing in, and what endpoints make public.
+ * handlers. Open without a token: `/health`, `/ready`, `/changes`, signing in, and what endpoints make public.
  */
 export function createApp(
   {
@@ -52,6 +55,7 @@ export function createApp(
     corsOrigins = [],
     trustedProxies = [],
     readiness,
+    changes,
     gateway,
   }: AppOptions,
   addRoutes?: (app: Express) => void,
@@ -75,6 +79,8 @@ export function createApp(
   app.get('/health', (_request, response) => {
     response.json({ status: 'ok' });
   });
+  // Open to everybody: it names only endpoints that are public.
+  if (changes !== undefined) app.get('/changes', changes.route);
   if (auth !== undefined) app.use('/system', signInRoute(auth));
   const identify = identifier(adminToken, auth);
   if (endpoints !== undefined) app.use(publicRoutes(endpoints, identify));

@@ -6,6 +6,7 @@ import tseslint from 'typescript-eslint';
 // A library only its one package may import.
 const database = ['knex', 'knex/*', 'pg', 'pg/*'];
 const zod = ['zod', 'zod/*'];
+const redis = ['@redis/*'];
 // All a frontend may use of ours: it reaches the data through the API only.
 const serverOnly = ['@web-app/*', '!@web-app/sdk', '!@web-app/ui', '!@web-app/validation'];
 
@@ -71,7 +72,7 @@ export default defineConfig(
       '@typescript-eslint/consistent-type-assertions': ['error', { assertionStyle: 'never' }],
       '@typescript-eslint/switch-exhaustiveness-check': 'error',
       'no-warning-comments': ['error', { terms: ['todo', 'fixme', 'xxx'], location: 'anywhere' }],
-      ...refuse(...database, ...zod),
+      ...refuse(...database, ...zod, ...redis),
       'no-restricted-syntax': [
         'error',
         ...refusedSyntax,
@@ -84,12 +85,16 @@ export default defineConfig(
   },
   {
     files: ['packages/validation/**'],
-    rules: { ...refuse(...database), 'no-restricted-syntax': ['error', ...refusedSyntax] },
+    rules: {
+      ...refuse(...database, ...redis),
+      'no-restricted-syntax': ['error', ...refusedSyntax],
+    },
   },
-  { files: ['packages/adapter-postgres/**'], rules: refuse(...zod) },
+  { files: ['packages/adapter-postgres/**'], rules: refuse(...zod, ...redis) },
+  { files: ['packages/adapter-redis/**'], rules: refuse(...database, ...zod) },
   {
     files: ['apps/web/**', 'packages/ui/**', 'packages/sdk/**'],
-    rules: refuse(...database, ...zod, ...serverOnly),
+    rules: refuse(...database, ...zod, ...redis, ...serverOnly),
   },
   {
     files: ['packages/adapter-postgres/src/migrate/**/*.ts'],

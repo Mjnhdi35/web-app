@@ -53,6 +53,7 @@ describe('ownerOf', () => {
     ['/health', 'api'],
     ['/ready?x', 'api'],
     ['/openapi.json', 'api'],
+    ['/changes', 'api'],
     ['/%73ystem/data', 'api'],
     ['//system/data', 'api'],
     ['/SYSTEM', 'api'],

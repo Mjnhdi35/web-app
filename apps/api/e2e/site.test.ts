@@ -1,6 +1,6 @@
 // The built public site against the built API: it shows what an endpoint makes public.
 import { createScratchDatabase } from '@web-app/adapter-postgres/testing';
-import { createClient } from '@web-app/sdk';
+import { createClient, type Client } from '@web-app/sdk';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { startApi, startWeb, type Program } from './programs.ts';
 
@@ -12,12 +12,13 @@ describe.skipIf(url === undefined)('the public site', () => {
   let api: Program | undefined;
   let site: Program | undefined;
   let siteUrl: string;
+  let admin: Client;
 
   beforeAll(async () => {
     database = await createScratchDatabase(url ?? '');
     const started = await startApi(database.url);
     api = started;
-    const admin = createClient({ baseUrl: started.url, token: started.token });
+    admin = createClient({ baseUrl: started.url, token: started.token });
     const column = (name: string) => ({ name, type: 'string', is_nullable: true });
     const plan = await admin.schema.plan([
       { kind: 'create_table', table: 'post', columns: [column('title'), column('secret')] },
@@ -43,6 +44,15 @@ describe.skipIf(url === undefined)('the public site', () => {
     expect(response.status).toBe(200);
     expect(page).toContain('First post');
     expect(page).not.toContain('not for the site');
+  });
+
+  it('shows a change at the next load', async () => {
+    const shown = async () => (await fetch(`${siteUrl}/site/item/1`)).text();
+    await shown();
+    await admin.records.update('post', { ids: [1] }, { title: 'Changed post' });
+    await expect(shown()).resolves.toContain('Changed post');
+    await admin.records.update('post', { ids: [1] }, { title: 'First post' });
+    await expect(shown()).resolves.toContain('First post');
   });
 
   // The page is already on its way when the record turns out to be missing, so the status

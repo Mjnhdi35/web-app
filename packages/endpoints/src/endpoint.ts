@@ -19,6 +19,7 @@ import {
   type TableDefinition,
   ValidationError,
 } from '@web-app/model';
+import type { Answers, Source } from '@web-app/answers';
 import type { Adapter, RecordId, SchemaReader } from '@web-app/database';
 import {
   changedNow,
@@ -47,7 +48,7 @@ import {
   isAdministrator,
   requireAdministrator,
 } from '@web-app/access';
-import { type ModelDependencies, type ModelService, type Page, Registry } from '@web-app/records';
+import { type ModelDependencies, ModelService, type Page, Registry } from '@web-app/records';
 
 export { endpointMethods };
 export type EndpointMethod = (typeof endpointMethods)[number];
@@ -138,6 +139,25 @@ const allows = ({ method, roles }: Reach, caller: Caller, role: unknown): boolea
 const shownBy = ({ columns, listed }: Reach): ReadonlySet<string> =>
   new Set(columns.filter((c) => listed.has(Number(c['id']))).map((c) => String(c['name'])));
 
+/** The records the method reaches, for this caller. */
+function filterOf({ table, method, columns }: Reach, caller: Caller): Filter | undefined {
+  if (method.filter === null) return undefined;
+  const names = new Map(columns.map((c) => [c['id'], String(c['name'])]));
+  const nameOf = (id: number): string => {
+    const name = names.get(id);
+    if (name === undefined) throw new Error(`${table}: a filter names a missing column`);
+    return name;
+  };
+  let stored: unknown = method.filter;
+  if (JSON.stringify(stored).includes('"$user"')) {
+    if (typeof caller === 'string') {
+      throw new SchemaError('this method needs a signed-in user', 'forbidden');
+    }
+    stored = forUser(stored, caller.userId);
+  }
+  return storedFilter(nameOf).parse(stored);
+}
+
 async function readReach(
   reader: SchemaReader,
   name: string,
@@ -166,7 +186,17 @@ async function readReach(
 
 export interface EndpointDependencies extends ModelDependencies {
   readonly registry?: Registry;
+  /** Without it every call reads the database. */
+  readonly answers?: Answers | undefined;
 }
+
+/** An answer as it comes back from where answers are kept. */
+const rowShape = z.record(z.string(), z.unknown());
+const pageShape = z.object({
+  records: z.array(rowShape),
+  total: z.number().exactOptional(),
+  next: z.string().nullable().exactOptional(),
+});
 
 const refuse = (message: string) => new ValidationError([], message);
 
@@ -200,6 +230,7 @@ export class EndpointService {
   readonly #dependencies: ModelDependencies;
   readonly #registry: Registry;
   readonly #adapter: Adapter;
+  readonly #answers: Answers | undefined;
   readonly #reaches = new RevisionCache<Reach>();
 
   constructor({
@@ -208,7 +239,9 @@ export class EndpointService {
     access,
     hooks = {},
     registry = new Registry(),
+    answers,
   }: EndpointDependencies) {
+    this.#answers = answers;
     this.#adapter = adapter;
     this.#dependencies = { adapter, definitions, access, hooks: registry.writeHooks(hooks) };
     this.#registry = registry;
@@ -336,9 +369,10 @@ export class EndpointService {
    * is told the same whether the endpoint exists or not.
    */
   async resolve(name: string, method: EndpointMethod, caller: Caller): Promise<Call | undefined> {
-    const reach = await this.#reach(await this.#dependencies.definitions.revision(), name, method);
+    const revision = await this.#dependencies.definitions.revision();
+    const reach = await this.#reach(revision, name, method);
     if (reach !== undefined && allows(reach, caller, await this.#roleOf(caller, [reach]))) {
-      return this.#call(reach, caller);
+      return this.#call(reach, caller, { revision, table: reach.table, name });
     }
     if (caller === anonymous) return undefined;
     if (reach === undefined) throw new SchemaError('no such endpoint or method', 'not_found');
@@ -377,6 +411,19 @@ export class EndpointService {
     return result;
   }
 
+  /** The endpoints that show records of one of these tables to everybody. */
+  async shownBy(tables: readonly string[]): Promise<string[]> {
+    const revision = await this.#dependencies.definitions.revision();
+    const shown: string[] = [];
+    for (const { name } of await this.#find(ENDPOINTS, {})) {
+      const reach = await this.#reach(revision, String(name), 'get');
+      if (reach?.method.is_public === true && tables.includes(reach.table)) {
+        shown.push(String(name));
+      }
+    }
+    return shown;
+  }
+
   #reach(revision: number, name: string, method: EndpointMethod): Promise<Reach | undefined> {
     return this.#reaches.get(revision, `${method} ${name}`, () =>
       this.#adapter.readSchema((reader) => readReach(reader, name, method)),
@@ -390,26 +437,10 @@ export class EndpointService {
     return user?.['role_id'];
   }
 
-  #call(reach: Reach, caller: Caller): Call {
-    const { table, method, columns } = reach;
+  #call(reach: Reach, caller: Caller, source: Omit<Source, 'question'> & { name: string }): Call {
+    const { table, method } = reach;
     const fields = shownBy(reach);
-    const names = new Map(columns.map((c) => [c['id'], String(c['name'])]));
-    const nameOf = (id: number): string => {
-      const name = names.get(id);
-      if (name === undefined) throw new Error(`${table}: a filter names a missing column`);
-      return name;
-    };
-    let filter: Filter | undefined;
-    if (method.filter !== null) {
-      let stored: unknown = method.filter;
-      if (JSON.stringify(stored).includes('"$user"')) {
-        if (typeof caller === 'string') {
-          throw new SchemaError('this method needs a signed-in user', 'forbidden');
-        }
-        stored = forUser(stored, caller.userId);
-      }
-      filter = storedFilter(nameOf).parse(stored);
-    }
+    const filter = filterOf(reach, caller);
     // The endpoint is the whole grant: one action on one table, and nothing else.
     const access: Access = (definition, action) => {
       if (definition.name !== table || action !== actionOf[method.method]) {
@@ -425,9 +456,19 @@ export class EndpointService {
       access: { for: () => access },
       table,
     });
+    // Only what is the same for everybody is kept, and only when no code of the owner makes it.
+    const answers = caller === anonymous && Model === ModelService ? this.#answers : undefined;
+    const kept = <T>(shape: z.ZodType<T>, asked: unknown, make: () => Promise<T>): Promise<T> =>
+      answers === undefined
+        ? make()
+        : answers.get(
+            { ...source, question: `${source.name} ${JSON.stringify(asked)}` },
+            shape,
+            make,
+          );
     return {
-      list: (query) => model.page(caller, query),
-      get: (id) => model.get(caller, id),
+      list: (query) => kept(pageShape, { query }, () => model.page(caller, query)),
+      get: (id) => kept(rowShape, { id }, () => model.get(caller, id)),
       create: async (record, key) => {
         const [id] = await model.create(caller, [record], key);
         if (id === undefined) throw new Error(`${table}: no id for the new record`);

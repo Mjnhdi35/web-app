@@ -6,6 +6,8 @@ import {
   readDrainSeconds,
   readTrustedProxies,
   readWebUrl,
+  readCacheSeconds,
+  readRedisUrl,
   readWorker,
 } from './config.ts';
 
@@ -109,4 +111,21 @@ describe('CORS_ORIGINS', () => {
       expect(() => readCorsOrigins({ CORS_ORIGINS: value })).toThrow('CORS_ORIGINS');
     },
   );
+});
+
+describe('readCacheSeconds', () => {
+  it('is a minute when nothing is set, and 0 turns it off', () => {
+    expect(readCacheSeconds({})).toBe(60);
+    expect(readCacheSeconds({ CACHE_TTL_SECONDS: '0' })).toBe(0);
+    expect(() => readCacheSeconds({ CACHE_TTL_SECONDS: '3601' })).toThrow('CACHE_TTL_SECONDS');
+  });
+});
+
+describe('readRedisUrl', () => {
+  it('is optional, and never repeats what it refuses', () => {
+    expect(readRedisUrl({})).toBeUndefined();
+    expect(readRedisUrl({ REDIS_URL: 'rediss://cache:6379' })).toBe('rediss://cache:6379');
+    const wrong = 'http://user:hunter2@cache';
+    expect(() => readRedisUrl({ REDIS_URL: wrong })).toThrow(/^REDIS_URL must be [^@]*$/);
+  });
 });

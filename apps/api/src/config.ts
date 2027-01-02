@@ -89,6 +89,26 @@ export function readTrustedProxies(env: NodeJS.ProcessEnv): string[] {
   return given;
 }
 
+const cacheSeconds = integerText({ min: 0, max: 3600, fallback: 60 });
+
+/** How long a public answer is kept at most; 0 keeps none. */
+export function readCacheSeconds(env: NodeJS.ProcessEnv): number {
+  const result = check(cacheSeconds, env['CACHE_TTL_SECONDS']);
+  if (!result.ok) throw new Error('CACHE_TTL_SECONDS must be an integer from 0 to 3600');
+  return result.value;
+}
+
+const redisUrl = z.string().regex(/^rediss?:\/\//);
+
+/** The server that processes share answers and notices through; undefined when this one is alone. */
+export function readRedisUrl(env: NodeJS.ProcessEnv): string | undefined {
+  const given = env['REDIS_URL'];
+  if (given === undefined || given === '') return undefined;
+  // The message never repeats the value: it may hold a password.
+  if (!check(redisUrl, given).ok) throw new Error('REDIS_URL must be a redis:// or rediss:// URL');
+  return given;
+}
+
 const worker = z.enum(['inside', 'apart']).default('inside');
 
 /** Whether this process also does the jobs, or leaves them to the program `worker`. */

@@ -16,5 +16,19 @@ services:
       timeout: 3s
       retries: 30
 
+  # Optional for the API: processes share answers and notices through it (REDIS_URL).
+  valkey:
+    image: valkey/valkey:8-alpine
+    # Nothing in it must survive, so nothing is written to the disk.
+    command:
+      ['valkey-server', '--save', '', '--maxmemory', '128mb', '--maxmemory-policy', 'allkeys-lru']
+    ports:
+      - '127.0.0.1:56379:6379'
+    healthcheck:
+      test: ['CMD', 'valkey-cli', 'ping']
+      interval: 2s
+      timeout: 3s
+      retries: 30
+
 volumes:
   postgres-data:

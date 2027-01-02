@@ -11,7 +11,7 @@ import { pipeline } from 'node:stream/promises';
 /** Set on everything that is passed on: what comes back with it would go in a circle. */
 const PASSED = 'x-webapp-gateway';
 
-const api = new Set(['api', 'system', 'health', 'ready', 'openapi.json']);
+const api = new Set(['api', 'system', 'changes', 'health', 'ready', 'openapi.json']);
 
 /** Which part answers a path, as ADR 0032 divides them. */
 export function ownerOf(path: string): 'api' | 'web' {
