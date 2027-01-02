@@ -9,7 +9,7 @@
   "scripts": {
     "format": "prettier --write .",
     "format:check": "prettier --check .",
-    "lint": "eslint . --max-warnings 0",
+    "lint": "eslint . --max-warnings 0 --concurrency 3",
     "typecheck": "tsc -p tsconfig.json && pnpm -r run typecheck",
     "test": "pnpm run build && vitest run",
     "test:built": "vitest run",

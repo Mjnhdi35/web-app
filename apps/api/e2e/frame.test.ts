@@ -110,6 +110,8 @@ describe.skipIf(url === undefined)('the frame of the admin', () => {
     await tab.getByLabel('Email').fill(email);
     await tab.getByLabel('Password').fill(password);
     await tab.getByRole('button', { name: 'Sign in' }).click();
+    // Else the next address opened in this tab meets the one it is still on its way to.
+    await tab.waitForURL('**/admin');
   }
   const open = async (path: string) => {
     await page.goto(`/admin${path}`);
