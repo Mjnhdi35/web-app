@@ -1,5 +1,6 @@
 /** OpenAPI 3.1 of the endpoints a caller may call, built from their stored definitions. */
-import type { ColumnModel, Published, PublishedEndpoint } from '@web-app/core';
+import type { ColumnModel } from '@web-app/model';
+import type { Published, PublishedEndpoint } from '@web-app/endpoints';
 
 type Schema = Record<string, unknown>;
 
@@ -19,12 +20,19 @@ const types: Readonly<Record<ColumnModel['type'], Schema>> = {
   json: {},
 };
 
+const formats: Readonly<Record<NonNullable<ColumnModel['format']>, Schema>> = {
+  email: { format: 'email' },
+  url: { format: 'uri' },
+  slug: { pattern: '^[a-z0-9]+(-[a-z0-9]+)*$' },
+  phone: { pattern: '^\\+?[0-9 ()-]{5,32}$' },
+  color: { pattern: '^#[0-9a-f]{6}$' },
+};
+
 function propertyOf(column: ColumnModel): Schema {
   const schema: Schema = {
     ...types[column.type],
     ...(column.length === null ? {} : { maxLength: column.length }),
-    ...(column.format === 'email' ? { format: 'email' } : {}),
-    ...(column.format === 'slug' ? { pattern: '^[a-z0-9]+(-[a-z0-9]+)*$' } : {}),
+    ...(column.format === undefined ? {} : formats[column.format]),
     ...(column.choices === undefined ? {} : { enum: column.choices }),
     ...(column.label === undefined ? {} : { title: column.label }),
     ...(column.description === undefined ? {} : { description: column.description }),
@@ -49,79 +57,68 @@ function objectOf(columns: readonly ColumnModel[], required: readonly string[] =
 
 const content = (schema: Schema) => ({ content: { 'application/json': { schema } } });
 const answer = (description: string, schema: Schema) => ({ description, ...content(schema) });
-const identified = { type: 'object', properties: { id: { type: 'integer' } }, required: ['id'] };
-const idParameter = { name: 'id', in: 'path', required: true, schema: { type: 'integer' } };
-const pageParameters = ['limit', 'offset'].map((name) => ({
-  name,
-  in: 'query',
-  required: false,
-  schema: { type: 'integer', minimum: name === 'limit' ? 1 : 0 },
-}));
+const pageParameters = [
+  { name: 'limit', schema: { type: 'integer', minimum: 1 } },
+  { name: 'offset', schema: { type: 'integer', minimum: 0 } },
+  {
+    name: 'after',
+    description: 'Empty for the first page, then the `next` of the page before; not with offset',
+    allowEmptyValue: true,
+    schema: { type: 'string' },
+  },
+].map((parameter) => ({ ...parameter, in: 'query', required: false }));
 
-function operationsOf(name: string, published: Published) {
+interface Operations {
+  readonly list?: Schema;
+  readonly item?: Schema;
+}
+
+function operationsOf(name: string, published: Published): Operations {
   const { method, columns } = published;
+  const uuids = columns.some((column) => column.identity && column.type === 'uuid');
+  const id = uuids ? types.uuid : { type: 'integer' };
   const written = columns.filter((column) => !column.identity && column.auto === undefined);
-  const security = published.is_public ? [] : [{ token: [] }];
-  const common = { tags: [name], security };
-  const one = [idParameter];
+  const common = { tags: [name], security: published.is_public ? [] : [{ token: [] }] };
+  const one = {
+    ...common,
+    parameters: [{ name: 'id', in: 'path', required: true, schema: id }],
+  };
+  const identified = (description: string) =>
+    answer(description, { type: 'object', properties: { id }, required: ['id'] });
+  const body = (schema: Schema) => ({ requestBody: { required: true, ...content(schema) } });
   switch (method) {
-    case 'get':
-      return {
-        list: {
-          get: {
-            ...common,
-            parameters: pageParameters,
-            responses: {
-              '200': answer('The records', {
-                type: 'object',
-                properties: { data: { type: 'array', items: objectOf(columns) } },
-                required: ['data'],
-              }),
-            },
-          },
+    case 'get': {
+      const records = {
+        type: 'object',
+        properties: {
+          data: { type: 'array', items: objectOf(columns) },
+          next: { type: ['string', 'null'] },
         },
-        item: {
-          get: {
-            ...common,
-            parameters: one,
-            responses: { '200': answer('The record', objectOf(columns)) },
-          },
-        },
+        required: ['data'],
       };
+      const list = {
+        parameters: pageParameters,
+        responses: { '200': answer('The records', records) },
+      };
+      const item = { responses: { '200': answer('The record', objectOf(columns)) } };
+      return { list: { get: { ...common, ...list } }, item: { get: { ...one, ...item } } };
+    }
     case 'post': {
+      // A caller may choose a UUID for a new record; numbers come from the database.
+      const created = [...(uuids ? columns.filter((column) => column.identity) : []), ...written];
       const required = written
         .filter((column) => !column.is_nullable && column.default === null)
         .map((column) => column.name);
-      return {
-        list: {
-          post: {
-            ...common,
-            requestBody: { required: true, ...content(objectOf(written, required)) },
-            responses: { '201': answer('The id of the new record', identified) },
-          },
-        },
-      };
+      const responses = { '201': identified('The id of the new record') };
+      return { list: { post: { ...common, ...body(objectOf(created, required)), responses } } };
     }
-    case 'patch':
-      return {
-        item: {
-          patch: {
-            ...common,
-            parameters: one,
-            requestBody: { required: true, ...content(objectOf(written)) },
-            responses: { '200': answer('The id of the record', identified) },
-          },
-        },
-      };
+    case 'patch': {
+      const responses = { '200': identified('The id of the record') };
+      return { item: { patch: { ...one, ...body(objectOf(written)), responses } } };
+    }
     case 'delete':
       return {
-        item: {
-          delete: {
-            ...common,
-            parameters: one,
-            responses: { '200': answer('The id of the record', identified) },
-          },
-        },
+        item: { delete: { ...one, responses: { '200': identified('The id of the record') } } },
       };
   }
 }
@@ -130,7 +127,7 @@ export function openApiOf(endpoints: readonly PublishedEndpoint[]): Schema {
   const paths: Record<string, Schema> = {};
   for (const { name, methods } of endpoints) {
     for (const published of methods) {
-      const made: { list?: Schema; item?: Schema } = operationsOf(name, published);
+      const made = operationsOf(name, published);
       if (made.list !== undefined) {
         paths[`/api/${name}`] = { ...paths[`/api/${name}`], ...made.list };
       }

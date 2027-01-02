@@ -1,4 +1,4 @@
-import type { Filter, Scalar } from '@web-app/core';
+import type { Filter, Scalar } from '@web-app/model';
 import type { Knex } from 'knex';
 
 const operators = { eq: '=', ne: '<>', gt: '>', gte: '>=', lt: '<', lte: '<=' } as const;

@@ -2,8 +2,10 @@
 import * as z from 'zod';
 
 export { z };
+export * from './column-meanings.ts';
 export * from './field-values.ts';
 export * from './records.ts';
+export * from './suggest-name.ts';
 
 export interface Problem {
   /** For example `items.1.quantity`; empty for the value itself. */

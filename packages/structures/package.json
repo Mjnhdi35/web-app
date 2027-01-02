@@ -1,0 +1,25 @@
+{
+  "name": "@web-app/structures",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    "./bounded-map": {
+      "source": "./src/bounded-map.ts",
+      "default": "./dist/bounded-map.js"
+    },
+    "./graph": {
+      "source": "./src/graph.ts",
+      "default": "./dist/graph.js"
+    }
+  },
+  "scripts": {
+    "typecheck": "tsc -p tsconfig.json",
+    "clean": "node ../../scripts/clean-dist.ts",
+    "build": "pnpm run clean && tsc -p tsconfig.build.json"
+  },
+  "devDependencies": {
+    "@web-app/tsconfig": "workspace:*",
+    "typescript": "catalog:"
+  }
+}

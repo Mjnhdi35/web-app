@@ -1,10 +1,18 @@
 /** Names the records a relation field can point at. */
 import type { Row, Table } from '@web-app/sdk';
+import type { Option } from '@web-app/ui/lib/form-model';
+
+export type { Option };
 
 export interface Reference {
-  readonly options: readonly { readonly value: string; readonly label: string }[];
+  /** Of a relation to many, the records linked now. */
+  readonly options: readonly Option[];
   /** Whether every record of the target is listed, so one can be picked from the list. */
   readonly complete: boolean;
+  readonly search?: (text: string) => Promise<readonly Option[]>;
+  /** Set for a relation to many, which is no field of the table. */
+  readonly many?: true;
+  readonly label?: string;
 }
 
 export type References = Readonly<Record<string, Reference>>;

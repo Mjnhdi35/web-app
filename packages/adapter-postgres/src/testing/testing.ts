@@ -1,6 +1,6 @@
 /** A migrated, empty database for the tests of other packages, undone afterwards. */
 import knex from 'knex';
-import type { Adapter } from '@web-app/core';
+import type { Adapter } from '@web-app/database';
 import { adapterFor } from '../index.ts';
 
 export { createScratchDatabase } from './scratch.ts';

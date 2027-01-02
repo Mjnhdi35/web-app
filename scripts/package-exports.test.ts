@@ -9,7 +9,8 @@ interface Manifest {
   readonly scripts: Record<string, string>;
 }
 
-const manifests = readdirSync('packages').map((directory) => {
+const folders = readdirSync('packages', { withFileTypes: true }).filter((e) => e.isDirectory());
+const manifests = folders.map(({ name: directory }) => {
   const folder = join('packages', directory);
   // eslint-disable-next-line @typescript-eslint/consistent-type-assertions -- our own manifests
   const manifest = JSON.parse(readFileSync(join(folder, 'package.json'), 'utf8')) as Manifest;

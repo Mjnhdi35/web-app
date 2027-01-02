@@ -1,5 +1,6 @@
 import { createSandbox } from '@web-app/adapter-postgres/testing';
-import { administrator, type SchemaChange } from '@web-app/core';
+import { administrator } from '@web-app/access';
+import type { SchemaChange } from '@web-app/schema-change';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { createServices, type Services } from '../services.ts';
 
@@ -69,6 +70,20 @@ describe.skipIf(url === undefined)('number fields', () => {
 
     await expect(list()).resolves.toMatchObject([{ money, percent: '99.99' }]);
     await expect(create({ percent: 100.01 })).rejects.toMatchObject(wrong('0.percent'));
+  });
+
+  it.each<[string, unknown]>([
+    ['a digit too many after the point', '1.005'],
+    ['the same as a number', 1.005],
+    ['a very small number', 1e-7],
+    ['a digit too many before the point', '-1234.5'],
+  ])('refuses %s instead of rounding it', async (_case, percent) => {
+    await expect(create({ percent })).rejects.toMatchObject(wrong('0.percent'));
+  });
+
+  it('takes zeros that change nothing', async () => {
+    await create({ percent: '012.5000' });
+    await expect(list()).resolves.toMatchObject([{ percent: '12.50' }]);
   });
 
   it('takes bounds with a fraction, and turns into a real number from an integer', async () => {

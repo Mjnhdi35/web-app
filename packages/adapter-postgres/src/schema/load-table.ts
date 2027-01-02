@@ -1,3 +1,4 @@
+import type { Row, TableDefinition } from '@web-app/model';
 import {
   buildTable,
   CHECKS,
@@ -7,9 +8,7 @@ import {
   LINKS,
   RELATIONS,
   TABLES,
-  type Row,
-  type TableDefinition,
-} from '@web-app/core';
+} from '@web-app/metadata';
 import type { Knex } from 'knex';
 
 function isRow(value: unknown): value is Row {
@@ -74,11 +73,4 @@ export async function loadTable(db: Knex, name: string): Promise<TableDefinition
     otherFields,
     otherTables: otherTables.filter((row) => row['id'] !== table['id']),
   });
-}
-
-/** One indexed lookup. */
-export async function tableVersion(db: Knex, name: string): Promise<string | undefined> {
-  const row: unknown = await db(TABLES).where('name', name).first('id', 'version');
-  if (!isRow(row)) return undefined;
-  return `${String(toKey(row['id']))}:${String(toKey(row['version']))}`;
 }

@@ -1,0 +1,27 @@
+{
+  "name": "@web-app/adapter-redis",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": {
+      "source": "./src/index.ts",
+      "default": "./dist/index.js"
+    }
+  },
+  "scripts": {
+    "typecheck": "tsc -p tsconfig.json",
+    "clean": "node ../../scripts/clean-dist.ts",
+    "build": "pnpm run clean && tsc -p tsconfig.build.json"
+  },
+  "dependencies": {
+    "@redis/client": "^6.4.0",
+    "@web-app/cache": "workspace:*",
+    "@web-app/notices": "workspace:*",
+    "@web-app/validation": "workspace:*"
+  },
+  "devDependencies": {
+    "@web-app/tsconfig": "workspace:*",
+    "typescript": "catalog:"
+  }
+}

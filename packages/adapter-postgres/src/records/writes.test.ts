@@ -1,14 +1,9 @@
-import {
-  createDefinitionCache,
-  AccessCheck,
-  administrator,
-  ChangeService,
-  RecordService,
-  ValidationError,
-  type SchemaChange,
-  type Target,
-  type WriteHooks,
-} from '@web-app/core';
+import { ValidationError } from '@web-app/model';
+import type { RecordId } from '@web-app/database';
+import { createDefinitionCache } from '@web-app/metadata';
+import { AccessCheck, administrator } from '@web-app/access';
+import { RecordService, type Target, type WriteHooks } from '@web-app/records';
+import { ChangeService, type SchemaChange } from '@web-app/schema-change';
 import knex, { type Knex } from 'knex';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { adapterFor } from '../index.ts';
@@ -71,10 +66,11 @@ describe.skipIf(url === undefined)('writes', () => {
   /** The record service as the administrator uses it. */
   const writerWith = (hooks?: WriteHooks) => {
     const adapter = adapterFor(trx);
+    const definitions = createDefinitionCache(adapter, { checkEveryMs: 0 });
     const records = new RecordService({
       adapter,
-      definitions: createDefinitionCache(adapter, { checkEveryMs: 0 }),
-      access: new AccessCheck({ adapter }),
+      definitions,
+      access: new AccessCheck({ adapter, definitions }),
       ...(hooks === undefined ? {} : { hooks }),
     });
     return {
@@ -197,7 +193,7 @@ describe.skipIf(url === undefined)('writes', () => {
   });
 
   it('links nested records to the record around them and tells the hooks each id', async () => {
-    const made: [string, readonly number[] | undefined][] = [];
+    const made: [string, readonly RecordId[] | undefined][] = [];
     const writer = writerWith({ after: (event) => void made.push([event.table, event.ids]) });
     await writer.create('product', [{ title: 'tea' }]);
     made.length = 0;
@@ -225,7 +221,7 @@ describe.skipIf(url === undefined)('writes', () => {
     const loaded = await adapter.loadTable('order');
     if (loaded === undefined) throw new Error('no order table');
     const rows = Array.from({ length: 70_000 }, () => ({ status: 'paid' }));
-    const ids = await adapter.writeRecords((writer) => writer.insertMany(loaded.definition, rows));
+    const ids = await adapter.writeRecords((writer) => writer.insertMany(loaded, rows));
     expect([ids.length, ids[0], ids.at(-1)]).toEqual([70_000, 1, 70_000]);
   });
 

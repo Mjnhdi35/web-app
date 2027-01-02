@@ -1,0 +1,25 @@
+{
+  "name": "@web-app/flow-control",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    "./pause": {
+      "source": "./src/pause.ts",
+      "default": "./dist/pause.js"
+    },
+    "./single-flight": {
+      "source": "./src/single-flight.ts",
+      "default": "./dist/single-flight.js"
+    }
+  },
+  "scripts": {
+    "typecheck": "tsc -p tsconfig.json",
+    "clean": "node ../../scripts/clean-dist.ts",
+    "build": "pnpm run clean && tsc -p tsconfig.build.json"
+  },
+  "devDependencies": {
+    "@web-app/tsconfig": "workspace:*",
+    "typescript": "catalog:"
+  }
+}

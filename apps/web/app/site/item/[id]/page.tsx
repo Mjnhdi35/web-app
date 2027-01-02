@@ -1,11 +1,12 @@
 import { notFound } from 'next/navigation';
 import { Suspense } from 'react';
-import { getContent, positive, textOf, titleOf } from '../../../../lib/site-content';
+import { recordIdOf } from '../../../../lib/record-id';
+import { getContent, textOf, titleOf } from '../../../../lib/site-content';
 
 type Params = Promise<{ id: string }>;
 
 async function Record({ params }: { readonly params: Params }) {
-  const id = positive((await params).id);
+  const id = recordIdOf((await params).id);
   const row = id === undefined ? null : await getContent(id);
   if (row === null) notFound();
 

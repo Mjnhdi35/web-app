@@ -1,0 +1,68 @@
+/** What a caller may see of a table, and the refusals every part of a query shares. */
+import {
+  type ColumnModel,
+  type Condition,
+  namesOf,
+  type RelationModel,
+  type TableDefinition,
+  ValidationError,
+} from '@web-app/model';
+import type { DefinitionCache } from '@web-app/metadata';
+import { type Access, missingTable, narrowed, withoutSecrets } from '@web-app/access';
+
+/** How many relations a filter or an include may follow, one inside the other. */
+export const MAX_RELATION_DEPTH = 3;
+
+export interface Readable {
+  readonly table: TableDefinition;
+  /** What every record returned must match. */
+  readonly filter: Condition | undefined;
+}
+
+/** Finds a table as the caller of one query may see it. */
+export type Look = (name: string) => Promise<Readable>;
+
+export const refuse = (message: string) => new ValidationError([], message);
+
+export const lookFor =
+  (definitions: DefinitionCache, access: Access): Look =>
+  async (name) => {
+    const definition = await definitions.get(name);
+    if (definition === undefined) {
+      throw missingTable(name, 'read', access);
+    }
+    const grant = await access(definition, 'read');
+    return { table: narrowed(withoutSecrets(definition), grant), filter: grant.filter };
+  };
+
+/** Records must meet every condition there is. */
+export function both(
+  first: Condition | undefined,
+  second: Condition | undefined,
+): Condition | undefined {
+  if (first === undefined) return second;
+  return second === undefined ? first : { and: [first, second] };
+}
+
+export function columnOf(table: TableDefinition, name: string): ColumnModel {
+  const column = namesOf(table).columns.get(name);
+  if (column === undefined) throw refuse(`${table.name}: no field ${name}`);
+  return column;
+}
+
+export function relationOf(table: TableDefinition, name: string): RelationModel {
+  const relation = namesOf(table).relations.get(name);
+  if (relation === undefined) throw refuse(`${table.name}: no relation ${name}`);
+  return relation;
+}
+
+/** The junction table of a many-to-many relation, whose two columns must be readable. */
+export async function junctionOf(
+  relation: Extract<RelationModel, { kind: 'many_to_many' }>,
+  look: Look,
+): Promise<Readable> {
+  const through = await look(relation.through);
+  columnOf(through.table, relation.column);
+  columnOf(through.table, relation.targetColumn);
+  return through;
+}

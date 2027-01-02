@@ -8,6 +8,8 @@ import { fits, ruleProblem } from '@web-app/validation';
 export type InputKind =
   | 'text'
   | 'email'
+  | 'url'
+  | 'tel'
   | 'textarea'
   | 'number'
   | 'switch'
@@ -30,11 +32,19 @@ export const editableFields = (table: Table): Field[] =>
     (field) => !field.identity && field.is_hidden !== true && field.auto === undefined,
   );
 
+const byFormat: Readonly<Record<NonNullable<Field['format']>, InputKind>> = {
+  email: 'email',
+  url: 'url',
+  phone: 'tel',
+  slug: 'text',
+  color: 'text',
+};
+
 export function inputKind(field: Field, table: Table): InputKind {
   const refers = table.relations.some((r) => r.kind === 'many_to_one' && r.column === field.name);
   if (refers) return 'reference';
   if (field.choices !== undefined) return 'select';
-  if (field.format === 'email') return 'email';
+  if (field.format !== undefined) return byFormat[field.format];
   if (field.widget !== undefined) return field.widget;
   switch (field.type) {
     case 'integer':

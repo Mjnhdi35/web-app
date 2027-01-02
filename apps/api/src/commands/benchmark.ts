@@ -4,9 +4,9 @@
  */
 import { createPostgresAdapter } from '@web-app/adapter-postgres';
 import { createScratchDatabase } from '@web-app/adapter-postgres/testing';
-import { administrator } from '@web-app/core';
+import { administrator } from '@web-app/access';
 import { performance } from 'node:perf_hooks';
-import { readDatabaseUrl } from '../config.ts';
+import { readDatabaseUrl } from '@web-app/program';
 import { createServices } from '../services.ts';
 
 const LIMIT_MS = 50;
@@ -51,7 +51,25 @@ try {
   const seconds = ((performance.now() - filling) / 1000).toFixed(1);
   console.log(`${String(rows)} records written in ${seconds} s`);
 
+  // A key names a place in an order and knows nothing of the filter that found it.
+  const lateKey = async (column: string, from: number) => {
+    const { next } = await services.records.page(administrator, 'item', {
+      filter: { column, op: 'gte', value: from },
+      sort: [{ field: column }],
+      limit: 1,
+      after: null,
+    });
+    return next;
+  };
+  const lateId = await lateKey('id', Math.max(1, rows - 200));
+  const lateGroup = await lateKey('group_id', Math.min(GROUPS, rows) - 1);
+
   const reads: [string, (run: number) => object][] = [
+    ['one of the last pages', () => ({ after: lateId, sort: [{ field: 'id' }] })],
+    [
+      'one of the last pages sorted by an indexed field',
+      () => ({ after: lateGroup, sort: [{ field: 'group_id' }] }),
+    ],
     ['page sorted by an indexed field', () => ({ sort: [{ field: 'group_id' }] })],
     [
       'page filtered by an indexed field',

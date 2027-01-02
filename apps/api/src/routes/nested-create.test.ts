@@ -1,5 +1,5 @@
 import { createSandbox } from '@web-app/adapter-postgres/testing';
-import { administrator, anonymous } from '@web-app/core';
+import { administrator, anonymous } from '@web-app/access';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { createServices, type Services } from '../services.ts';
 

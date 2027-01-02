@@ -3,6 +3,8 @@ import { ApiError } from './errors.ts';
 import * as answers from './schemas.ts';
 
 const TIMEOUT_MS = 30_000;
+/** Where the API keeps management, apart from the endpoints under `/api` (ADR 0032). */
+const SYSTEM = '/system';
 
 export interface ClientOptions {
   /** For example `http://127.0.0.1:3000`, or a path such as `/api` in a browser. */
@@ -17,7 +19,13 @@ export interface PageOptions {
 }
 
 /** Which records a bulk write means. */
-export type Target = { readonly ids: readonly number[] } | { readonly filter: unknown };
+export type Target = { readonly ids: readonly answers.RecordId[] } | { readonly filter: unknown };
+
+/**
+ * `expected` holds fields of one record as they were read. The update is refused with 409,
+ * naming the fields, when one of them has changed since.
+ */
+export type UpdateTarget = Target & { readonly expected?: Readonly<Record<string, unknown>> };
 
 export interface GrantInput {
   readonly filter?: unknown;
@@ -69,11 +77,12 @@ function search(options: Readonly<Record<string, number | boolean | undefined>>)
 export function createClient({ baseUrl, token, fetch: send = fetch }: ClientOptions) {
   const base = withoutTrailingSlashes(baseUrl);
 
-  async function call(method: string, path: string, body?: unknown) {
+  async function call(method: string, path: string, body?: unknown, key?: string) {
     const given = typeof token === 'function' ? token() : token;
     const headers: Record<string, string> = {};
     if (given !== undefined) headers['authorization'] = `Bearer ${given}`;
     if (body !== undefined) headers['content-type'] = 'application/json';
+    if (key !== undefined) headers['idempotency-key'] = key;
     let status: number;
     let text: string;
     try {
@@ -106,8 +115,9 @@ export function createClient({ baseUrl, token, fetch: send = fetch }: ClientOpti
     method: string,
     path: string,
     body?: unknown,
+    key?: string,
   ): Promise<T> {
-    const { status, answer } = await call(method, path, body);
+    const { status, answer } = await call(method, path, body, key);
     const checked = check(schema, answer);
     if (!checked.ok) throw new ApiError(status, 'unexpected answer from the API');
     return checked.value;
@@ -118,50 +128,53 @@ export function createClient({ baseUrl, token, fetch: send = fetch }: ClientOpti
   }
 
   const methodPath = (name: string, method: EndpointMethod) =>
-    `/endpoints/${segment(name)}/methods/${segment(method)}`;
-  const data = (table: string) => `/data/${segment(table)}`;
+    `${SYSTEM}/endpoints/${segment(name)}/methods/${segment(method)}`;
+  const data = (table: string) => `${SYSTEM}/data/${segment(table)}`;
   const grantPath = (role: number, table: string, action: string) =>
-    `/roles/${segment(role)}/permissions/${segment(table)}/${segment(action)}`;
+    `${SYSTEM}/roles/${segment(role)}/permissions/${segment(table)}/${segment(action)}`;
 
   return {
     auth: {
       signIn: (email: string, password: string) =>
-        read(answers.issued, 'POST', '/auth/sign-in', { email, password }),
-      signOut: () => run('POST', '/auth/sign-out'),
-      me: () => read(answers.user, 'GET', '/auth/me'),
+        read(answers.issued, 'POST', `${SYSTEM}/auth/sign-in`, { email, password }),
+      signOut: () => run('POST', `${SYSTEM}/auth/sign-out`),
+      me: () => read(answers.user, 'GET', `${SYSTEM}/auth/me`),
     },
     records: {
       list: async (table: string, options: PageOptions & { readonly total?: boolean } = {}) =>
         read(answers.page, 'GET', `${data(table)}${search({ ...options })}`),
       query: async (table: string, query: Readonly<Record<string, unknown>>) =>
         read(answers.page, 'POST', `${data(table)}/query`, query),
-      get: async (table: string, id: number) =>
+      get: async (table: string, id: answers.RecordId) =>
         read(answers.row, 'GET', `${data(table)}/${segment(id)}`),
-      create: async (table: string, records: readonly unknown[]) =>
-        (await read(answers.createdIds, 'POST', data(table), { records })).ids,
-      update: async (table: string, target: Target, values: unknown) =>
+      /** With the same `key`, what is sent again within a day is created once. */
+      create: async (table: string, records: readonly unknown[], key?: string) =>
+        (await read(answers.createdIds, 'POST', data(table), { records }, key)).ids,
+      update: async (table: string, target: UpdateTarget, values: unknown) =>
         (await read(answers.createdIds, 'PATCH', data(table), { ...target, values })).ids,
       remove: async (table: string, target: Target) =>
         (await read(answers.createdIds, 'DELETE', data(table), target)).ids,
     },
     schema: {
       tables: async (options: PageOptions = {}) =>
-        (await read(answers.rows, 'GET', `/schema/tables${search({ ...options })}`)).data,
-      table: async (name: string) => read(answers.table, 'GET', `/schema/tables/${segment(name)}`),
+        (await read(answers.rows, 'GET', `${SYSTEM}/schema/tables${search({ ...options })}`)).data,
+      table: async (name: string) =>
+        read(answers.table, 'GET', `${SYSTEM}/schema/tables/${segment(name)}`),
       plan: async (changes: readonly unknown[]) =>
-        read(answers.plan, 'POST', '/schema/plan', { changes }),
+        read(answers.plan, 'POST', `${SYSTEM}/schema/plan`, { changes }),
       apply: (plan: answers.Plan, options: { readonly confirmDataLoss?: boolean } = {}) =>
-        read(answers.applied, 'POST', '/schema/apply', { plan, ...options }),
+        read(answers.applied, 'POST', `${SYSTEM}/schema/apply`, { plan, ...options }),
       changes: async (options: PageOptions = {}) =>
-        (await read(answers.rows, 'GET', `/schema/changes${search({ ...options })}`)).data,
-      change: async (id: number) => read(answers.row, 'GET', `/schema/changes/${segment(id)}`),
+        (await read(answers.rows, 'GET', `${SYSTEM}/schema/changes${search({ ...options })}`)).data,
+      change: async (id: number) =>
+        read(answers.row, 'GET', `${SYSTEM}/schema/changes/${segment(id)}`),
     },
     users: {
       create: async (input: {
         readonly email: string;
         readonly password: string;
         readonly fields?: Readonly<Record<string, unknown>>;
-      }) => (await read(answers.createdId, 'POST', '/users', input)).id,
+      }) => (await read(answers.createdId, 'POST', `${SYSTEM}/users`, input)).id,
       update: async (
         id: number,
         input: {
@@ -169,15 +182,15 @@ export function createClient({ baseUrl, token, fetch: send = fetch }: ClientOpti
           readonly is_disabled?: boolean;
           readonly fields?: Readonly<Record<string, unknown>>;
         },
-      ) => run('PATCH', `/users/${segment(id)}`, input),
+      ) => run('PATCH', `${SYSTEM}/users/${segment(id)}`, input),
       setRole: async (id: number, roleId: number) =>
-        run('PUT', `/users/${segment(id)}/role`, { roleId }),
-      removeRole: async (id: number) => run('DELETE', `/users/${segment(id)}/role`),
+        run('PUT', `${SYSTEM}/users/${segment(id)}/role`, { roleId }),
+      removeRole: async (id: number) => run('DELETE', `${SYSTEM}/users/${segment(id)}/role`),
       issueToken: async (
         id: number,
         input: { readonly name: string; readonly expiresAt?: string },
-      ) => read(answers.machineToken, 'POST', `/users/${segment(id)}/tokens`, input),
-      revokeToken: async (tokenId: number) => run('DELETE', `/tokens/${segment(tokenId)}`),
+      ) => read(answers.machineToken, 'POST', `${SYSTEM}/users/${segment(id)}/tokens`, input),
+      revokeToken: async (tokenId: number) => run('DELETE', `${SYSTEM}/tokens/${segment(tokenId)}`),
     },
     /** Defining endpoints, which only an administrator may. */
     endpoints: {
@@ -185,8 +198,8 @@ export function createClient({ baseUrl, token, fetch: send = fetch }: ClientOpti
         readonly name: string;
         readonly table: string;
         readonly description?: string;
-      }) => (await read(answers.createdId, 'POST', '/endpoints', input)).id,
-      remove: async (name: string) => run('DELETE', `/endpoints/${segment(name)}`),
+      }) => (await read(answers.createdId, 'POST', `${SYSTEM}/endpoints`, input)).id,
+      remove: async (name: string) => run('DELETE', `${SYSTEM}/endpoints/${segment(name)}`),
       setMethod: async (name: string, method: EndpointMethod, input: MethodInput) =>
         run('PUT', methodPath(name, method), input),
       removeMethod: async (name: string, method: EndpointMethod) =>
@@ -198,21 +211,25 @@ export function createClient({ baseUrl, token, fetch: send = fetch }: ClientOpti
       return {
         list: async (options: PageOptions = {}) =>
           (await read(answers.rows, 'GET', `${path()}${search({ ...options })}`)).data,
-        get: async (id: number) => read(answers.row, 'GET', `${path()}/${segment(id)}`),
+        get: async (id: answers.RecordId) => read(answers.row, 'GET', `${path()}/${segment(id)}`),
         create: async (record: unknown) =>
-          (await read(answers.createdId, 'POST', path(), record)).id,
-        update: async (id: number, values: unknown) =>
+          (await read(answers.createdRecord, 'POST', path(), record)).id,
+        update: async (id: answers.RecordId, values: unknown) =>
           run('PATCH', `${path()}/${segment(id)}`, values),
-        remove: async (id: number) => run('DELETE', `${path()}/${segment(id)}`),
+        remove: async (id: answers.RecordId) => run('DELETE', `${path()}/${segment(id)}`),
       };
+    },
+    jobs: {
+      /** Gives a failed job all its attempts again. */
+      retry: async (id: number) => run('POST', `${SYSTEM}/jobs/${segment(id)}/retry`),
     },
     roles: {
       create: async (input: {
         readonly name: string;
         readonly description?: string;
         readonly is_administrator?: boolean;
-      }) => (await read(answers.createdId, 'POST', '/roles', input)).id,
-      remove: async (id: number) => run('DELETE', `/roles/${segment(id)}`),
+      }) => (await read(answers.createdId, 'POST', `${SYSTEM}/roles`, input)).id,
+      remove: async (id: number) => run('DELETE', `${SYSTEM}/roles/${segment(id)}`),
       grant: async (role: number, table: string, action: string, input: GrantInput = {}) =>
         run('PUT', grantPath(role, table, action), input),
       revoke: async (role: number, table: string, action: string) =>

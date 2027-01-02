@@ -2,6 +2,7 @@
 
 - Status: Accepted
 - Date: 2026-12-29
+- Addresses changed by [0032](0032-addresses-without-clashes.md): the admin is under `/admin`, the API of management under `/system`
 
 ## Context
 

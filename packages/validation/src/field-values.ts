@@ -20,7 +20,7 @@ export const columnTypes = [
 ] as const;
 export type ColumnType = (typeof columnTypes)[number];
 
-export const formats = ['email', 'slug'] as const;
+export const formats = ['email', 'slug', 'phone', 'url', 'color'] as const;
 export type Format = (typeof formats)[number];
 
 export const widgets = ['text', 'textarea'] as const;
@@ -43,6 +43,9 @@ export interface ValueRules {
   readonly format?: Format | undefined;
   /** The only texts the field takes. */
   readonly choices?: readonly string[] | undefined;
+  /** Of a decimal: how many digits in all, and how many of them after the point. */
+  readonly precision?: number | null | undefined;
+  readonly scale?: number | null | undefined;
 }
 
 // PostgreSQL has no year 0000, which ISO 8601 allows.
@@ -99,9 +102,22 @@ export function fits(field: ValueType, value: unknown): boolean {
   return schema.safeParse(value).success;
 }
 
-const formatted: Readonly<Record<Format, z.ZodType>> = {
-  email: z.email().max(254),
-  slug: z.string().regex(/^[a-z0-9]+(-[a-z0-9]+)*$/),
+/** What a text of each format must match, and how a refusal says it. */
+export const formatRules: Readonly<
+  Record<Format, { readonly schema: z.ZodType; readonly says: string }>
+> = {
+  email: { schema: z.email().max(254), says: 'an email address' },
+  slug: {
+    schema: z.string().regex(/^[a-z0-9]+(-[a-z0-9]+)*$/),
+    says: 'a slug: a-z, 0-9 and -',
+  },
+  phone: {
+    schema: z.string().regex(/^\+?[0-9 ()-]{5,32}$/),
+    says: 'a phone number: digits, spaces, (), - and a leading +',
+  },
+  // Only these two, so a stored link can never run a script.
+  url: { schema: z.url({ protocol: /^https?$/ }), says: 'a link that starts with http or https' },
+  color: { schema: z.string().regex(/^#[0-9a-f]{6}$/), says: 'a colour such as #1a2b3c' },
 };
 
 /** `bigint` and `decimal` may arrive as text; past 15 digits the comparison is approximate. */
@@ -116,14 +132,36 @@ export function outsideBounds(
   return undefined;
 }
 
+/** The database would round what does not fit after the point, and say nothing. */
+function digitsProblem({ precision, scale }: ValueRules, value: unknown): string | undefined {
+  if (typeof precision !== 'number') return undefined;
+  const text =
+    typeof value === 'number'
+      ? // Without an exponent, and with as many digits as the number has.
+        value.toLocaleString('en', { useGrouping: false, maximumSignificantDigits: 17 })
+      : String(value);
+  const [whole = '', part = ''] = text.replace('-', '').split('.');
+  const after = scale ?? 0;
+  // Not by cutting the zeros at the end: that takes minutes for a long text of zeros.
+  if (/[^0]/.test(part.slice(after))) {
+    return after === 0
+      ? 'must be a whole number'
+      : `must have at most ${String(after)} digits after the point`;
+  }
+  const before = precision - after;
+  return whole.replace(/^0+/, '').length > before
+    ? `must have at most ${String(before)} digits before the point`
+    : undefined;
+}
+
 /** Why a value of the right type is refused; the message never repeats it. */
 export function ruleProblem(rules: ValueRules, value: unknown): string | undefined {
   if (value === null || value === undefined) return undefined;
   if (rules.choices !== undefined && !rules.choices.some((choice) => choice === value)) {
     return `must be one of ${rules.choices.join(', ')}`;
   }
-  if (rules.format !== undefined && !formatted[rules.format].safeParse(value).success) {
-    return `must be ${rules.format === 'email' ? 'an email address' : 'a slug: a-z, 0-9 and -'}`;
+  if (rules.format !== undefined && !formatRules[rules.format].schema.safeParse(value).success) {
+    return `must be ${formatRules[rules.format].says}`;
   }
-  return outsideBounds(rules, value);
+  return digitsProblem(rules, value) ?? outsideBounds(rules, value);
 }

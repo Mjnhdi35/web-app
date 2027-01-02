@@ -1,7 +1,7 @@
 import { once } from 'node:events';
 import type { Server } from 'node:http';
 import { createSandbox } from '@web-app/adapter-postgres/testing';
-import type { Adapter } from '@web-app/core';
+import type { Adapter } from '@web-app/database';
 import { z } from '@web-app/validation';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { createApp } from '../http/app.ts';
@@ -49,9 +49,9 @@ describe.skipIf(url === undefined)('own columns on the tables that describe tabl
   }
 
   async function change(changes: unknown[], confirmDataLoss = false) {
-    const plan = await call('POST', '/schema/plan', { changes });
+    const plan = await call('POST', '/system/schema/plan', { changes });
     if (plan.status !== 200) return plan;
-    return call('POST', '/schema/apply', { plan: plan.answer, confirmDataLoss });
+    return call('POST', '/system/schema/apply', { plan: plan.answer, confirmDataLoss });
   }
 
   async function applied(changes: unknown[], confirmDataLoss = false) {
@@ -60,7 +60,7 @@ describe.skipIf(url === undefined)('own columns on the tables that describe tabl
   }
 
   const table = async (name = 'category') =>
-    described.parse((await call('GET', `/schema/tables/${name}`)).answer);
+    described.parse((await call('GET', `/system/schema/tables/${name}`)).answer);
   const fieldOf = async (field: string, name = 'category') =>
     (await table(name)).columns.find((one) => one.name === field);
 
@@ -107,7 +107,7 @@ describe.skipIf(url === undefined)('own columns on the tables that describe tabl
     await applied([write('category', { icon: 'tag' })]);
 
     expect((await table()).extra).toEqual({ icon: 'tag' });
-    const listed = await call('GET', '/data/sys_tables?limit=100');
+    const listed = await call('GET', '/system/data/sys_tables?limit=100');
     const { data } = z
       .object({ data: z.array(z.looseObject({ name: z.string() })) })
       .parse(listed.answer);
@@ -180,7 +180,7 @@ describe.skipIf(url === undefined)('own columns on the tables that describe tabl
     ['renaming name', { kind: 'rename_column', column: 'name', to: 'title' }],
     ['retyping type', { kind: 'alter_column', column: 'type', type: 'text' }],
   ])('refuses %s of sys_fields', async (_case, step) => {
-    const answer = await call('POST', '/schema/plan', {
+    const answer = await call('POST', '/system/schema/plan', {
       changes: [{ table: 'sys_fields', ...step }],
     });
 
@@ -192,11 +192,11 @@ describe.skipIf(url === undefined)('own columns on the tables that describe tabl
     'refuses a required column without a default on %s',
     async (name) => {
       const needed = addOwn(name, 'icon', 'string', { is_nullable: false });
-      expect((await call('POST', '/schema/plan', { changes: [needed] })).status).toBe(400);
+      expect((await call('POST', '/system/schema/plan', { changes: [needed] })).status).toBe(400);
 
       await applied([addOwn(name, 'icon')]);
       const tighten = { kind: 'alter_column', table: name, column: 'icon', is_nullable: false };
-      expect((await call('POST', '/schema/plan', { changes: [tighten] })).status).toBe(400);
+      expect((await call('POST', '/system/schema/plan', { changes: [tighten] })).status).toBe(400);
     },
   );
 

@@ -35,7 +35,7 @@ describe('requests', () => {
     await expect(client.auth.signIn('a@b.test', 'password1')).resolves.toEqual(answer);
     expect(sent).toEqual([
       {
-        url: 'http://api.test/auth/sign-in',
+        url: 'http://api.test/system/auth/sign-in',
         method: 'POST',
         authorization: undefined,
         body: { email: 'a@b.test', password: 'password1' },
@@ -47,8 +47,22 @@ describe('requests', () => {
     const { client, sent } = json(200, { data: [{ id: 1 }], total: 9 }, 'abc');
     const found = await client.records.list('product', { limit: 1, offset: 2, total: true });
     expect(found).toEqual({ data: [{ id: 1 }], total: 9 });
-    expect(sent[0]?.url).toBe('http://api.test/data/product?limit=1&offset=2&total=true');
+    expect(sent[0]?.url).toBe('http://api.test/system/data/product?limit=1&offset=2&total=true');
     expect(sent[0]?.authorization).toBe('Bearer abc');
+  });
+
+  it('sends the key of a create as a header', async () => {
+    const headers: Headers[] = [];
+    const client = createClient({
+      baseUrl: 'http://api.test',
+      fetch: (_url, init) => {
+        headers.push(new Headers(init?.headers));
+        return Promise.resolve(new Response('{"ids":[1]}', { status: 201 }));
+      },
+    });
+    await client.records.create('product', [{}], 'one-save-1');
+    await client.records.create('product', [{}]);
+    expect(headers.map((sent) => sent.get('idempotency-key'))).toEqual(['one-save-1', null]);
   });
 
   it('puts the target and the values of an update side by side', async () => {
@@ -63,7 +77,7 @@ describe('requests', () => {
   it('accepts an answer without a body', async () => {
     const { client, sent } = clientAnswering(204, '');
     await client.roles.grant(2, 'product', 'read', { fields: ['name'] });
-    expect(sent[0]?.url).toBe('http://api.test/roles/2/permissions/product/read');
+    expect(sent[0]?.url).toBe('http://api.test/system/roles/2/permissions/product/read');
   });
 
   it.each(['..', '.', ''])('refuses %j as a table name before sending', async (name) => {
@@ -75,7 +89,7 @@ describe('requests', () => {
   it('keeps a slash in a name inside its segment', async () => {
     const { client, sent } = json(200, { id: 1 });
     await client.records.get('a/b', 1);
-    expect(sent[0]?.url).toBe('http://api.test/data/a%2Fb/1');
+    expect(sent[0]?.url).toBe('http://api.test/system/data/a%2Fb/1');
   });
 });
 

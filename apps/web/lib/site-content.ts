@@ -1,7 +1,6 @@
-// What the public pages show comes from one public endpoint, read without a token. An answer
-// is kept and read again at most once a minute; a failed read is not kept.
+// What the public pages show comes from one public endpoint, read without a token. Nothing is
+// kept here: the API keeps its answers and, unlike these pages, knows when they change.
 import { ApiError, createClient, type Row } from '@web-app/sdk';
-import { cacheLife } from 'next/cache';
 import { siteConfig } from './site-config';
 
 export const PAGE_SIZE = 10;
@@ -11,17 +10,12 @@ function content() {
   return createClient({ baseUrl: apiUrl }).endpoint(endpoint);
 }
 
-export async function listContent(page: number): Promise<Row[]> {
-  'use cache';
-  cacheLife('minutes');
+export function listContent(page: number): Promise<Row[]> {
   return content().list({ limit: PAGE_SIZE, offset: (page - 1) * PAGE_SIZE });
 }
 
 /** `null` when there is no such record. */
-export async function getContent(id: number): Promise<Row | null> {
-  'use cache';
-  cacheLife('minutes');
-  // Caught here: an error loses its class on the way out of a cached function.
+export function getContent(id: string | number): Promise<Row | null> {
   return content()
     .get(id)
     .catch((error: unknown) => {

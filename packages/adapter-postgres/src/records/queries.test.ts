@@ -1,12 +1,8 @@
-import {
-  createDefinitionCache,
-  AccessCheck,
-  administrator,
-  ChangeService,
-  RecordService,
-  type Row,
-  type SchemaChange,
-} from '@web-app/core';
+import type { Row } from '@web-app/model';
+import { createDefinitionCache } from '@web-app/metadata';
+import { AccessCheck, administrator } from '@web-app/access';
+import { RecordService } from '@web-app/records';
+import { ChangeService, type SchemaChange } from '@web-app/schema-change';
 import knex, { type Knex } from 'knex';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { adapterFor } from '../index.ts';
@@ -91,7 +87,7 @@ describe.skipIf(url === undefined)('queries', () => {
     const schema = new ChangeService({ adapter, definitions: createDefinitionCache(adapter) });
     await schema.apply(administrator, await schema.plan(administrator, shop));
     const definitions = createDefinitionCache(adapter);
-    const access = new AccessCheck({ adapter });
+    const access = new AccessCheck({ adapter, definitions });
     const records = new RecordService({ adapter, definitions, access });
     queries = { find: (table, query) => records.list(administrator, table, query) };
     page = (table, query) => records.page(administrator, table, query);
@@ -110,6 +106,21 @@ describe.skipIf(url === undefined)('queries', () => {
   afterAll(async () => {
     await trx.rollback();
     await db.destroy();
+  });
+
+  it('returns the first so many related records of each record', async () => {
+    const found = await queries.find('order', { include: { items: { limit: 1, fields: ['id'] } } });
+    const all = await queries.find('order', { include: { items: { fields: ['id'] } } });
+    expect(all).not.toEqual(found);
+    expect(found).toEqual(
+      all.map((one) => ({
+        ...one,
+        items: Array.isArray(one['items']) ? one['items'].slice(0, 1) : [],
+      })),
+    );
+    await expect(queries.find('order_item', { include: { order: { limit: 1 } } })).rejects.toThrow(
+      'a limit is for a relation to many',
+    );
   });
 
   it('U9: lists paid orders over an amount, newest first, with their items', async () => {

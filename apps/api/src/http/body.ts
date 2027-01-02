@@ -1,4 +1,4 @@
-import { ValidationError } from '@web-app/core';
+import { ValidationError } from '@web-app/model';
 import { parse, type z } from '@web-app/validation';
 import type { RequestHandler } from 'express';
 

@@ -1,6 +1,7 @@
 import { once } from 'node:events';
 import type { Server } from 'node:http';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { AdapterError } from '@web-app/model';
 import { createApp } from './app.ts';
 
 let server: Server | undefined;
@@ -42,6 +43,27 @@ describe('GET /health', () => {
 });
 
 describe('errors', () => {
+  it.each([
+    ['unavailable', 503],
+    ['timeout', 503],
+    ['collision', 409],
+  ] as const)('answers a database error of the kind %s with %i', async (kind, status) => {
+    vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    const base = await serve(failingApp(new AdapterError(kind, 'told to the caller')));
+
+    const response = await fetch(`${base}/fail`, { headers: { authorization } });
+
+    expect(response.status).toBe(status);
+    expect(await response.json()).toEqual({ error: { message: 'told to the caller' } });
+  });
+
+  it('marks every answer as not to be stored or guessed at', async () => {
+    const { headers } = await fetch(`${await serve()}/nope`);
+
+    expect(headers.get('cache-control')).toBe('no-store');
+    expect(headers.get('x-content-type-options')).toBe('nosniff');
+  });
+
   it.each([
     ['GET', '/nope'],
     ['POST', '/health'],

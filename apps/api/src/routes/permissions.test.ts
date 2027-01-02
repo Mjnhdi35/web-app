@@ -74,26 +74,26 @@ describe.skipIf(url === undefined)('roles and permissions', () => {
 
     await change(schema);
     for (const email of ['ann@example.test', 'bob@example.test']) {
-      await admin('POST', '/users', { email, password: 'correct horse battery' });
+      await admin('POST', '/system/users', { email, password: 'correct horse battery' });
     }
-    await admin('POST', '/roles', { name: 'member' });
-    await admin('PUT', '/users/1/role', { roleId: 1 });
+    await admin('POST', '/system/roles', { name: 'member' });
+    await admin('PUT', '/system/users/1/role', { roleId: 1 });
     // Ann is user 1. Note 1 is hers, note 2 is not.
-    await admin('POST', '/data/note', {
+    await admin('POST', '/system/data/note', {
       records: [
         { title: 'mine', secret: 's1', owner: 1 },
         { title: 'theirs', secret: 's2', owner: 2 },
       ],
     });
-    await admin('POST', '/data/comment', {
+    await admin('POST', '/system/data/comment', {
       records: [
         { body: 'by ann', note_id: 1, owner: 1 },
         { body: 'by bob', note_id: 1, owner: 2 },
       ],
     });
-    await admin('POST', '/data/tag', { records: [{ label: 'red' }] });
-    await admin('POST', '/data/note_tag', { records: [{ note_id: 1, tag_id: 1 }] });
-    const session = await request('POST', '/auth/sign-in', '', {
+    await admin('POST', '/system/data/tag', { records: [{ label: 'red' }] });
+    await admin('POST', '/system/data/note_tag', { records: [{ note_id: 1, tag_id: 1 }] });
+    const session = await request('POST', '/system/auth/sign-in', '', {
       email: 'ann@example.test',
       password: 'correct horse battery',
     });
@@ -124,29 +124,31 @@ describe.skipIf(url === undefined)('roles and permissions', () => {
   const ann = (method: string, path: string, body?: unknown) => request(method, path, token, body);
 
   async function change(changes: unknown[]) {
-    const plan = await admin('POST', '/schema/plan', { changes });
+    const plan = await admin('POST', '/system/schema/plan', { changes });
     if (plan.status !== 200) return plan;
-    return admin('POST', '/schema/apply', { plan: plan.answer, confirmDataLoss: true });
+    return admin('POST', '/system/schema/apply', { plan: plan.answer, confirmDataLoss: true });
   }
 
   const grant = async (table: string, action: string, body: object = {}) => {
-    const granted = await admin('PUT', `/roles/1/permissions/${table}/${action}`, body);
+    const granted = await admin('PUT', `/system/roles/1/permissions/${table}/${action}`, body);
     expect(granted.status).toBe(204);
   };
-  const query = (table: string, body: object = {}) => ann('POST', `/data/${table}/query`, body);
+  const query = (table: string, body: object = {}) =>
+    ann('POST', `/system/data/${table}/query`, body);
   const stored = async (table: string) =>
-    z.object({ data: z.array(z.unknown()) }).parse((await admin('GET', `/data/${table}`)).answer)
-      .data;
+    z
+      .object({ data: z.array(z.unknown()) })
+      .parse((await admin('GET', `/system/data/${table}`)).answer).data;
 
   it.each([
-    ['GET', '/data/note', undefined],
-    ['GET', '/data/note/1', undefined],
-    ['POST', '/data/note', { records: [{ title: 'x' }] }],
-    ['PATCH', '/data/note/1', { title: 'x' }],
-    ['DELETE', '/data/note/1', undefined],
-    ['GET', '/data/sys_users', undefined],
-    ['GET', '/schema/tables', undefined],
-    ['POST', '/roles', { name: 'more' }],
+    ['GET', '/system/data/note', undefined],
+    ['GET', '/system/data/note/1', undefined],
+    ['POST', '/system/data/note', { records: [{ title: 'x' }] }],
+    ['PATCH', '/system/data/note/1', { title: 'x' }],
+    ['DELETE', '/system/data/note/1', undefined],
+    ['GET', '/system/data/sys_users', undefined],
+    ['GET', '/system/schema/tables', undefined],
+    ['POST', '/system/roles', { name: 'more' }],
   ])('refuses %s %s without a grant', async (method, path, body) => {
     await expect(ann(method, path, body)).resolves.toMatchObject({ status: 403 });
     await expect(stored('note')).resolves.toHaveLength(2);
@@ -154,11 +156,11 @@ describe.skipIf(url === undefined)('roles and permissions', () => {
 
   it('shows only the records of the filter', async () => {
     await grant('note', 'read', { filter: own });
-    await expect(ann('GET', '/data/note')).resolves.toMatchObject({
+    await expect(ann('GET', '/system/data/note')).resolves.toMatchObject({
       status: 200,
       answer: { data: [{ id: 1, title: 'mine' }] },
     });
-    await expect(ann('GET', '/data/note/2')).resolves.toMatchObject({ status: 404 });
+    await expect(ann('GET', '/system/data/note/2')).resolves.toMatchObject({ status: 404 });
     const either = { or: [{ column: 'id', op: 'gt', value: 0 }] };
     const found = await query('note', { filter: either });
     expect(found.answer).toMatchObject({ data: [{ id: 1 }] });
@@ -244,7 +246,7 @@ describe.skipIf(url === undefined)('roles and permissions', () => {
 
   it('creates only records inside the filter, with permitted fields', async () => {
     await grant('note', 'create', { filter: own, fields: ['title', 'owner'] });
-    const create = (...records: object[]) => ann('POST', '/data/note', { records });
+    const create = (...records: object[]) => ann('POST', '/system/data/note', { records });
     await expect(create({ title: 'a', secret: 'x', owner: 1 })).resolves.toMatchObject({
       status: 400,
     });
@@ -258,26 +260,30 @@ describe.skipIf(url === undefined)('roles and permissions', () => {
   it('saves nothing when a nested create is not permitted', async () => {
     await grant('note', 'create');
     const records = [{ title: 'n', comments: [{ body: 'c' }] }];
-    await expect(ann('POST', '/data/note', { records })).resolves.toMatchObject({ status: 403 });
+    await expect(ann('POST', '/system/data/note', { records })).resolves.toMatchObject({
+      status: 403,
+    });
     await expect(stored('note')).resolves.toHaveLength(2);
     await grant('comment', 'create');
-    await expect(ann('POST', '/data/note', { records })).resolves.toMatchObject({ status: 201 });
+    await expect(ann('POST', '/system/data/note', { records })).resolves.toMatchObject({
+      status: 201,
+    });
   });
 
   it('updates only its own records and keeps them inside the filter', async () => {
     await grant('note', 'read');
     await grant('note', 'update', { filter: own, fields: ['title', 'owner'] });
-    await expect(ann('PATCH', '/data/note/2', { title: 'x' })).resolves.toMatchObject({
+    await expect(ann('PATCH', '/system/data/note/2', { title: 'x' })).resolves.toMatchObject({
       status: 404,
     });
     await expect(
-      ann('PATCH', '/data/note', { ids: [1, 2], values: { secret: 'x' } }),
+      ann('PATCH', '/system/data/note', { ids: [1, 2], values: { secret: 'x' } }),
     ).resolves.toMatchObject({ status: 400 });
-    await expect(ann('PATCH', '/data/note/1', { owner: 2 })).resolves.toMatchObject({
+    await expect(ann('PATCH', '/system/data/note/1', { owner: 2 })).resolves.toMatchObject({
       status: 403,
     });
     await expect(
-      ann('PATCH', '/data/note', { ids: [1, 2], values: { title: 'new' } }),
+      ann('PATCH', '/system/data/note', { ids: [1, 2], values: { title: 'new' } }),
     ).resolves.toMatchObject({ status: 200, answer: { ids: [1] } });
     await expect(stored('note')).resolves.toMatchObject([
       { title: 'new', owner: 1 },
@@ -287,7 +293,7 @@ describe.skipIf(url === undefined)('roles and permissions', () => {
 
   it('answers an update by someone who cannot read with the ids', async () => {
     await grant('note', 'update');
-    await expect(ann('PATCH', '/data/note/1', { title: 'new' })).resolves.toEqual({
+    await expect(ann('PATCH', '/system/data/note/1', { title: 'new' })).resolves.toEqual({
       status: 200,
       answer: { ids: [1] },
     });
@@ -296,11 +302,15 @@ describe.skipIf(url === undefined)('roles and permissions', () => {
   it('does not let a write filter probe hidden fields or records', async () => {
     await grant('note', 'delete');
     const bySecret = { filter: { column: 'secret', op: 'eq', value: 's2' } };
-    await expect(ann('DELETE', '/data/note', bySecret)).resolves.toMatchObject({ status: 403 });
+    await expect(ann('DELETE', '/system/data/note', bySecret)).resolves.toMatchObject({
+      status: 403,
+    });
     await grant('note', 'read', { filter: own, fields: ['title'] });
-    await expect(ann('DELETE', '/data/note', bySecret)).resolves.toMatchObject({ status: 400 });
+    await expect(ann('DELETE', '/system/data/note', bySecret)).resolves.toMatchObject({
+      status: 400,
+    });
     const theirs = { filter: { column: 'title', op: 'eq', value: 'theirs' } };
-    await expect(ann('DELETE', '/data/note', theirs)).resolves.toMatchObject({
+    await expect(ann('DELETE', '/system/data/note', theirs)).resolves.toMatchObject({
       status: 200,
       answer: { ids: [] },
     });
@@ -309,7 +319,7 @@ describe.skipIf(url === undefined)('roles and permissions', () => {
 
   it('deletes only matching records', async () => {
     await grant('tag', 'delete', { filter: { column: 'label', op: 'eq', value: 'blue' } });
-    await expect(ann('DELETE', '/data/tag/1')).resolves.toMatchObject({ status: 404 });
+    await expect(ann('DELETE', '/system/data/tag/1')).resolves.toMatchObject({ status: 404 });
     await expect(stored('tag')).resolves.toHaveLength(1);
   });
 
@@ -322,17 +332,17 @@ describe.skipIf(url === undefined)('roles and permissions', () => {
     await expect(query('note')).resolves.toMatchObject({
       answer: { data: [{ id: 1, name: 'mine' }] },
     });
-    await admin('DELETE', '/roles/1/permissions/note/read');
+    await admin('DELETE', '/system/roles/1/permissions/note/read');
     await expect(query('note')).resolves.toMatchObject({ status: 403 });
   });
 
   it('gives nothing once the role is removed or deleted', async () => {
     await grant('note', 'read');
-    await admin('DELETE', '/users/1/role');
+    await admin('DELETE', '/system/users/1/role');
     await expect(query('note')).resolves.toMatchObject({ status: 403 });
-    await admin('PUT', '/users/1/role', { roleId: 1 });
+    await admin('PUT', '/system/users/1/role', { roleId: 1 });
     await expect(query('note')).resolves.toMatchObject({ status: 200 });
-    await expect(admin('DELETE', '/roles/1')).resolves.toMatchObject({ status: 204 });
+    await expect(admin('DELETE', '/system/roles/1')).resolves.toMatchObject({ status: 204 });
     await expect(query('note')).resolves.toMatchObject({ status: 403 });
   });
 
@@ -361,21 +371,21 @@ describe.skipIf(url === undefined)('roles and permissions', () => {
   });
 
   it.each([
-    ['a system table', '/roles/1/permissions/sys_users/read', {}, 400],
-    ['an unknown table', '/roles/1/permissions/nope/read', {}, 404],
-    ['an unknown action', '/roles/1/permissions/note/own', {}, 400],
-    ['an unknown role', '/roles/9/permissions/note/read', {}, 404],
-    ['an unknown field', '/roles/1/permissions/note/read', { fields: ['nope'] }, 400],
-    ['an empty list of fields', '/roles/1/permissions/note/read', { fields: [] }, 400],
+    ['a system table', '/system/roles/1/permissions/sys_users/read', {}, 400],
+    ['an unknown table', '/system/roles/1/permissions/nope/read', {}, 404],
+    ['an unknown action', '/system/roles/1/permissions/note/own', {}, 400],
+    ['an unknown role', '/system/roles/9/permissions/note/read', {}, 404],
+    ['an unknown field', '/system/roles/1/permissions/note/read', { fields: ['nope'] }, 400],
+    ['an empty list of fields', '/system/roles/1/permissions/note/read', { fields: [] }, 400],
     [
       'a filter on an unknown column',
-      '/roles/1/permissions/note/read',
+      '/system/roles/1/permissions/note/read',
       { filter: { column: 'nope', op: 'is_null', value: true } },
       400,
     ],
     [
       'the user id compared with text',
-      '/roles/1/permissions/note/read',
+      '/system/roles/1/permissions/note/read',
       { filter: { column: 'title', op: 'eq', value: { $user: 'id' } } },
       400,
     ],

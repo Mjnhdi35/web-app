@@ -5,9 +5,9 @@ import { createPostgresAdapter } from './index.ts';
 const unreachable = 'postgres://app:app@127.0.0.1:1/app';
 
 describe('a database that cannot be reached', () => {
-  it('is reported as unavailable when a table version is asked', async () => {
+  it('is reported as unavailable when the revision is asked', async () => {
     const adapter = createPostgresAdapter(unreachable);
-    await expect(adapter.tableVersion('product')).rejects.toMatchObject({
+    await expect(adapter.revision()).rejects.toMatchObject({
       name: 'AdapterError',
       kind: 'unavailable',
     });

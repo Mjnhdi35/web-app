@@ -1,4 +1,10 @@
-import { AdapterError, SchemaError, ValidationError, type FieldError } from '@web-app/core';
+import {
+  AdapterError,
+  type AdapterErrorKind,
+  type FieldError,
+  SchemaError,
+  ValidationError,
+} from '@web-app/model';
 import { STATUS_CODES } from 'node:http';
 import type { ErrorRequestHandler, RequestHandler, Response } from 'express';
 
@@ -19,12 +25,17 @@ function clientStatus(error: unknown): number | undefined {
 
 const schemaStatus = { invalid: 400, forbidden: 403, not_found: 404, conflict: 409 };
 
+/** The database is away or too slow; the same request may pass later. */
+const later = new Set<AdapterErrorKind>(['unavailable', 'timeout', 'outdated']);
+
 /** What the core refuses is told to the client: its messages hold names, never record values. */
 function refusal(error: unknown): { status: number; fields?: readonly FieldError[] } | undefined {
   if (error instanceof ValidationError) return { status: 400, fields: error.fields };
-  if (error instanceof SchemaError) return { status: schemaStatus[error.code] };
+  if (error instanceof SchemaError) {
+    return { status: schemaStatus[error.code], fields: error.fields };
+  }
   if (error instanceof AdapterError && error.kind !== 'other') {
-    return { status: error.kind === 'unavailable' ? 503 : 409 };
+    return { status: later.has(error.kind) ? 503 : 409 };
   }
   return undefined;
 }

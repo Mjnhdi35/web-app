@@ -1,12 +1,21 @@
 /** A form made from the description of a table that the API gives. */
 import type { Field, Table } from '@web-app/sdk';
-import type { Control, FormField, Texts } from '@web-app/ui/lib/form-model';
+import {
+  listIn,
+  listText,
+  type Control,
+  type FormField,
+  type Texts,
+} from '@web-app/ui/lib/form-model';
+import { recordIdOf } from './record-id.ts';
 import type { References } from './references';
 import { displayText, editableFields, inputKind, readInput, type InputKind } from './fields.ts';
 
 const controls: Readonly<Record<InputKind, Control>> = {
   text: 'text',
   email: 'email',
+  url: 'url',
+  tel: 'tel',
   select: 'select',
   time: 'time',
   textarea: 'textarea',
@@ -39,8 +48,9 @@ function read(field: Field, table: Table, text: string) {
 }
 
 /**
- * `creating` marks what a new record cannot do without. A relation field is picked by name
- * when every record it can point at is known, and typed as an id when not.
+ * `creating` marks what a new record cannot do without. A relation field is picked from a list
+ * when every record it can point at is known, searched when not, and typed as an id when the
+ * target cannot be read.
  */
 export function tableFields(
   table: Table,
@@ -49,13 +59,15 @@ export function tableFields(
     references = {},
   }: { readonly creating?: boolean; readonly references?: References } = {},
 ): FormField[] {
-  return editableFields(table).map((field) => {
+  const own = editableFields(table).map((field): FormField => {
     const reference = references[field.name];
-    const picked = reference?.complete === true ? reference.options : undefined;
-    const options = picked ?? field.choices?.map((value) => ({ value, label: value }));
+    const options = reference?.options ?? field.choices?.map((value) => ({ value, label: value }));
+    const kind = inputKind(field, table);
+    const typed = kind === 'reference' && field.type === 'uuid' ? 'text' : controls[kind];
     return {
       name: field.name,
-      control: picked === undefined ? controls[inputKind(field, table)] : 'select',
+      control: reference === undefined ? typed : reference.complete ? 'select' : 'picker',
+      ...(reference?.search === undefined ? {} : { search: reference.search }),
       ...(field.label === undefined ? {} : { label: field.label }),
       ...(options === undefined ? {} : { options }),
       required: creating && !field.is_nullable && field.default === null,
@@ -63,9 +75,59 @@ export function tableFields(
       read: (text) => read(field, table, text),
     };
   });
+  return [...own, ...linkFields(table, references)];
 }
 
-export const tableTexts = (table: Table, record: Readonly<Record<string, unknown>>): Texts =>
-  Object.fromEntries(
+/** The relations to many, which are sent as what to add and what to remove. */
+function linkFields(table: Table, references: References): FormField[] {
+  return table.relations.flatMap(({ kind, name }) => {
+    const reference = references[name];
+    if (kind !== 'many_to_many' || reference?.many !== true) return [];
+    const before = reference.options.map(({ value }) => value);
+    const ids = (values: readonly string[]) => values.map((value) => recordIdOf(value) ?? value);
+    return [
+      {
+        name,
+        control: 'picker',
+        many: true,
+        label: reference.label ?? name,
+        options: reference.options,
+        ...(reference.search === undefined ? {} : { search: reference.search }),
+        read: (text) => {
+          const now = listIn(text);
+          const add = ids(now.filter((value) => !before.includes(value)));
+          const remove = ids(before.filter((value) => !now.includes(value)));
+          return { ok: true, value: { add, remove } };
+        },
+      } satisfies FormField,
+    ];
+  });
+}
+
+export const tableTexts = (
+  table: Table,
+  record: Readonly<Record<string, unknown>>,
+  references: References = {},
+): Texts => ({
+  ...Object.fromEntries(
     editableFields(table).map((field) => [field.name, textOf(field, table, record[field.name])]),
-  );
+  ),
+  ...Object.fromEntries(
+    linkFields(table, references).map(({ name, options = [] }) => [
+      name,
+      listText(options.map(({ value }) => value)),
+    ]),
+  ),
+});
+
+/** What to say on each field that someone else changed: what it holds now. */
+export const conflictFields = (
+  table: Table,
+  latest: Readonly<Record<string, unknown>>,
+  changed: readonly { readonly path: string }[],
+) =>
+  changed.map(({ path }) => {
+    const field = table.columns.find((column) => column.name === path);
+    const text = field === undefined ? '' : textOf(field, table, latest[path]);
+    return { path, message: text === '' ? 'is empty now' : `is now: ${text}` };
+  });

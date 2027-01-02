@@ -53,23 +53,28 @@ describe.skipIf(url === undefined)('fields of your own on sys_users', () => {
   }
   const admin = (method: string, path: string, body?: unknown) =>
     send(adminToken, method, path, body);
-  const plan = (...changes: object[]) => admin('POST', '/schema/plan', { changes });
+  const plan = (...changes: object[]) => admin('POST', '/system/schema/plan', { changes });
 
   async function change(changes: object[], confirmDataLoss = false) {
     const planned = z.object({ steps: z.array(z.unknown()) }).loose();
     const made = planned.parse((await plan(...changes)).answer);
-    const applied = await admin('POST', '/schema/apply', { plan: made, confirmDataLoss });
+    const applied = await admin('POST', '/system/schema/apply', { plan: made, confirmDataLoss });
     expect(applied.status).toBe(200);
   }
 
   async function signIn(email: string): Promise<string> {
-    const { answer } = await send('', 'POST', '/auth/sign-in', { email, password });
+    const { answer } = await send('', 'POST', '/system/auth/sign-in', { email, password });
     return z.object({ token: z.string() }).parse(answer).token;
   }
 
   const newUser = (fields?: object) =>
-    admin('POST', '/users', { email: 'ann@example.test', password, ...(fields && { fields }) });
-  const me = async () => (await send(await signIn('ann@example.test'), 'GET', '/auth/me')).answer;
+    admin('POST', '/system/users', {
+      email: 'ann@example.test',
+      password,
+      ...(fields && { fields }),
+    });
+  const me = async () =>
+    (await send(await signIn('ann@example.test'), 'GET', '/system/auth/me')).answer;
 
   it('adds a field, writes it, reads it through me and deletes it', async () => {
     await change([fullName]);
@@ -81,7 +86,7 @@ describe.skipIf(url === undefined)('fields of your own on sys_users', () => {
       is_administrator: false,
       fields: { full_name: 'Ann' },
     });
-    await admin('PATCH', '/users/1', { fields: { full_name: 'Ann Lee' } });
+    await admin('PATCH', '/system/users/1', { fields: { full_name: 'Ann Lee' } });
     await expect(me()).resolves.toMatchObject({ fields: { full_name: 'Ann Lee' } });
     await change([{ kind: 'delete_column', table: 'sys_users', column: 'full_name' }], true);
     await expect(me()).resolves.toEqual({
@@ -105,7 +110,7 @@ describe.skipIf(url === undefined)('fields of your own on sys_users', () => {
   it('never returns the password hash, and lists the field with the users', async () => {
     await change([fullName]);
     await newUser({ full_name: 'Ann' });
-    const listed = await admin('GET', '/data/sys_users');
+    const listed = await admin('GET', '/system/data/sys_users');
     expect(JSON.stringify(listed.answer)).toContain('"full_name":"Ann"');
     expect(JSON.stringify([listed.answer, await me()])).not.toContain('password');
   });
@@ -120,7 +125,9 @@ describe.skipIf(url === undefined)('fields of your own on sys_users', () => {
     await change([fullName]);
     await expect(newUser(fields)).resolves.toMatchObject({ status: 400 });
     await newUser();
-    await expect(admin('PATCH', '/users/1', { fields })).resolves.toMatchObject({ status: 400 });
+    await expect(admin('PATCH', '/system/users/1', { fields })).resolves.toMatchObject({
+      status: 400,
+    });
   });
 
   it.each([

@@ -1,8 +1,8 @@
-import type { EndpointService } from '@web-app/core';
+import type { EndpointService } from '@web-app/endpoints';
 import { Router } from 'express';
 import { callerOf } from './auth.ts';
 
-/** For the administrator. The definitions are listed through `/data/sys_endpoint*`. */
+/** For the administrator. The definitions are listed through `/system/data/sys_endpoint*`. */
 export function endpointRoutes(endpoints: EndpointService): Router {
   const router = Router();
   router.post('/endpoints', async (request, response) => {

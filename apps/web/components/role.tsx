@@ -4,6 +4,7 @@ import { useQueryClient } from '@tanstack/react-query';
 import { Button } from '@web-app/ui/components/button';
 import { DataTable, textColumn, type Row } from '@web-app/ui/components/data-table';
 import { ModelForm } from '@web-app/ui/components/model-form';
+import { Page, Section } from '@web-app/ui/components/page';
 import type { Read } from '@web-app/ui/lib/form-model';
 import { sysPermission, sysRole, sysTable } from '@web-app/validation';
 import { useAction } from '../hooks/use-action';
@@ -44,13 +45,10 @@ export function Role({ id }: { readonly id: number }) {
   const name = roles.data?.[0]?.name;
 
   return (
-    <div className="grid gap-6">
-      <h1 className="text-lg font-semibold">Role {name ?? String(id)}</h1>
-      {action.failure !== undefined && (
-        <p role="alert" className="text-sm text-destructive">
-          {action.failure}
-        </p>
-      )}
+    <Page
+      title={`Role ${name ?? String(id)}`}
+      failure={action.failure ?? permissions.error?.message}
+    >
       <DataTable
         columns={columns}
         rows={permissions.data}
@@ -66,47 +64,48 @@ export function Role({ id }: { readonly id: number }) {
           </Button>
         )}
       />
-      <h2 className="font-medium">Grant</h2>
-      <ModelForm
-        // The list of tables arrives after the first render.
-        key={names.join()}
-        title="Grant"
-        submitLabel="Grant"
-        fields={[
-          {
-            name: 'table',
-            label: 'Table',
-            control: 'select',
-            required: true,
-            options: names.map((value) => ({ value, label: value })),
-          },
-          {
-            name: 'action',
-            label: 'Action',
-            control: 'select',
-            required: true,
-            options: actions.map((value) => ({ value, label: value })),
-          },
-          {
-            name: 'fields',
-            label: 'Fields',
-            control: 'text',
-            help: 'Names separated by commas; all when empty.',
-            read: (text) => ({ ok: true, value: text.split(',').map((field) => field.trim()) }),
-          },
-          {
-            name: 'filter',
-            label: 'Filter',
-            control: 'textarea',
-            help: 'A query filter as JSON; every record when empty.',
-            read: json,
-          },
-        ]}
-        onSubmit={async ({ table, action: wanted, ...input }) => {
-          await api.roles.grant(id, String(table), String(wanted), input);
-          await cache.invalidateQueries();
-        }}
-      />
-    </div>
+      <Section title="Grant">
+        <ModelForm
+          // The list of tables arrives after the first render.
+          key={names.join()}
+          title="Grant"
+          submitLabel="Grant"
+          fields={[
+            {
+              name: 'table',
+              label: 'Table',
+              control: 'select',
+              required: true,
+              options: names.map((value) => ({ value, label: value })),
+            },
+            {
+              name: 'action',
+              label: 'Action',
+              control: 'select',
+              required: true,
+              options: actions.map((value) => ({ value, label: value })),
+            },
+            {
+              name: 'fields',
+              label: 'Fields',
+              control: 'text',
+              help: 'Names separated by commas; all when empty.',
+              read: (text) => ({ ok: true, value: text.split(',').map((field) => field.trim()) }),
+            },
+            {
+              name: 'filter',
+              label: 'Filter',
+              control: 'textarea',
+              help: 'A query filter as JSON; every record when empty.',
+              read: json,
+            },
+          ]}
+          onSubmit={async ({ table, action: wanted, ...input }) => {
+            await api.roles.grant(id, String(table), String(wanted), input);
+            await cache.invalidateQueries();
+          }}
+        />
+      </Section>
+    </Page>
   );
 }

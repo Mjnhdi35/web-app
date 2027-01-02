@@ -125,7 +125,7 @@ async function readThroughApi(databaseUrl: string): Promise<string | undefined> 
       if (child.exitCode !== null) return `the API did not start: ${stderr.trim()}`;
       let response: Response;
       try {
-        response = await fetch(`http://127.0.0.1:${String(port)}/data/sys_tables?limit=1`, {
+        response = await fetch(`http://127.0.0.1:${String(port)}/system/data/sys_tables?limit=1`, {
           headers: { authorization: `Bearer ${token}` },
           signal: AbortSignal.timeout(2000),
         });

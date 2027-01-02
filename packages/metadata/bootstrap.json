@@ -1,0 +1,2197 @@
+{
+  "sys_tables": [
+    {
+      "id": 1,
+      "name": "sys_tables",
+      "description": "Tables, the system ones included",
+      "version": 0,
+      "is_system": true
+    },
+    {
+      "id": 2,
+      "name": "sys_fields",
+      "description": "Fields of tables; the id column of a table has none",
+      "version": 0,
+      "is_system": true
+    },
+    {
+      "id": 4,
+      "name": "sys_relations",
+      "description": "Foreign keys and the names they are read by",
+      "version": 0,
+      "is_system": true
+    },
+    {
+      "id": 5,
+      "name": "sys_many_to_many",
+      "description": "Many-to-many, over the two relations of a junction table",
+      "version": 0,
+      "is_system": true
+    },
+    {
+      "id": 6,
+      "name": "sys_indexes",
+      "description": "Indexes that a flag on one field cannot say",
+      "version": 0,
+      "is_system": true
+    },
+    {
+      "id": 7,
+      "name": "sys_index_fields",
+      "description": "Fields of an index; an empty field is the id column",
+      "version": 0,
+      "is_system": true
+    },
+    {
+      "id": 8,
+      "name": "sys_checks",
+      "description": "Check constraints",
+      "version": 0,
+      "is_system": true
+    },
+    {
+      "id": 9,
+      "name": "sys_schema_changes",
+      "description": "Changes of definitions",
+      "version": 0,
+      "is_system": true
+    },
+    {
+      "id": 10,
+      "name": "sys_schema_change_steps",
+      "description": "Steps of a change",
+      "version": 0,
+      "is_system": true
+    },
+    {
+      "id": 11,
+      "name": "sys_roles",
+      "description": "Roles",
+      "version": 0,
+      "is_system": true
+    },
+    {
+      "id": 12,
+      "name": "sys_users",
+      "description": "Operators and end users",
+      "version": 0,
+      "is_system": true
+    },
+    {
+      "id": 13,
+      "name": "sys_sessions",
+      "description": "Signed-in people",
+      "version": 0,
+      "is_system": true
+    },
+    {
+      "id": 14,
+      "name": "sys_api_tokens",
+      "description": "Tokens of programs",
+      "version": 0,
+      "is_system": true
+    },
+    {
+      "id": 15,
+      "name": "sys_permissions",
+      "description": "What a role may do with a table",
+      "version": 0,
+      "is_system": true
+    },
+    {
+      "id": 16,
+      "name": "sys_permission_fields",
+      "description": "The fields of a permission that does not reach all",
+      "version": 0,
+      "is_system": true
+    },
+    {
+      "id": 17,
+      "name": "sys_endpoints",
+      "description": "Addresses defined at run time, each over one table",
+      "version": 0,
+      "is_system": true
+    },
+    {
+      "id": 18,
+      "name": "sys_endpoint_methods",
+      "description": "The methods of an endpoint and who may call them",
+      "version": 0,
+      "is_system": true
+    },
+    {
+      "id": 19,
+      "name": "sys_endpoint_fields",
+      "description": "The fields a method reaches",
+      "version": 0,
+      "is_system": true
+    },
+    {
+      "id": 20,
+      "name": "sys_endpoint_roles",
+      "description": "The roles that may call a method",
+      "version": 0,
+      "is_system": true
+    },
+    {
+      "id": 21,
+      "name": "sys_sign_in_attempts",
+      "description": "Wrong passwords, for a user and an address together",
+      "version": 0,
+      "is_system": true
+    },
+    {
+      "id": 22,
+      "name": "sys_write_keys",
+      "description": "What was created under a key, so that a repeat creates nothing",
+      "version": 0,
+      "is_system": true
+    },
+    {
+      "id": 23,
+      "name": "sys_jobs",
+      "description": "What must still be done, and what was",
+      "version": 0,
+      "is_system": true
+    },
+    {
+      "id": 24,
+      "name": "sys_meta",
+      "description": "One number, raised by every change of definitions, permissions and endpoints",
+      "version": 0,
+      "is_system": true
+    }
+  ],
+  "sys_fields": [
+    {
+      "id": 1,
+      "table_id": 1,
+      "name": "name",
+      "position": 1,
+      "type": "string",
+      "is_nullable": false,
+      "is_unique": true,
+      "is_indexed": false,
+      "is_system": true,
+      "is_hidden": false,
+      "options": {
+        "length": 63
+      }
+    },
+    {
+      "id": 2,
+      "table_id": 1,
+      "name": "description",
+      "position": 2,
+      "type": "text",
+      "is_nullable": true,
+      "is_unique": false,
+      "is_indexed": false,
+      "is_system": true,
+      "is_hidden": false,
+      "options": {}
+    },
+    {
+      "id": 3,
+      "table_id": 1,
+      "name": "version",
+      "position": 3,
+      "type": "integer",
+      "is_nullable": false,
+      "is_unique": false,
+      "is_indexed": false,
+      "is_system": true,
+      "is_hidden": false,
+      "options": {}
+    },
+    {
+      "id": 4,
+      "table_id": 1,
+      "name": "is_system",
+      "position": 4,
+      "type": "boolean",
+      "is_nullable": false,
+      "is_unique": false,
+      "is_indexed": false,
+      "is_system": true,
+      "is_hidden": false,
+      "options": {}
+    },
+    {
+      "id": 5,
+      "table_id": 2,
+      "name": "table_id",
+      "position": 1,
+      "type": "integer",
+      "is_nullable": false,
+      "is_unique": false,
+      "is_indexed": false,
+      "is_system": true,
+      "is_hidden": false,
+      "options": {}
+    },
+    {
+      "id": 6,
+      "table_id": 2,
+      "name": "name",
+      "position": 2,
+      "type": "string",
+      "is_nullable": false,
+      "is_unique": false,
+      "is_indexed": false,
+      "is_system": true,
+      "is_hidden": false,
+      "options": {
+        "length": 63
+      }
+    },
+    {
+      "id": 7,
+      "table_id": 2,
+      "name": "position",
+      "position": 3,
+      "type": "integer",
+      "is_nullable": false,
+      "is_unique": false,
+      "is_indexed": false,
+      "is_system": true,
+      "is_hidden": false,
+      "options": {}
+    },
+    {
+      "id": 8,
+      "table_id": 2,
+      "name": "type",
+      "position": 4,
+      "type": "string",
+      "is_nullable": false,
+      "is_unique": false,
+      "is_indexed": false,
+      "is_system": true,
+      "is_hidden": false,
+      "options": {
+        "length": 63
+      }
+    },
+    {
+      "id": 9,
+      "table_id": 2,
+      "name": "is_nullable",
+      "position": 5,
+      "type": "boolean",
+      "is_nullable": false,
+      "is_unique": false,
+      "is_indexed": false,
+      "is_system": true,
+      "is_hidden": false,
+      "options": {}
+    },
+    {
+      "id": 10,
+      "table_id": 2,
+      "name": "is_unique",
+      "position": 6,
+      "type": "boolean",
+      "is_nullable": false,
+      "is_unique": false,
+      "is_indexed": false,
+      "is_system": true,
+      "is_hidden": false,
+      "options": {}
+    },
+    {
+      "id": 11,
+      "table_id": 2,
+      "name": "is_indexed",
+      "position": 7,
+      "type": "boolean",
+      "is_nullable": false,
+      "is_unique": false,
+      "is_indexed": false,
+      "is_system": true,
+      "is_hidden": false,
+      "options": {}
+    },
+    {
+      "id": 12,
+      "table_id": 2,
+      "name": "is_system",
+      "position": 8,
+      "type": "boolean",
+      "is_nullable": false,
+      "is_unique": false,
+      "is_indexed": false,
+      "is_system": true,
+      "is_hidden": false,
+      "options": {}
+    },
+    {
+      "id": 13,
+      "table_id": 2,
+      "name": "is_hidden",
+      "position": 9,
+      "type": "boolean",
+      "is_nullable": false,
+      "is_unique": false,
+      "is_indexed": false,
+      "is_system": true,
+      "is_hidden": false,
+      "options": {}
+    },
+    {
+      "id": 14,
+      "table_id": 2,
+      "name": "description",
+      "position": 10,
+      "type": "text",
+      "is_nullable": true,
+      "is_unique": false,
+      "is_indexed": false,
+      "is_system": true,
+      "is_hidden": false,
+      "options": {}
+    },
+    {
+      "id": 18,
+      "table_id": 4,
+      "name": "field_id",
+      "position": 1,
+      "type": "integer",
+      "is_nullable": false,
+      "is_unique": true,
+      "is_indexed": false,
+      "is_system": true,
+      "is_hidden": false,
+      "options": {}
+    },
+    {
+      "id": 19,
+      "table_id": 4,
+      "name": "target_table_id",
+      "position": 2,
+      "type": "integer",
+      "is_nullable": false,
+      "is_unique": false,
+      "is_indexed": false,
+      "is_system": true,
+      "is_hidden": false,
+      "options": {}
+    },
+    {
+      "id": 20,
+      "table_id": 4,
+      "name": "name",
+      "position": 3,
+      "type": "string",
+      "is_nullable": true,
+      "is_unique": false,
+      "is_indexed": false,
+      "is_system": true,
+      "is_hidden": false,
+      "options": {
+        "length": 63
+      }
+    },
+    {
+      "id": 21,
+      "table_id": 4,
+      "name": "reverse_name",
+      "position": 4,
+      "type": "string",
+      "is_nullable": true,
+      "is_unique": false,
+      "is_indexed": false,
+      "is_system": true,
+      "is_hidden": false,
+      "options": {
+        "length": 63
+      }
+    },
+    {
+      "id": 22,
+      "table_id": 4,
+      "name": "on_delete",
+      "position": 5,
+      "type": "string",
+      "is_nullable": false,
+      "is_unique": false,
+      "is_indexed": false,
+      "is_system": true,
+      "is_hidden": false,
+      "options": {
+        "length": 63
+      }
+    },
+    {
+      "id": 23,
+      "table_id": 5,
+      "name": "source_relation_id",
+      "position": 1,
+      "type": "integer",
+      "is_nullable": false,
+      "is_unique": false,
+      "is_indexed": false,
+      "is_system": true,
+      "is_hidden": false,
+      "options": {}
+    },
+    {
+      "id": 24,
+      "table_id": 5,
+      "name": "target_relation_id",
+      "position": 2,
+      "type": "integer",
+      "is_nullable": false,
+      "is_unique": false,
+      "is_indexed": true,
+      "is_system": true,
+      "is_hidden": false,
+      "options": {}
+    },
+    {
+      "id": 25,
+      "table_id": 5,
+      "name": "name",
+      "position": 3,
+      "type": "string",
+      "is_nullable": false,
+      "is_unique": false,
+      "is_indexed": false,
+      "is_system": true,
+      "is_hidden": false,
+      "options": {
+        "length": 63
+      }
+    },
+    {
+      "id": 26,
+      "table_id": 6,
+      "name": "table_id",
+      "position": 1,
+      "type": "integer",
+      "is_nullable": false,
+      "is_unique": false,
+      "is_indexed": true,
+      "is_system": true,
+      "is_hidden": false,
+      "options": {}
+    },
+    {
+      "id": 27,
+      "table_id": 6,
+      "name": "is_unique",
+      "position": 2,
+      "type": "boolean",
+      "is_nullable": false,
+      "is_unique": false,
+      "is_indexed": false,
+      "is_system": true,
+      "is_hidden": false,
+      "options": {}
+    },
+    {
+      "id": 28,
+      "table_id": 7,
+      "name": "index_id",
+      "position": 1,
+      "type": "integer",
+      "is_nullable": false,
+      "is_unique": false,
+      "is_indexed": false,
+      "is_system": true,
+      "is_hidden": false,
+      "options": {}
+    },
+    {
+      "id": 29,
+      "table_id": 7,
+      "name": "field_id",
+      "position": 2,
+      "type": "integer",
+      "is_nullable": true,
+      "is_unique": false,
+      "is_indexed": true,
+      "is_system": true,
+      "is_hidden": false,
+      "options": {}
+    },
+    {
+      "id": 30,
+      "table_id": 7,
+      "name": "position",
+      "position": 3,
+      "type": "integer",
+      "is_nullable": false,
+      "is_unique": false,
+      "is_indexed": false,
+      "is_system": true,
+      "is_hidden": false,
+      "options": {}
+    },
+    {
+      "id": 31,
+      "table_id": 7,
+      "name": "descending",
+      "position": 4,
+      "type": "boolean",
+      "is_nullable": false,
+      "is_unique": false,
+      "is_indexed": false,
+      "is_system": true,
+      "is_hidden": false,
+      "options": {}
+    },
+    {
+      "id": 32,
+      "table_id": 8,
+      "name": "table_id",
+      "position": 1,
+      "type": "integer",
+      "is_nullable": false,
+      "is_unique": false,
+      "is_indexed": true,
+      "is_system": true,
+      "is_hidden": false,
+      "options": {}
+    },
+    {
+      "id": 33,
+      "table_id": 8,
+      "name": "condition",
+      "position": 2,
+      "type": "json",
+      "is_nullable": false,
+      "is_unique": false,
+      "is_indexed": false,
+      "is_system": true,
+      "is_hidden": false,
+      "options": {}
+    },
+    {
+      "id": 34,
+      "table_id": 9,
+      "name": "actor_id",
+      "position": 1,
+      "type": "integer",
+      "is_nullable": true,
+      "is_unique": false,
+      "is_indexed": true,
+      "is_system": true,
+      "is_hidden": false,
+      "options": {}
+    },
+    {
+      "id": 35,
+      "table_id": 9,
+      "name": "base_change_id",
+      "position": 2,
+      "type": "integer",
+      "is_nullable": true,
+      "is_unique": false,
+      "is_indexed": true,
+      "is_system": true,
+      "is_hidden": false,
+      "options": {}
+    },
+    {
+      "id": 36,
+      "table_id": 9,
+      "name": "request",
+      "position": 3,
+      "type": "json",
+      "is_nullable": false,
+      "is_unique": false,
+      "is_indexed": false,
+      "is_system": true,
+      "is_hidden": false,
+      "options": {}
+    },
+    {
+      "id": 37,
+      "table_id": 9,
+      "name": "status",
+      "position": 4,
+      "type": "string",
+      "is_nullable": false,
+      "is_unique": false,
+      "is_indexed": false,
+      "is_system": true,
+      "is_hidden": false,
+      "options": {
+        "length": 63
+      }
+    },
+    {
+      "id": 38,
+      "table_id": 9,
+      "name": "error",
+      "position": 5,
+      "type": "text",
+      "is_nullable": true,
+      "is_unique": false,
+      "is_indexed": false,
+      "is_system": true,
+      "is_hidden": false,
+      "options": {}
+    },
+    {
+      "id": 39,
+      "table_id": 9,
+      "name": "created_at",
+      "position": 6,
+      "type": "datetime",
+      "is_nullable": false,
+      "is_unique": false,
+      "is_indexed": false,
+      "is_system": true,
+      "is_hidden": false,
+      "options": {}
+    },
+    {
+      "id": 40,
+      "table_id": 9,
+      "name": "finished_at",
+      "position": 7,
+      "type": "datetime",
+      "is_nullable": true,
+      "is_unique": false,
+      "is_indexed": false,
+      "is_system": true,
+      "is_hidden": false,
+      "options": {}
+    },
+    {
+      "id": 41,
+      "table_id": 10,
+      "name": "change_id",
+      "position": 1,
+      "type": "integer",
+      "is_nullable": false,
+      "is_unique": false,
+      "is_indexed": false,
+      "is_system": true,
+      "is_hidden": false,
+      "options": {}
+    },
+    {
+      "id": 42,
+      "table_id": 10,
+      "name": "position",
+      "position": 2,
+      "type": "integer",
+      "is_nullable": false,
+      "is_unique": false,
+      "is_indexed": false,
+      "is_system": true,
+      "is_hidden": false,
+      "options": {}
+    },
+    {
+      "id": 43,
+      "table_id": 10,
+      "name": "operation",
+      "position": 3,
+      "type": "json",
+      "is_nullable": false,
+      "is_unique": false,
+      "is_indexed": false,
+      "is_system": true,
+      "is_hidden": false,
+      "options": {}
+    },
+    {
+      "id": 44,
+      "table_id": 10,
+      "name": "cost",
+      "position": 4,
+      "type": "string",
+      "is_nullable": false,
+      "is_unique": false,
+      "is_indexed": false,
+      "is_system": true,
+      "is_hidden": false,
+      "options": {
+        "length": 63
+      }
+    },
+    {
+      "id": 45,
+      "table_id": 10,
+      "name": "loses_data",
+      "position": 5,
+      "type": "boolean",
+      "is_nullable": false,
+      "is_unique": false,
+      "is_indexed": false,
+      "is_system": true,
+      "is_hidden": false,
+      "options": {}
+    },
+    {
+      "id": 46,
+      "table_id": 10,
+      "name": "status",
+      "position": 6,
+      "type": "string",
+      "is_nullable": false,
+      "is_unique": false,
+      "is_indexed": false,
+      "is_system": true,
+      "is_hidden": false,
+      "options": {
+        "length": 63
+      }
+    },
+    {
+      "id": 47,
+      "table_id": 10,
+      "name": "error",
+      "position": 7,
+      "type": "text",
+      "is_nullable": true,
+      "is_unique": false,
+      "is_indexed": false,
+      "is_system": true,
+      "is_hidden": false,
+      "options": {}
+    },
+    {
+      "id": 48,
+      "table_id": 11,
+      "name": "name",
+      "position": 1,
+      "type": "string",
+      "is_nullable": false,
+      "is_unique": true,
+      "is_indexed": false,
+      "is_system": true,
+      "is_hidden": false,
+      "options": {
+        "length": 63
+      }
+    },
+    {
+      "id": 49,
+      "table_id": 11,
+      "name": "description",
+      "position": 2,
+      "type": "text",
+      "is_nullable": true,
+      "is_unique": false,
+      "is_indexed": false,
+      "is_system": true,
+      "is_hidden": false,
+      "options": {}
+    },
+    {
+      "id": 50,
+      "table_id": 12,
+      "name": "email",
+      "position": 1,
+      "type": "string",
+      "is_nullable": false,
+      "is_unique": true,
+      "is_indexed": false,
+      "is_system": true,
+      "is_hidden": false,
+      "options": {
+        "length": 254
+      }
+    },
+    {
+      "id": 51,
+      "table_id": 12,
+      "name": "password_hash",
+      "position": 2,
+      "type": "string",
+      "is_nullable": false,
+      "is_unique": false,
+      "is_indexed": false,
+      "is_system": true,
+      "is_hidden": true,
+      "options": {
+        "length": 255
+      }
+    },
+    {
+      "id": 52,
+      "table_id": 12,
+      "name": "is_disabled",
+      "position": 3,
+      "type": "boolean",
+      "is_nullable": false,
+      "is_unique": false,
+      "is_indexed": false,
+      "is_system": true,
+      "is_hidden": false,
+      "options": {}
+    },
+    {
+      "id": 53,
+      "table_id": 12,
+      "name": "role_id",
+      "position": 4,
+      "type": "integer",
+      "is_nullable": true,
+      "is_unique": false,
+      "is_indexed": true,
+      "is_system": true,
+      "is_hidden": false,
+      "options": {}
+    },
+    {
+      "id": 56,
+      "table_id": 13,
+      "name": "user_id",
+      "position": 1,
+      "type": "integer",
+      "is_nullable": false,
+      "is_unique": false,
+      "is_indexed": true,
+      "is_system": true,
+      "is_hidden": false,
+      "options": {}
+    },
+    {
+      "id": 57,
+      "table_id": 13,
+      "name": "token_digest",
+      "position": 2,
+      "type": "string",
+      "is_nullable": false,
+      "is_unique": true,
+      "is_indexed": false,
+      "is_system": true,
+      "is_hidden": true,
+      "options": {
+        "length": 64
+      }
+    },
+    {
+      "id": 58,
+      "table_id": 13,
+      "name": "expires_at",
+      "position": 3,
+      "type": "datetime",
+      "is_nullable": false,
+      "is_unique": false,
+      "is_indexed": false,
+      "is_system": true,
+      "is_hidden": false,
+      "options": {}
+    },
+    {
+      "id": 59,
+      "table_id": 14,
+      "name": "user_id",
+      "position": 1,
+      "type": "integer",
+      "is_nullable": false,
+      "is_unique": false,
+      "is_indexed": true,
+      "is_system": true,
+      "is_hidden": false,
+      "options": {}
+    },
+    {
+      "id": 60,
+      "table_id": 14,
+      "name": "name",
+      "position": 2,
+      "type": "string",
+      "is_nullable": false,
+      "is_unique": false,
+      "is_indexed": false,
+      "is_system": true,
+      "is_hidden": false,
+      "options": {
+        "length": 100
+      }
+    },
+    {
+      "id": 61,
+      "table_id": 14,
+      "name": "token_digest",
+      "position": 3,
+      "type": "string",
+      "is_nullable": false,
+      "is_unique": true,
+      "is_indexed": false,
+      "is_system": true,
+      "is_hidden": true,
+      "options": {
+        "length": 64
+      }
+    },
+    {
+      "id": 62,
+      "table_id": 14,
+      "name": "expires_at",
+      "position": 4,
+      "type": "datetime",
+      "is_nullable": true,
+      "is_unique": false,
+      "is_indexed": false,
+      "is_system": true,
+      "is_hidden": false,
+      "options": {}
+    },
+    {
+      "id": 63,
+      "table_id": 15,
+      "name": "role_id",
+      "position": 1,
+      "type": "integer",
+      "is_nullable": false,
+      "is_unique": false,
+      "is_indexed": false,
+      "is_system": true,
+      "is_hidden": false,
+      "options": {}
+    },
+    {
+      "id": 64,
+      "table_id": 15,
+      "name": "table_id",
+      "position": 2,
+      "type": "integer",
+      "is_nullable": false,
+      "is_unique": false,
+      "is_indexed": true,
+      "is_system": true,
+      "is_hidden": false,
+      "options": {}
+    },
+    {
+      "id": 65,
+      "table_id": 15,
+      "name": "action",
+      "position": 3,
+      "type": "string",
+      "is_nullable": false,
+      "is_unique": false,
+      "is_indexed": false,
+      "is_system": true,
+      "is_hidden": false,
+      "options": {
+        "length": 6
+      }
+    },
+    {
+      "id": 66,
+      "table_id": 15,
+      "name": "filter",
+      "position": 4,
+      "type": "json",
+      "is_nullable": true,
+      "is_unique": false,
+      "is_indexed": false,
+      "is_system": true,
+      "is_hidden": false,
+      "options": {}
+    },
+    {
+      "id": 67,
+      "table_id": 15,
+      "name": "all_fields",
+      "position": 5,
+      "type": "boolean",
+      "is_nullable": false,
+      "is_unique": false,
+      "is_indexed": false,
+      "is_system": true,
+      "is_hidden": false,
+      "options": {}
+    },
+    {
+      "id": 68,
+      "table_id": 16,
+      "name": "permission_id",
+      "position": 1,
+      "type": "integer",
+      "is_nullable": false,
+      "is_unique": false,
+      "is_indexed": false,
+      "is_system": true,
+      "is_hidden": false,
+      "options": {}
+    },
+    {
+      "id": 69,
+      "table_id": 16,
+      "name": "field_id",
+      "position": 2,
+      "type": "integer",
+      "is_nullable": false,
+      "is_unique": false,
+      "is_indexed": true,
+      "is_system": true,
+      "is_hidden": false,
+      "options": {}
+    },
+    {
+      "id": 70,
+      "table_id": 11,
+      "name": "is_administrator",
+      "position": 3,
+      "type": "boolean",
+      "is_nullable": false,
+      "is_unique": false,
+      "is_indexed": false,
+      "is_system": true,
+      "is_hidden": false,
+      "options": {
+        "default": false
+      }
+    },
+    {
+      "id": 71,
+      "table_id": 17,
+      "name": "name",
+      "position": 1,
+      "type": "string",
+      "is_nullable": false,
+      "is_unique": true,
+      "is_indexed": false,
+      "is_system": true,
+      "is_hidden": false,
+      "options": {
+        "length": 63
+      }
+    },
+    {
+      "id": 72,
+      "table_id": 17,
+      "name": "table_id",
+      "position": 2,
+      "type": "integer",
+      "is_nullable": false,
+      "is_unique": false,
+      "is_indexed": true,
+      "is_system": true,
+      "is_hidden": false,
+      "options": {}
+    },
+    {
+      "id": 73,
+      "table_id": 17,
+      "name": "description",
+      "position": 3,
+      "type": "text",
+      "is_nullable": true,
+      "is_unique": false,
+      "is_indexed": false,
+      "is_system": true,
+      "is_hidden": false,
+      "options": {}
+    },
+    {
+      "id": 74,
+      "table_id": 18,
+      "name": "endpoint_id",
+      "position": 1,
+      "type": "integer",
+      "is_nullable": false,
+      "is_unique": false,
+      "is_indexed": false,
+      "is_system": true,
+      "is_hidden": false,
+      "options": {}
+    },
+    {
+      "id": 75,
+      "table_id": 18,
+      "name": "method",
+      "position": 2,
+      "type": "string",
+      "is_nullable": false,
+      "is_unique": false,
+      "is_indexed": false,
+      "is_system": true,
+      "is_hidden": false,
+      "options": {
+        "length": 6
+      }
+    },
+    {
+      "id": 76,
+      "table_id": 18,
+      "name": "is_public",
+      "position": 3,
+      "type": "boolean",
+      "is_nullable": false,
+      "is_unique": false,
+      "is_indexed": false,
+      "is_system": true,
+      "is_hidden": false,
+      "options": {}
+    },
+    {
+      "id": 77,
+      "table_id": 18,
+      "name": "filter",
+      "position": 4,
+      "type": "json",
+      "is_nullable": true,
+      "is_unique": false,
+      "is_indexed": false,
+      "is_system": true,
+      "is_hidden": false,
+      "options": {}
+    },
+    {
+      "id": 78,
+      "table_id": 19,
+      "name": "endpoint_method_id",
+      "position": 1,
+      "type": "integer",
+      "is_nullable": false,
+      "is_unique": false,
+      "is_indexed": false,
+      "is_system": true,
+      "is_hidden": false,
+      "options": {}
+    },
+    {
+      "id": 79,
+      "table_id": 19,
+      "name": "field_id",
+      "position": 2,
+      "type": "integer",
+      "is_nullable": false,
+      "is_unique": false,
+      "is_indexed": true,
+      "is_system": true,
+      "is_hidden": false,
+      "options": {}
+    },
+    {
+      "id": 80,
+      "table_id": 20,
+      "name": "endpoint_method_id",
+      "position": 1,
+      "type": "integer",
+      "is_nullable": false,
+      "is_unique": false,
+      "is_indexed": false,
+      "is_system": true,
+      "is_hidden": false,
+      "options": {}
+    },
+    {
+      "id": 81,
+      "table_id": 20,
+      "name": "role_id",
+      "position": 2,
+      "type": "integer",
+      "is_nullable": false,
+      "is_unique": false,
+      "is_indexed": true,
+      "is_system": true,
+      "is_hidden": false,
+      "options": {}
+    },
+    {
+      "id": 82,
+      "table_id": 2,
+      "name": "options",
+      "position": 11,
+      "type": "json",
+      "is_nullable": false,
+      "is_unique": false,
+      "is_indexed": false,
+      "is_system": true,
+      "is_hidden": false,
+      "options": {}
+    },
+    {
+      "id": 83,
+      "table_id": 1,
+      "name": "created_at",
+      "position": 5,
+      "type": "datetime",
+      "is_nullable": true,
+      "is_unique": false,
+      "is_indexed": false,
+      "is_system": true,
+      "is_hidden": false,
+      "options": {}
+    },
+    {
+      "id": 84,
+      "table_id": 1,
+      "name": "updated_at",
+      "position": 6,
+      "type": "datetime",
+      "is_nullable": true,
+      "is_unique": false,
+      "is_indexed": false,
+      "is_system": true,
+      "is_hidden": false,
+      "options": {}
+    },
+    {
+      "id": 85,
+      "table_id": 12,
+      "name": "created_at",
+      "position": 7,
+      "type": "datetime",
+      "is_nullable": true,
+      "is_unique": false,
+      "is_indexed": false,
+      "is_system": true,
+      "is_hidden": false,
+      "options": {}
+    },
+    {
+      "id": 86,
+      "table_id": 12,
+      "name": "updated_at",
+      "position": 8,
+      "type": "datetime",
+      "is_nullable": true,
+      "is_unique": false,
+      "is_indexed": false,
+      "is_system": true,
+      "is_hidden": false,
+      "options": {}
+    },
+    {
+      "id": 87,
+      "table_id": 11,
+      "name": "created_at",
+      "position": 4,
+      "type": "datetime",
+      "is_nullable": true,
+      "is_unique": false,
+      "is_indexed": false,
+      "is_system": true,
+      "is_hidden": false,
+      "options": {}
+    },
+    {
+      "id": 88,
+      "table_id": 11,
+      "name": "updated_at",
+      "position": 5,
+      "type": "datetime",
+      "is_nullable": true,
+      "is_unique": false,
+      "is_indexed": false,
+      "is_system": true,
+      "is_hidden": false,
+      "options": {}
+    },
+    {
+      "id": 89,
+      "table_id": 14,
+      "name": "created_at",
+      "position": 5,
+      "type": "datetime",
+      "is_nullable": true,
+      "is_unique": false,
+      "is_indexed": false,
+      "is_system": true,
+      "is_hidden": false,
+      "options": {}
+    },
+    {
+      "id": 90,
+      "table_id": 14,
+      "name": "updated_at",
+      "position": 6,
+      "type": "datetime",
+      "is_nullable": true,
+      "is_unique": false,
+      "is_indexed": false,
+      "is_system": true,
+      "is_hidden": false,
+      "options": {}
+    },
+    {
+      "id": 91,
+      "table_id": 17,
+      "name": "created_at",
+      "position": 4,
+      "type": "datetime",
+      "is_nullable": true,
+      "is_unique": false,
+      "is_indexed": false,
+      "is_system": true,
+      "is_hidden": false,
+      "options": {}
+    },
+    {
+      "id": 92,
+      "table_id": 17,
+      "name": "updated_at",
+      "position": 5,
+      "type": "datetime",
+      "is_nullable": true,
+      "is_unique": false,
+      "is_indexed": false,
+      "is_system": true,
+      "is_hidden": false,
+      "options": {}
+    },
+    {
+      "id": 93,
+      "table_id": 1,
+      "name": "label",
+      "position": 7,
+      "type": "string",
+      "is_nullable": true,
+      "is_unique": false,
+      "is_indexed": false,
+      "is_system": true,
+      "is_hidden": false,
+      "options": {
+        "length": 100
+      }
+    },
+    {
+      "id": 94,
+      "table_id": 1,
+      "name": "display_field_id",
+      "position": 8,
+      "type": "integer",
+      "is_nullable": true,
+      "is_unique": false,
+      "is_indexed": false,
+      "is_system": true,
+      "is_hidden": false,
+      "options": {}
+    },
+    {
+      "id": 95,
+      "table_id": 1,
+      "name": "id_type",
+      "position": 9,
+      "type": "string",
+      "is_nullable": true,
+      "is_unique": false,
+      "is_indexed": false,
+      "is_system": true,
+      "is_hidden": false,
+      "options": {
+        "length": 20
+      }
+    },
+    {
+      "id": 96,
+      "table_id": 21,
+      "name": "user_id",
+      "position": 1,
+      "type": "integer",
+      "is_nullable": false,
+      "is_unique": false,
+      "is_indexed": false,
+      "is_system": true,
+      "is_hidden": false,
+      "options": {}
+    },
+    {
+      "id": 97,
+      "table_id": 21,
+      "name": "address",
+      "position": 2,
+      "type": "string",
+      "is_nullable": false,
+      "is_unique": false,
+      "is_indexed": false,
+      "is_system": true,
+      "is_hidden": false,
+      "options": {
+        "length": 45
+      }
+    },
+    {
+      "id": 98,
+      "table_id": 21,
+      "name": "failures",
+      "position": 3,
+      "type": "integer",
+      "is_nullable": false,
+      "is_unique": false,
+      "is_indexed": false,
+      "is_system": true,
+      "is_hidden": false,
+      "options": {}
+    },
+    {
+      "id": 99,
+      "table_id": 21,
+      "name": "until",
+      "position": 4,
+      "type": "datetime",
+      "is_nullable": false,
+      "is_unique": false,
+      "is_indexed": false,
+      "is_system": true,
+      "is_hidden": false,
+      "options": {}
+    },
+    {
+      "id": 100,
+      "table_id": 22,
+      "name": "key_digest",
+      "position": 1,
+      "type": "string",
+      "is_nullable": false,
+      "is_unique": true,
+      "is_indexed": false,
+      "is_system": true,
+      "is_hidden": true,
+      "options": {
+        "length": 64
+      }
+    },
+    {
+      "id": 101,
+      "table_id": 22,
+      "name": "request_digest",
+      "position": 2,
+      "type": "string",
+      "is_nullable": false,
+      "is_unique": false,
+      "is_indexed": false,
+      "is_system": true,
+      "is_hidden": true,
+      "options": {
+        "length": 64
+      }
+    },
+    {
+      "id": 102,
+      "table_id": 22,
+      "name": "record_ids",
+      "position": 3,
+      "type": "json",
+      "is_nullable": false,
+      "is_unique": false,
+      "is_indexed": false,
+      "is_system": true,
+      "is_hidden": false,
+      "options": {}
+    },
+    {
+      "id": 103,
+      "table_id": 22,
+      "name": "created_at",
+      "position": 4,
+      "type": "datetime",
+      "is_nullable": false,
+      "is_unique": false,
+      "is_indexed": true,
+      "is_system": true,
+      "is_hidden": false,
+      "options": {}
+    },
+    {
+      "id": 104,
+      "table_id": 23,
+      "name": "kind",
+      "position": 1,
+      "type": "string",
+      "is_nullable": false,
+      "is_unique": false,
+      "is_indexed": false,
+      "is_system": true,
+      "is_hidden": false,
+      "options": {
+        "length": 63
+      }
+    },
+    {
+      "id": 105,
+      "table_id": 23,
+      "name": "input",
+      "position": 2,
+      "type": "json",
+      "is_nullable": false,
+      "is_unique": false,
+      "is_indexed": false,
+      "is_system": true,
+      "is_hidden": false,
+      "options": {}
+    },
+    {
+      "id": 106,
+      "table_id": 23,
+      "name": "state",
+      "position": 3,
+      "type": "string",
+      "is_nullable": false,
+      "is_unique": false,
+      "is_indexed": false,
+      "is_system": true,
+      "is_hidden": false,
+      "options": {
+        "length": 63
+      }
+    },
+    {
+      "id": 107,
+      "table_id": 23,
+      "name": "attempts",
+      "position": 4,
+      "type": "integer",
+      "is_nullable": false,
+      "is_unique": false,
+      "is_indexed": false,
+      "is_system": true,
+      "is_hidden": false,
+      "options": {}
+    },
+    {
+      "id": 108,
+      "table_id": 23,
+      "name": "due_at",
+      "position": 5,
+      "type": "datetime",
+      "is_nullable": true,
+      "is_unique": false,
+      "is_indexed": true,
+      "is_system": true,
+      "is_hidden": false,
+      "options": {}
+    },
+    {
+      "id": 109,
+      "table_id": 23,
+      "name": "once_key",
+      "position": 6,
+      "type": "string",
+      "is_nullable": true,
+      "is_unique": true,
+      "is_indexed": false,
+      "is_system": true,
+      "is_hidden": false,
+      "options": {
+        "length": 200
+      }
+    },
+    {
+      "id": 110,
+      "table_id": 23,
+      "name": "last_error",
+      "position": 7,
+      "type": "text",
+      "is_nullable": true,
+      "is_unique": false,
+      "is_indexed": false,
+      "is_system": true,
+      "is_hidden": false,
+      "options": {}
+    },
+    {
+      "id": 111,
+      "table_id": 23,
+      "name": "created_at",
+      "position": 8,
+      "type": "datetime",
+      "is_nullable": false,
+      "is_unique": false,
+      "is_indexed": false,
+      "is_system": true,
+      "is_hidden": false,
+      "options": {}
+    },
+    {
+      "id": 112,
+      "table_id": 23,
+      "name": "ended_at",
+      "position": 9,
+      "type": "datetime",
+      "is_nullable": true,
+      "is_unique": false,
+      "is_indexed": true,
+      "is_system": true,
+      "is_hidden": false,
+      "options": {}
+    },
+    {
+      "id": 113,
+      "table_id": 24,
+      "name": "revision",
+      "position": 1,
+      "type": "integer",
+      "is_nullable": false,
+      "is_unique": false,
+      "is_indexed": false,
+      "is_system": true,
+      "is_hidden": false,
+      "options": {}
+    }
+  ],
+  "sys_relations": [
+    {
+      "id": 1,
+      "field_id": 5,
+      "target_table_id": 1,
+      "on_delete": "cascade"
+    },
+    {
+      "id": 3,
+      "field_id": 18,
+      "target_table_id": 2,
+      "on_delete": "cascade"
+    },
+    {
+      "id": 4,
+      "field_id": 19,
+      "target_table_id": 1,
+      "on_delete": "no_action"
+    },
+    {
+      "id": 5,
+      "field_id": 23,
+      "target_table_id": 4,
+      "on_delete": "cascade"
+    },
+    {
+      "id": 6,
+      "field_id": 24,
+      "target_table_id": 4,
+      "on_delete": "cascade"
+    },
+    {
+      "id": 7,
+      "field_id": 26,
+      "target_table_id": 1,
+      "on_delete": "cascade"
+    },
+    {
+      "id": 8,
+      "field_id": 28,
+      "target_table_id": 6,
+      "on_delete": "cascade"
+    },
+    {
+      "id": 9,
+      "field_id": 29,
+      "target_table_id": 2,
+      "on_delete": "no_action"
+    },
+    {
+      "id": 10,
+      "field_id": 32,
+      "target_table_id": 1,
+      "on_delete": "cascade"
+    },
+    {
+      "id": 11,
+      "field_id": 41,
+      "target_table_id": 9,
+      "on_delete": "cascade"
+    },
+    {
+      "id": 12,
+      "field_id": 53,
+      "target_table_id": 11,
+      "on_delete": "set_null"
+    },
+    {
+      "id": 13,
+      "field_id": 56,
+      "target_table_id": 12,
+      "on_delete": "cascade"
+    },
+    {
+      "id": 14,
+      "field_id": 59,
+      "target_table_id": 12,
+      "on_delete": "cascade"
+    },
+    {
+      "id": 15,
+      "field_id": 63,
+      "target_table_id": 11,
+      "on_delete": "cascade"
+    },
+    {
+      "id": 16,
+      "field_id": 64,
+      "target_table_id": 1,
+      "on_delete": "cascade"
+    },
+    {
+      "id": 17,
+      "field_id": 68,
+      "target_table_id": 15,
+      "on_delete": "cascade"
+    },
+    {
+      "id": 18,
+      "field_id": 69,
+      "target_table_id": 2,
+      "on_delete": "cascade"
+    },
+    {
+      "id": 19,
+      "field_id": 72,
+      "target_table_id": 1,
+      "on_delete": "cascade"
+    },
+    {
+      "id": 20,
+      "field_id": 74,
+      "target_table_id": 17,
+      "on_delete": "cascade"
+    },
+    {
+      "id": 21,
+      "field_id": 78,
+      "target_table_id": 18,
+      "on_delete": "cascade"
+    },
+    {
+      "id": 22,
+      "field_id": 79,
+      "target_table_id": 2,
+      "on_delete": "cascade"
+    },
+    {
+      "id": 23,
+      "field_id": 80,
+      "target_table_id": 18,
+      "on_delete": "cascade"
+    },
+    {
+      "id": 24,
+      "field_id": 81,
+      "target_table_id": 11,
+      "on_delete": "cascade"
+    },
+    {
+      "id": 25,
+      "field_id": 34,
+      "target_table_id": 12,
+      "on_delete": "set_null"
+    },
+    {
+      "id": 26,
+      "field_id": 35,
+      "target_table_id": 9,
+      "on_delete": "no_action"
+    },
+    {
+      "id": 27,
+      "field_id": 96,
+      "target_table_id": 12,
+      "on_delete": "cascade"
+    }
+  ],
+  "sys_many_to_many": [],
+  "sys_indexes": [
+    {
+      "id": 1,
+      "table_id": 2,
+      "is_unique": true
+    },
+    {
+      "id": 2,
+      "table_id": 2,
+      "is_unique": true
+    },
+    {
+      "id": 4,
+      "table_id": 4,
+      "is_unique": true
+    },
+    {
+      "id": 5,
+      "table_id": 5,
+      "is_unique": true
+    },
+    {
+      "id": 6,
+      "table_id": 7,
+      "is_unique": true
+    },
+    {
+      "id": 7,
+      "table_id": 7,
+      "is_unique": true
+    },
+    {
+      "id": 8,
+      "table_id": 10,
+      "is_unique": true
+    },
+    {
+      "id": 9,
+      "table_id": 15,
+      "is_unique": true
+    },
+    {
+      "id": 10,
+      "table_id": 16,
+      "is_unique": true
+    },
+    {
+      "id": 11,
+      "table_id": 18,
+      "is_unique": true
+    },
+    {
+      "id": 12,
+      "table_id": 19,
+      "is_unique": true
+    },
+    {
+      "id": 13,
+      "table_id": 20,
+      "is_unique": true
+    },
+    {
+      "id": 14,
+      "table_id": 9,
+      "is_unique": false
+    },
+    {
+      "id": 15,
+      "table_id": 21,
+      "is_unique": true
+    }
+  ],
+  "sys_index_fields": [
+    {
+      "id": 1,
+      "index_id": 1,
+      "field_id": 5,
+      "position": 1,
+      "descending": false
+    },
+    {
+      "id": 2,
+      "index_id": 1,
+      "field_id": 6,
+      "position": 2,
+      "descending": false
+    },
+    {
+      "id": 3,
+      "index_id": 2,
+      "field_id": 5,
+      "position": 1,
+      "descending": false
+    },
+    {
+      "id": 4,
+      "index_id": 2,
+      "field_id": 7,
+      "position": 2,
+      "descending": false
+    },
+    {
+      "id": 7,
+      "index_id": 4,
+      "field_id": 19,
+      "position": 1,
+      "descending": false
+    },
+    {
+      "id": 8,
+      "index_id": 4,
+      "field_id": 21,
+      "position": 2,
+      "descending": false
+    },
+    {
+      "id": 9,
+      "index_id": 5,
+      "field_id": 23,
+      "position": 1,
+      "descending": false
+    },
+    {
+      "id": 10,
+      "index_id": 5,
+      "field_id": 24,
+      "position": 2,
+      "descending": false
+    },
+    {
+      "id": 11,
+      "index_id": 6,
+      "field_id": 28,
+      "position": 1,
+      "descending": false
+    },
+    {
+      "id": 12,
+      "index_id": 6,
+      "field_id": 30,
+      "position": 2,
+      "descending": false
+    },
+    {
+      "id": 13,
+      "index_id": 7,
+      "field_id": 28,
+      "position": 1,
+      "descending": false
+    },
+    {
+      "id": 14,
+      "index_id": 7,
+      "field_id": 29,
+      "position": 2,
+      "descending": false
+    },
+    {
+      "id": 15,
+      "index_id": 8,
+      "field_id": 41,
+      "position": 1,
+      "descending": false
+    },
+    {
+      "id": 16,
+      "index_id": 8,
+      "field_id": 42,
+      "position": 2,
+      "descending": false
+    },
+    {
+      "id": 17,
+      "index_id": 9,
+      "field_id": 63,
+      "position": 1,
+      "descending": false
+    },
+    {
+      "id": 18,
+      "index_id": 9,
+      "field_id": 64,
+      "position": 2,
+      "descending": false
+    },
+    {
+      "id": 19,
+      "index_id": 9,
+      "field_id": 65,
+      "position": 3,
+      "descending": false
+    },
+    {
+      "id": 20,
+      "index_id": 10,
+      "field_id": 68,
+      "position": 1,
+      "descending": false
+    },
+    {
+      "id": 21,
+      "index_id": 10,
+      "field_id": 69,
+      "position": 2,
+      "descending": false
+    },
+    {
+      "id": 22,
+      "index_id": 11,
+      "field_id": 74,
+      "position": 1,
+      "descending": false
+    },
+    {
+      "id": 23,
+      "index_id": 11,
+      "field_id": 75,
+      "position": 2,
+      "descending": false
+    },
+    {
+      "id": 24,
+      "index_id": 12,
+      "field_id": 78,
+      "position": 1,
+      "descending": false
+    },
+    {
+      "id": 25,
+      "index_id": 12,
+      "field_id": 79,
+      "position": 2,
+      "descending": false
+    },
+    {
+      "id": 26,
+      "index_id": 13,
+      "field_id": 80,
+      "position": 1,
+      "descending": false
+    },
+    {
+      "id": 27,
+      "index_id": 13,
+      "field_id": 81,
+      "position": 2,
+      "descending": false
+    },
+    {
+      "id": 28,
+      "index_id": 14,
+      "field_id": 37,
+      "position": 1,
+      "descending": false
+    },
+    {
+      "id": 29,
+      "index_id": 14,
+      "position": 2,
+      "descending": false
+    },
+    {
+      "id": 30,
+      "index_id": 15,
+      "field_id": 96,
+      "position": 1,
+      "descending": false
+    },
+    {
+      "id": 31,
+      "index_id": 15,
+      "field_id": 97,
+      "position": 2,
+      "descending": false
+    }
+  ],
+  "sys_checks": [
+    {
+      "id": 1,
+      "table_id": 2,
+      "condition": {
+        "column_id": 8,
+        "op": "in",
+        "value": [
+          "integer",
+          "bigint",
+          "decimal",
+          "float",
+          "string",
+          "text",
+          "boolean",
+          "date",
+          "datetime",
+          "time",
+          "uuid",
+          "json"
+        ]
+      }
+    },
+    {
+      "id": 2,
+      "table_id": 2,
+      "condition": {
+        "column_id": 7,
+        "op": "gte",
+        "value": 1
+      }
+    },
+    {
+      "id": 4,
+      "table_id": 4,
+      "condition": {
+        "column_id": 22,
+        "op": "in",
+        "value": ["cascade", "restrict", "set_null", "no_action"]
+      }
+    },
+    {
+      "id": 5,
+      "table_id": 7,
+      "condition": {
+        "column_id": 30,
+        "op": "gte",
+        "value": 1
+      }
+    },
+    {
+      "id": 6,
+      "table_id": 9,
+      "condition": {
+        "column_id": 37,
+        "op": "in",
+        "value": ["planned", "applying", "applied", "failed"]
+      }
+    },
+    {
+      "id": 7,
+      "table_id": 10,
+      "condition": {
+        "column_id": 46,
+        "op": "in",
+        "value": ["planned", "applying", "applied", "failed"]
+      }
+    },
+    {
+      "id": 8,
+      "table_id": 10,
+      "condition": {
+        "column_id": 44,
+        "op": "in",
+        "value": ["instant", "scan", "rewrite"]
+      }
+    },
+    {
+      "id": 9,
+      "table_id": 10,
+      "condition": {
+        "column_id": 42,
+        "op": "gte",
+        "value": 1
+      }
+    },
+    {
+      "id": 10,
+      "table_id": 15,
+      "condition": {
+        "column_id": 65,
+        "op": "in",
+        "value": ["read", "create", "update", "delete"]
+      }
+    },
+    {
+      "id": 11,
+      "table_id": 18,
+      "condition": {
+        "column_id": 75,
+        "op": "in",
+        "value": ["get", "post", "patch", "delete"]
+      }
+    },
+    {
+      "id": 12,
+      "table_id": 23,
+      "condition": {
+        "column_id": 106,
+        "op": "in",
+        "value": ["waiting", "running", "done", "failed"]
+      }
+    }
+  ],
+  "sys_schema_changes": [],
+  "sys_schema_change_steps": [],
+  "sys_roles": [],
+  "sys_users": [],
+  "sys_sessions": [],
+  "sys_api_tokens": [],
+  "sys_permissions": [],
+  "sys_permission_fields": [],
+  "sys_endpoints": [],
+  "sys_endpoint_methods": [],
+  "sys_endpoint_fields": [],
+  "sys_endpoint_roles": [],
+  "sys_sign_in_attempts": [],
+  "sys_write_keys": [],
+  "sys_jobs": [],
+  "sys_meta": [
+    {
+      "id": 1,
+      "revision": 1
+    }
+  ]
+}

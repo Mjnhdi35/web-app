@@ -1,6 +1,11 @@
 import type { Knex } from 'knex';
+import { addJobs } from './add-jobs.ts';
 import { addRecordTimes } from './add-record-times.ts';
+import { addRevision } from './add-revision.ts';
+import { addSignInAttempts } from './add-sign-in-attempts.ts';
+import { addTableIdType } from './add-table-id-type.ts';
 import { addTableLabels } from './add-table-labels.ts';
+import { addWriteKeys } from './add-write-keys.ts';
 import { createBaseline } from './baseline.ts';
 import { mergeFieldOptions } from './merge-field-options.ts';
 import { relateSchemaChanges } from './relate-schema-changes.ts';
@@ -27,6 +32,11 @@ export const migrations: readonly Migration[] = [
   { name: '006-schema-change-relations', up: relateSchemaChanges },
   { name: '007-record-times', up: addRecordTimes },
   { name: '008-table-labels', up: addTableLabels },
+  { name: '009-table-id-type', up: addTableIdType },
+  { name: '010-sign-in-attempts', up: addSignInAttempts },
+  { name: '011-write-keys', up: addWriteKeys },
+  { name: '012-jobs', up: addJobs },
+  { name: '013-revision', up: addRevision },
 ];
 
 const HISTORY = 'sys_migrations';

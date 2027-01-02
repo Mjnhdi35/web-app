@@ -3,6 +3,7 @@
  * stays the model the database is made from; a test there holds the two equal. A column that
  * may be empty is also accepted when left out, as the records of that file are written.
  */
+import { meanings } from './column-meanings.ts';
 import * as z from 'zod';
 import { autoValues, columnTypes, formats, widgets } from './field-values.ts';
 
@@ -27,8 +28,11 @@ export const fieldOptions = z.strictObject({
   label: z.string().optional(),
   widget: z.enum(widgets).optional(),
   auto: z.enum(autoValues).optional(),
+  meaning: z.enum(meanings).optional(),
 });
 
+/** What identifies a record: a number the database counts up, or a UUID anyone can make. */
+export const idTypes = ['integer', 'uuid'] as const;
 export const onDeleteActions = ['cascade', 'restrict', 'set_null', 'no_action'] as const;
 export const changeStatuses = ['planned', 'applying', 'applied', 'failed'] as const;
 export const stepCosts = ['instant', 'scan', 'rewrite'] as const;
@@ -46,6 +50,8 @@ const tableRecord = z.object({
   updated_at: time.nullish(),
   label: text.nullish(),
   display_field_id: id.nullish(),
+  // Empty for the system tables and for tables older than the choice: a number.
+  id_type: z.enum(idTypes).nullish(),
 });
 
 export const sysTable = tableRecord.loose();
@@ -133,13 +139,44 @@ export const sysUser = z.looseObject({
   password_hash: text,
   is_disabled: z.boolean(),
   role_id: id.nullish(),
-  failed_sign_ins: z.int(),
-  locked_until: time.nullish(),
   created_at: time.nullish(),
   updated_at: time.nullish(),
 });
 
 export const sysSession = z.object({ id, user_id: id, token_digest: text, expires_at: time });
+
+export const sysSignInAttempt = z.object({
+  id,
+  user_id: id,
+  address: text,
+  failures: z.int(),
+  until: time,
+});
+
+export const sysWriteKey = z.object({
+  id,
+  key_digest: text,
+  request_digest: text,
+  record_ids: z.array(z.union([z.int(), z.string()])),
+  created_at: time,
+});
+
+export const jobStates = ['waiting', 'running', 'done', 'failed'] as const;
+
+export const sysJob = z.object({
+  id,
+  kind: text,
+  input: json,
+  state: z.enum(jobStates),
+  attempts: z.int(),
+  due_at: time.nullish(),
+  once_key: text.nullish(),
+  last_error: text.nullish(),
+  created_at: time,
+  ended_at: time.nullish(),
+});
+
+export const sysMeta = z.object({ id, revision: z.int() });
 
 export const sysApiToken = z.object({
   id,
@@ -203,6 +240,10 @@ export const systemRecords = {
   sys_endpoint_methods: sysEndpointMethod,
   sys_endpoint_fields: sysEndpointField,
   sys_endpoint_roles: sysEndpointRole,
+  sys_sign_in_attempts: sysSignInAttempt,
+  sys_write_keys: sysWriteKey,
+  sys_jobs: sysJob,
+  sys_meta: sysMeta,
 } as const;
 
 // The columns every database has, without those a developer added.
@@ -218,6 +259,7 @@ export type SysSchemaChangeStep = z.output<typeof sysSchemaChangeStep>;
 export type SysRole = z.output<typeof sysRole>;
 export type SysUser = z.output<typeof sysUser>;
 export type SysSession = z.output<typeof sysSession>;
+export type SysSignInAttempt = z.output<typeof sysSignInAttempt>;
 export type SysApiToken = z.output<typeof sysApiToken>;
 export type SysPermission = z.output<typeof sysPermission>;
 export type SysPermissionField = z.output<typeof sysPermissionField>;

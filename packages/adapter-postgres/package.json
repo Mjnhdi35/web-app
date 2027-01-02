@@ -16,18 +16,20 @@
   "scripts": {
     "typecheck": "tsc -p tsconfig.json",
     "clean": "node ../../scripts/clean-dist.ts",
-    "build": "pnpm run clean && tsc -p tsconfig.build.json",
-    "lint": "eslint . --max-warnings 0"
+    "build": "pnpm run clean && tsc -p tsconfig.build.json"
   },
   "dependencies": {
-    "@web-app/core": "workspace:*",
+    "@web-app/database": "workspace:*",
+    "@web-app/metadata": "workspace:*",
+    "@web-app/model": "workspace:*",
     "knex": "^3.3.0",
     "pg": "^8.23.1"
   },
   "devDependencies": {
-    "@web-app/eslint-config": "workspace:*",
+    "@web-app/access": "workspace:*",
+    "@web-app/records": "workspace:*",
+    "@web-app/schema-change": "workspace:*",
     "@web-app/tsconfig": "workspace:*",
-    "eslint": "catalog:",
     "typescript": "catalog:"
   }
 }

@@ -6,7 +6,8 @@ export const metadata: Metadata = { title: 'Admin' };
 
 export default function RootLayout({ children }: { readonly children: ReactNode }) {
   return (
-    <html lang="en">
+    // The admin marks it with the chosen look before React arrives.
+    <html lang="en" suppressHydrationWarning>
       <body>{children}</body>
     </html>
   );

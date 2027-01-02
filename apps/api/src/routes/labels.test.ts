@@ -32,14 +32,14 @@ describe.skipIf(url === undefined)('labels, display columns and record times', (
   }
 
   async function change(changes: unknown[], confirmDataLoss = false) {
-    const plan = await call('POST', '/schema/plan', { changes });
+    const plan = await call('POST', '/system/schema/plan', { changes });
     if (plan.status !== 200) return plan;
-    return call('POST', '/schema/apply', { plan: plan.answer, confirmDataLoss });
+    return call('POST', '/system/schema/apply', { plan: plan.answer, confirmDataLoss });
   }
 
   const describeTable = (values: object) =>
     change([{ kind: 'describe', table: 'category', ...values }]);
-  const table = async () => (await call('GET', '/schema/tables/category')).answer;
+  const table = async () => (await call('GET', '/system/schema/tables/category')).answer;
 
   beforeEach(async () => {
     const sandbox = await createSandbox(url ?? '');
@@ -97,7 +97,7 @@ describe.skipIf(url === undefined)('labels, display columns and record times', (
   });
 
   const recordOf = async (name: string, field: string, value: string) => {
-    const found = await call('POST', `/data/${name}/query`, {
+    const found = await call('POST', `/system/data/${name}/query`, {
       filter: { column: field, op: 'eq', value },
     });
     return times.parse(rows.parse(found.answer).data[0]);
@@ -106,11 +106,11 @@ describe.skipIf(url === undefined)('labels, display columns and record times', (
   it('moves only updated_at of a role when its permissions change', async () => {
     const made = z
       .object({ id: z.int() })
-      .parse((await call('POST', '/roles', { name: 'member' })).answer);
+      .parse((await call('POST', '/system/roles', { name: 'member' })).answer);
     const before = await recordOf('sys_roles', 'name', 'member');
     expect(before.updated_at).toBe(before.created_at);
 
-    await call('PUT', `/roles/${String(made.id)}/permissions/category/read`, {});
+    await call('PUT', `/system/roles/${String(made.id)}/permissions/category/read`, {});
 
     const after = await recordOf('sys_roles', 'name', 'member');
     expect(after.created_at).toBe(before.created_at);
@@ -119,11 +119,11 @@ describe.skipIf(url === undefined)('labels, display columns and record times', (
 
   it('moves neither time of a user for a sign-in, failed or not', async () => {
     const email = 'ann@example.test';
-    await call('POST', '/users', { email, password: 'correct horse battery' });
+    await call('POST', '/system/users', { email, password: 'correct horse battery' });
     const before = await recordOf('sys_users', 'email', email);
 
-    await call('POST', '/auth/sign-in', { email, password: 'not the password' });
-    await call('POST', '/auth/sign-in', { email, password: 'correct horse battery' });
+    await call('POST', '/system/auth/sign-in', { email, password: 'not the password' });
+    await call('POST', '/system/auth/sign-in', { email, password: 'correct horse battery' });
 
     await expect(recordOf('sys_users', 'email', email)).resolves.toEqual(before);
   });

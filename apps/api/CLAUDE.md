@@ -6,7 +6,7 @@
 
 `lint` checks this app alone.
 
-TypeScript and ESLint rules come from `tooling/`; change them there, not here.
+TypeScript and ESLint rules come from `tooling/typescript` and the root `eslint.config.js`; change them there, not here.
 
 ## Layout
 

@@ -1,38 +1,27 @@
 'use client';
 
-import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import type { Field, Table as Definition } from '@web-app/sdk';
+import type { Table as Definition } from '@web-app/sdk';
 import { Button } from '@web-app/ui/components/button';
 import { DataTable } from '@web-app/ui/components/data-table';
-import { Input } from '@web-app/ui/components/input';
-import { Select } from '@web-app/ui/components/select';
+import { Page } from '@web-app/ui/components/page';
 import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
-import { useMemo, useState, type SyntheticEvent } from 'react';
-import { useReferences } from '../hooks/use-references';
-import { api } from '../lib/client';
-import { editableFields, readInput } from '../lib/fields';
+import { useMemo, useState } from 'react';
+import { useRecords } from '../hooks/use-records';
+import { useHiddenColumns } from '../hooks/use-hidden-columns';
+import { useNames } from '../hooks/use-references';
+import { editableFields } from '../lib/fields';
+import { recordIdOf } from '../lib/record-id';
 import { textOf } from '../lib/table-form';
+import { FieldValue } from './field-value';
+import { RecordFilter, type Filter } from './record-filter';
+import { TableTabs } from './table-tabs';
 
 const PAGE = 20;
-const operators = {
-  eq: 'is',
-  ne: 'is not',
-  contains: 'contains',
-  gt: 'greater than',
-  lt: 'less than',
-} as const;
-
-interface Filter {
-  readonly column: string;
-  readonly op: string;
-  readonly value: unknown;
-}
 
 export function Records({ definition }: { readonly definition: Definition }) {
   const router = useRouter();
   const search = useSearchParams();
-  const cache = useQueryClient();
   // Page and order are in the address; a filter value is not, because addresses are logged.
   const page = Math.max(1, Number(search.get('page')) || 1);
   const sort = search.get('sort') ?? 'id';
@@ -44,8 +33,8 @@ export function Records({ definition }: { readonly definition: Definition }) {
     () => definition.columns.filter((field) => field.is_hidden !== true),
     [definition],
   );
-  const path = `/content/${encodeURIComponent(definition.name)}`;
-  const { references, failure: unnamed } = useReferences(definition);
+  const path = `/admin/content/${encodeURIComponent(definition.name)}`;
+  const { hidden, toggle } = useHiddenColumns(definition.name);
 
   const show = (next: { page: number; sort: string; descending: boolean }) => {
     const query = new URLSearchParams({ page: String(next.page), sort: next.sort });
@@ -53,105 +42,54 @@ export function Records({ definition }: { readonly definition: Definition }) {
     router.replace(`${path}?${query.toString()}`);
   };
 
-  const found = useQuery({
-    queryKey: ['records', definition.name, page, sort, descending, filter],
-    queryFn: () =>
-      api.records.query(definition.name, {
-        sort: [{ field: sort, descending }],
-        limit: PAGE,
-        offset: (page - 1) * PAGE,
-        total: true,
-        ...(filter === undefined ? {} : { filter }),
-      }),
-    placeholderData: keepPreviousData,
-  });
+  const view = { page, pageSize: PAGE, sort, descending, filter };
+  const { found, remove } = useRecords(definition.name, view, setProblem);
 
-  const remove = useMutation({
-    mutationFn: (id: number) => api.records.remove(definition.name, { ids: [id] }),
-    onSuccess: () => cache.invalidateQueries({ queryKey: ['records', definition.name] }),
-    onError: (error) => {
-      setProblem(error.message);
-    },
-  });
-
+  const rows = found.data?.data;
+  const { nameOf, failure: unnamed } = useNames(definition, rows ?? []);
   const columns = useMemo(
     () =>
-      fields.map((field) => ({
-        id: field.name,
-        ...(field.label === undefined ? {} : { header: field.label }),
-        cell: (row: Readonly<Record<string, unknown>>) => {
-          const value = row[field.name];
-          const named = references[field.name]?.options.find((o) => o.value === String(value));
-          return named?.label ?? textOf(field, definition, value);
-        },
-      })),
-    [definition, fields, references],
+      fields
+        .filter((field) => !hidden.includes(field.name))
+        .map((field) => ({
+          id: field.name,
+          ...(field.label === undefined ? {} : { header: field.label }),
+          cell: (row: Readonly<Record<string, unknown>>) => {
+            const value = row[field.name];
+            const named = value === null ? undefined : nameOf(field.name, value);
+            return named ?? <FieldValue field={field} text={textOf(field, definition, value)} />;
+          },
+        })),
+    [definition, fields, hidden, nameOf],
   );
 
-  function applyFilter(event: SyntheticEvent<HTMLFormElement>) {
-    event.preventDefault();
-    const given = new FormData(event.currentTarget);
-    const text = (name: string) => {
-      const value = given.get(name);
-      return typeof value === 'string' ? value : '';
-    };
-    const field = fields.find((f) => f.name === text('field'));
-    const value = text('value');
-    if (field === undefined || value === '') {
-      setFilter(undefined);
-    } else {
-      const op = text('op');
-      const read = op === 'contains' ? { ok: true as const, value } : readInput(field, value);
-      if (!read.ok) {
-        setProblem(`${field.name}: ${read.message}`);
-        return;
-      }
-      setFilter({ column: field.name, op, value: read.value });
-    }
-    setProblem(undefined);
-    show({ page: 1, sort, descending });
-  }
-
-  const total = found.data?.total ?? 0;
-  const pages = Math.max(1, Math.ceil(total / PAGE));
   const failure = problem ?? found.error?.message ?? unnamed;
 
   return (
-    <div className="grid gap-4">
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <h1 className="text-lg font-semibold">{definition.label ?? definition.name}</h1>
+    <Page
+      title={definition.label ?? definition.name}
+      intro={definition.description}
+      failure={failure}
+      tabs={<TableTabs table={definition.name} current="content" />}
+      actions={
         <Button render={<Link href={`${path}/new`} />} nativeButton={false}>
           New record
         </Button>
-      </div>
-      <form className="flex flex-wrap gap-2" onSubmit={applyFilter}>
-        <Select name="field" aria-label="Filter field">
-          {fields.map((field: Field) => (
-            <option key={field.name} value={field.name}>
-              {field.label ?? field.name}
-            </option>
-          ))}
-        </Select>
-        <Select name="op" aria-label="Filter operator">
-          {Object.entries(operators).map(([op, label]) => (
-            <option key={op} value={op}>
-              {label}
-            </option>
-          ))}
-        </Select>
-        <Input name="value" aria-label="Filter value" className="w-48" />
-        <Button type="submit" variant="outline">
-          Filter
-        </Button>
-      </form>
-      {failure !== undefined && (
-        <p role="alert" className="text-sm text-destructive">
-          {failure}
-        </p>
-      )}
+      }
+    >
+      <RecordFilter
+        fields={fields}
+        onProblem={setProblem}
+        onFilter={(next) => {
+          setFilter(next);
+          setProblem(undefined);
+          show({ page: 1, sort, descending });
+        }}
+      />
+      <ShownColumns fields={fields} hidden={hidden} onToggle={toggle} />
       <DataTable
         columns={columns}
-        rows={found.data?.data}
+        rows={rows}
         sort={{
           column: sort,
           descending,
@@ -160,55 +98,130 @@ export function Records({ definition }: { readonly definition: Definition }) {
           },
         }}
         actions={(row) => {
-          const id = Number(row['id']);
+          const id = recordIdOf(String(row['id']));
+          if (id === undefined) return null;
           return (
-            <>
-              <Button
-                variant="ghost"
-                render={<Link href={`${path}/${String(id)}`} />}
-                nativeButton={false}
-              >
-                Edit
-              </Button>
-              <Button
-                variant="ghost"
-                disabled={remove.isPending}
-                onClick={() => {
-                  if (window.confirm(`Delete record ${String(id)}?`)) remove.mutate(id);
-                }}
-              >
-                Delete
-              </Button>
-            </>
+            <RowActions
+              id={id}
+              path={path}
+              disabled={remove.isPending}
+              onDelete={() => {
+                remove.mutate(id);
+              }}
+            />
           );
         }}
       />
       <div className="flex flex-wrap items-center gap-3 text-sm">
-        <span>
-          {found.isPending
-            ? 'Loading'
-            : `${String(total)} records, page ${String(page)} of ${String(pages)}`}
-        </span>
-        <Button
-          variant="outline"
-          disabled={page <= 1}
-          onClick={() => {
-            show({ page: page - 1, sort, descending });
+        <Pager
+          page={page}
+          total={found.isPending ? undefined : (found.data?.total ?? 0)}
+          onPage={(next) => {
+            show({ page: next, sort, descending });
           }}
-        >
-          Previous
-        </Button>
-        <Button
-          variant="outline"
-          disabled={page >= pages}
-          onClick={() => {
-            show({ page: page + 1, sort, descending });
-          }}
-        >
-          Next
-        </Button>
+        />
         {editableFields(definition).length === 0 && <span>This table has no fields yet.</span>}
       </div>
-    </div>
+    </Page>
+  );
+}
+
+function ShownColumns({
+  fields,
+  hidden,
+  onToggle,
+}: {
+  readonly fields: Definition['columns'];
+  readonly hidden: readonly string[];
+  readonly onToggle: (column: string) => void;
+}) {
+  return (
+    <details className="text-sm">
+      <summary className="cursor-pointer text-muted-foreground">Columns</summary>
+      <div className="flex flex-wrap gap-x-4 gap-y-2 pt-2">
+        {fields.map(({ name, label }) => (
+          <label key={name} className="flex items-center gap-2">
+            <input
+              type="checkbox"
+              className="size-4 accent-primary"
+              checked={!hidden.includes(name)}
+              onChange={() => {
+                onToggle(name);
+              }}
+            />
+            {label ?? name}
+          </label>
+        ))}
+      </div>
+    </details>
+  );
+}
+
+function Pager({
+  page,
+  total,
+  onPage,
+}: {
+  readonly page: number;
+  /** Missing while the first page loads. */
+  readonly total: number | undefined;
+  readonly onPage: (page: number) => void;
+}) {
+  const pages = Math.max(1, Math.ceil((total ?? 0) / PAGE));
+  return (
+    <>
+      <span>
+        {total === undefined
+          ? 'Loading'
+          : `${String(total)} records, page ${String(page)} of ${String(pages)}`}
+      </span>
+      <Button
+        variant="outline"
+        disabled={page <= 1}
+        onClick={() => {
+          onPage(page - 1);
+        }}
+      >
+        Previous
+      </Button>
+      <Button
+        variant="outline"
+        disabled={page >= pages}
+        onClick={() => {
+          onPage(page + 1);
+        }}
+      >
+        Next
+      </Button>
+    </>
+  );
+}
+
+function RowActions({
+  id,
+  path,
+  disabled,
+  onDelete,
+}: {
+  readonly id: string | number;
+  readonly path: string;
+  readonly disabled: boolean;
+  readonly onDelete: () => void;
+}) {
+  return (
+    <>
+      <Button variant="ghost" render={<Link href={`${path}/${String(id)}`} />} nativeButton={false}>
+        Edit
+      </Button>
+      <Button
+        variant="ghost"
+        disabled={disabled}
+        onClick={() => {
+          if (window.confirm(`Delete record ${String(id)}?`)) onDelete();
+        }}
+      >
+        Delete
+      </Button>
+    </>
   );
 }

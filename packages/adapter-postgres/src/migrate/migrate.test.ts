@@ -1,6 +1,7 @@
 import { createHash } from 'node:crypto';
 import { readFile } from 'node:fs/promises';
-import { readSystemModel, type TableModel } from '@web-app/core';
+import type { TableModel } from '@web-app/model';
+import { readSystemModel } from '@web-app/metadata';
 import knex, { type Knex } from 'knex';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { loadTable } from '../schema/load-table.ts';
@@ -69,6 +70,11 @@ describe.skipIf(url === undefined)('migrate', () => {
       '006-schema-change-relations',
       '007-record-times',
       '008-table-labels',
+      '009-table-id-type',
+      '010-sign-in-attempts',
+      '011-write-keys',
+      '012-jobs',
+      '013-revision',
     ]);
     for (const { name, columns, constraints, indexes, relations, rows } of model) {
       const definition = { name, columns, constraints, indexes, relations };
@@ -171,7 +177,15 @@ describe.skipIf(url === undefined)('migrate', () => {
     await migrate(trx, migrations.slice(0, 6));
     await trx('sys_roles').insert({ name: 'owner', is_administrator: true });
 
-    await expect(migrate(trx)).resolves.toEqual(['007-record-times', '008-table-labels']);
+    await expect(migrate(trx)).resolves.toEqual([
+      '007-record-times',
+      '008-table-labels',
+      '009-table-id-type',
+      '010-sign-in-attempts',
+      '011-write-keys',
+      '012-jobs',
+      '013-revision',
+    ]);
 
     await expect(trx('sys_roles').select('name', 'created_at', 'updated_at')).resolves.toEqual([
       { name: 'owner', created_at: null, updated_at: null },
@@ -249,6 +263,11 @@ describe('the migration files', () => {
       '006-schema-change-relations',
       '007-record-times',
       '008-table-labels',
+      '009-table-id-type',
+      '010-sign-in-attempts',
+      '011-write-keys',
+      '012-jobs',
+      '013-revision',
     ]);
   });
 });

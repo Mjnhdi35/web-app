@@ -60,16 +60,16 @@ describe.skipIf(url === undefined)('endpoints', () => {
 
     await change([post]);
     const user = { email: 'ann@example.test', password: 'correct horse battery' };
-    await admin('POST', '/users', user);
-    await admin('POST', '/roles', { name: 'member' });
-    ann = identified.parse((await call('POST', '/auth/sign-in', { body: user })).body).token;
-    await admin('POST', '/data/post', {
+    await admin('POST', '/system/users', user);
+    await admin('POST', '/system/roles', { name: 'member' });
+    ann = identified.parse((await call('POST', '/system/auth/sign-in', { body: user })).body).token;
+    await admin('POST', '/system/data/post', {
       records: [
         { title: 'open', secret: 's1', live: true, owner: 1 },
         { title: 'draft', secret: 's2', live: false, owner: 2 },
       ],
     });
-    await admin('POST', '/endpoints', { name: 'posts', table: 'post' });
+    await admin('POST', '/system/endpoints', { name: 'posts', table: 'post' });
   });
 
   afterEach(async () => {
@@ -101,12 +101,12 @@ describe.skipIf(url === undefined)('endpoints', () => {
   const admin = (method: string, path: string, body?: unknown) =>
     call(method, path, { body, token: adminToken });
   async function change(changes: unknown[]) {
-    const plan = await admin('POST', '/schema/plan', { changes });
-    return admin('POST', '/schema/apply', { plan: plan.body, confirmDataLoss: true });
+    const plan = await admin('POST', '/system/schema/plan', { changes });
+    return admin('POST', '/system/schema/apply', { plan: plan.body, confirmDataLoss: true });
   }
   const define = (method: string, input: object) =>
-    admin('PUT', `/endpoints/posts/methods/${method}`, input);
-  const addRole = () => admin('PUT', '/users/1/role', { roleId: 1 });
+    admin('PUT', `/system/endpoints/posts/methods/${method}`, input);
+  const addRole = () => admin('PUT', '/system/users/1/role', { roleId: 1 });
   const rows = z.object({ data: z.array(z.record(z.string(), z.unknown())) });
 
   it('is closed to a stranger and to users until a method says otherwise', async () => {
@@ -152,7 +152,7 @@ describe.skipIf(url === undefined)('endpoints', () => {
     expect(found.body).toEqual({ data: [{ id: 1, title: 'open' }] });
     expect(found.headers.get('cache-control')).toBe('no-store');
     // The endpoint is the whole grant: the role has no permission on the table.
-    expect((await call('GET', '/data/post', { token: ann })).status).toBe(403);
+    expect((await call('GET', '/system/data/post', { token: ann })).status).toBe(403);
 
     await define('get', { is_public: false, fields: ['title'] });
     expect((await call('GET', '/api/posts', { token: ann })).status).toBe(403);
@@ -170,7 +170,7 @@ describe.skipIf(url === undefined)('endpoints', () => {
       status: 400,
       body: { error: { fields: [{ path: '0.secret', message: 'no such field' }] } },
     });
-    const all = await admin('GET', '/data/post?total=true');
+    const all = await admin('GET', '/system/data/post?total=true');
     expect(all.body).toMatchObject({ total: 3 });
   });
 
@@ -224,18 +224,19 @@ describe.skipIf(url === undefined)('endpoints', () => {
   });
 
   it('takes no system table and no taken name', async () => {
-    const make = (name: string, table: string) => admin('POST', '/endpoints', { name, table });
+    const make = (name: string, table: string) =>
+      admin('POST', '/system/endpoints', { name, table });
     expect((await make('people', 'sys_users')).status).toBe(400);
     expect((await make('posts', 'post')).status).toBe(409);
     expect((await make('other', 'gone')).status).toBe(404);
-    expect((await call('POST', '/endpoints', { body: {}, token: ann })).status).toBe(403);
+    expect((await call('POST', '/system/endpoints', { body: {}, token: ann })).status).toBe(403);
   });
 
   it('keeps a field that a filter of its method uses', async () => {
     await define('get', { is_public: true, fields: ['title'], filter: live });
     const refused = await change([{ kind: 'delete_column', table: 'post', column: 'live' }]);
     expect(refused.status).toBe(400);
-    await admin('DELETE', '/endpoints/posts/methods/get');
+    await admin('DELETE', '/system/endpoints/posts/methods/get');
     const removed = await change([{ kind: 'delete_column', table: 'post', column: 'live' }]);
     expect(removed.status).toBe(200);
     expect((await call('GET', '/api/posts')).status).toBe(401);

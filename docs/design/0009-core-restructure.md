@@ -1,6 +1,6 @@
 # Core restructure: metadata cache, data model and folders
 
-- Status: Proposed. Nothing here is built.
+- Status: The revision is built, as ADR 0022 says: each table, grant and endpoint is kept when first asked for, not one snapshot of all. The packages are those of ADR 0031.
 - Date: 2026-12-30
 - Decision record: [ADR 0022](../adr/0022-metadata-revision.md)
 

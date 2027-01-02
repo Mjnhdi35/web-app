@@ -1,28 +1,25 @@
 /** Calling endpoints (ADR 0014). The one place that reads records without asking for a token. */
-import {
-  anonymous,
-  ValidationError,
-  type Call,
-  type EndpointMethod,
-  type EndpointService,
-} from '@web-app/core';
+import { ValidationError } from '@web-app/model';
+import { anonymous } from '@web-app/access';
+import type { Call, EndpointMethod, EndpointService } from '@web-app/endpoints';
 import { check, z } from '@web-app/validation';
 import express, { Router, type Request, type RequestHandler, type Response } from 'express';
 import type { Identify } from '../http/auth.ts';
 import { refuseBadInput } from '../http/body.ts';
 import { sendError } from '../http/errors.ts';
-import { idOf } from '../http/id.ts';
+import { recordIdOf } from '../http/id.ts';
+import { afterText } from '../http/query.ts';
 import { openApiOf } from '../openapi.ts';
 
 const page = z.strictObject({
   limit: z.coerce.number().optional(),
   offset: z.coerce.number().optional(),
+  after: afterText,
 });
 const json = express.json({ limit: '1mb' });
 
-export function publicRoutes(endpoints: EndpointService, identify: Identify): Router {
-  const router = Router();
-
+/** Who may come in, and what they may then do. */
+function doorOf(endpoints: EndpointService, identify: Identify) {
   /** Answers 401 itself; a request without a token is anonymous. */
   const callerFrom = async (request: Request, response: Response) => {
     const caller = await identify(request.headers.authorization);
@@ -31,8 +28,8 @@ export function publicRoutes(endpoints: EndpointService, identify: Identify): Ro
       sendError(response, 401);
       return 'answered';
     }
-    // What depends on who asks is not kept for others (FN3).
-    if (caller !== undefined) response.set('cache-control', 'no-store');
+    // Only what does not depend on who asks may be kept for others (FN3).
+    if (caller === undefined) response.removeHeader('cache-control');
     return caller ?? anonymous;
   };
 
@@ -65,6 +62,14 @@ export function publicRoutes(endpoints: EndpointService, identify: Identify): Ro
     return call;
   };
 
+  return { callerFrom, open, gate, gated };
+}
+
+export function publicRoutes(endpoints: EndpointService, identify: Identify): Router {
+  const router = Router();
+
+  const { callerFrom, open, gate, gated } = doorOf(endpoints, identify);
+
   router.get('/openapi.json', async (request, response) => {
     const caller = await callerFrom(request, response);
     if (caller === 'answered') return;
@@ -75,23 +80,24 @@ export function publicRoutes(endpoints: EndpointService, identify: Identify): Ro
     const call = await open(request, response, 'get');
     if (call === undefined) return;
     const query = check(page, request.query);
-    if (!query.ok) throw new ValidationError([], 'the query takes limit and offset only');
-    response.json({ data: await call.list(query.value) });
+    if (!query.ok) throw new ValidationError([], 'the query takes limit, offset and after only');
+    const { records, next } = await call.list(query.value);
+    response.json({ data: records, next });
   });
 
   router.get('/api/:name/:id', async (request, response) => {
     const call = await open(request, response, 'get');
     if (call === undefined) return;
-    response.json(await call.get(idOf(request.params.id)));
+    response.json(await call.get(recordIdOf(request.params.id)));
   });
 
   router.post('/api/:name', gate('post'), json, refuseBadInput, async (request, response) => {
-    const id = await gated(response).create(request.body);
+    const id = await gated(response).create(request.body, request.headers['idempotency-key']);
     response.status(201).json({ id });
   });
 
   router.patch('/api/:name/:id', gate('patch'), json, refuseBadInput, async (request, response) => {
-    const id = idOf(String(request.params['id']));
+    const id = recordIdOf(String(request.params['id']));
     await gated(response).update(id, request.body);
     response.json({ id });
   });
@@ -99,7 +105,7 @@ export function publicRoutes(endpoints: EndpointService, identify: Identify): Ro
   router.delete('/api/:name/:id', async (request, response) => {
     const call = await open(request, response, 'delete');
     if (call === undefined) return;
-    const id = idOf(request.params.id);
+    const id = recordIdOf(request.params.id);
     await call.delete(id);
     response.json({ id });
   });

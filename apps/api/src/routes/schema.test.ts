@@ -24,7 +24,7 @@ describe.skipIf(url === undefined)('schema API', () => {
     await once(server, 'listening');
     const address = server.address();
     if (address === null || typeof address === 'string') throw new Error('no TCP address');
-    base = `http://127.0.0.1:${String(address.port)}/schema`;
+    base = `http://127.0.0.1:${String(address.port)}/system/schema`;
   });
 
   afterEach(async () => {
@@ -121,6 +121,61 @@ describe.skipIf(url === undefined)('schema API', () => {
     await expect(call('/tables/sys_tables')).resolves.toMatchObject({
       status: 200,
       answer: { name: 'sys_tables' },
+    });
+  });
+
+  const text = (name: string, rest: object = {}) => ({
+    name,
+    type: 'string',
+    is_nullable: true,
+    ...rest,
+  });
+  const table = (name: string, columns: object[] = []) => ({
+    kind: 'create_table',
+    table: name,
+    columns,
+  });
+  const added = (column: object) => ({ kind: 'add_column', table: 'shelf', column });
+
+  it.each([
+    ['a reserved table name', [table('sys_x')], '0.table'],
+    ['a malformed table name', [table('Shelf')], '0.table'],
+    ['a name used twice in one table', [table('a', [text('b'), text('b')])], '0.columns.1.name'],
+    ['a wrong setting', [table('a', [text('b', { min: 1 })])], '0.columns.0.min'],
+    // The first change is carried out as two, and the second keeps its place.
+    [
+      'a field after one that is unique',
+      [table('shelf'), added(text('a', { is_unique: true })), added(text('a'))],
+      '2.column.name',
+    ],
+    [
+      'a meaning that the type does not have',
+      [table('a', [text('b'), text('c', { meaning: 'money' })])],
+      '0.columns.1.meaning',
+    ],
+    ['a wrong default', [table('shelf'), added(text('a', { default: 1 }))], '1.column.default'],
+  ])('names the input of %s', async (_what, changes, path) => {
+    await expect(call('/plan', { changes })).resolves.toMatchObject({
+      status: 400,
+      answer: { error: { fields: [{ path }] } },
+    });
+  });
+
+  it('keeps the meaning of a field and its rules', async () => {
+    const site = text('site', { meaning: 'link', format: 'url' });
+    const plan = await call('/plan', { changes: [table('shelf', [site])] });
+    await expect(call('/apply', { plan: plan.answer })).resolves.toMatchObject({ status: 200 });
+    await expect(call('/tables/shelf')).resolves.toMatchObject({
+      answer: { columns: [{ name: 'id' }, { meaning: 'link', format: 'url' }] },
+    });
+  });
+
+  it('proposes a free name for a table that exists, and keeps the label of a new one', async () => {
+    const plan = await call('/plan', { changes: [{ ...table('box'), label: 'Hộp' }] });
+    await expect(call('/apply', { plan: plan.answer })).resolves.toMatchObject({ status: 200 });
+    await expect(call('/tables/box')).resolves.toMatchObject({ answer: { label: 'Hộp' } });
+    await expect(call('/plan', { changes: [table('box')] })).resolves.toMatchObject({
+      answer: { error: { fields: [{ message: 'the table already exists; box_2 is free' }] } },
     });
   });
 });

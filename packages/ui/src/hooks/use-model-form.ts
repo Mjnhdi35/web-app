@@ -1,6 +1,6 @@
 'use client';
 
-import { useForm } from '@tanstack/react-form';
+import { useForm, useSelector } from '@tanstack/react-form';
 import { useEffect, useId, useState } from 'react';
 import {
   readForm,
@@ -9,6 +9,7 @@ import {
   type Texts,
   type Values,
 } from '../lib/form-model.ts';
+import { useUnsavedGuard } from './use-unsaved-guard.ts';
 
 export interface ModelFormOptions {
   readonly fields: readonly FormField[];
@@ -42,7 +43,10 @@ export function useModelForm({ fields, initial, onSubmit }: ModelFormOptions) {
   // A page that was left may stay in the document, hidden, so ids must differ between forms.
   const scope = useId();
   const defaultValues: Texts = Object.fromEntries(
-    fields.map(({ name }) => [name, initial?.[name] ?? '']),
+    fields.map(({ name, start = '' }) => [
+      name,
+      initial === undefined ? start : (initial[name] ?? ''),
+    ]),
   );
 
   const form = useForm({
@@ -64,6 +68,9 @@ export function useModelForm({ fields, initial, onSubmit }: ModelFormOptions) {
     },
   });
 
+  // While it is being sent the page may move on by itself.
+  useUnsavedGuard(useSelector(form.store, (state) => !state.isDefaultValue && !state.isSubmitting));
+
   // Hiding a page runs this cleanup, so a form is empty when it is opened again.
   useEffect(
     () => () => {
@@ -74,5 +81,14 @@ export function useModelForm({ fields, initial, onSubmit }: ModelFormOptions) {
     [form],
   );
 
-  return { form, problems, failure, scope };
+  const change = (name: string, value: string) => {
+    const before = form.getFieldValue(name);
+    form.setFieldValue(name, value);
+    for (const { name: other, follows } of fields) {
+      if (follows?.field !== name || form.getFieldValue(other) !== follows.make(before)) continue;
+      form.setFieldValue(other, follows.make(value));
+    }
+  };
+
+  return { form, problems, failure, scope, change };
 }

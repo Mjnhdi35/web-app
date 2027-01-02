@@ -1,7 +1,9 @@
 import { once } from 'node:events';
 import type { Server } from 'node:http';
 import { createSandbox } from '@web-app/adapter-postgres/testing';
-import { administrator, ModelService, type Caller, type Module } from '@web-app/core';
+import { administrator, type Caller } from '@web-app/access';
+import { ModelService } from '@web-app/records';
+import type { Module } from '@web-app/kernel';
 import express, { type Express } from 'express';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { createApp } from '../http/app.ts';
@@ -88,12 +90,12 @@ describe.skipIf(url === undefined)('who a request is from', () => {
 
     const user = { email: 'eve@example.test', password: 'correct horse battery' };
     const answers = await Promise.all([
-      fetch(`${base}/users`, json('POST', user)),
-      fetch(`${base}/roles`, json('POST', { name: 'eve' })),
-      fetch(`${base}/endpoints`, json('POST', { name: 'open', table: 'post' })),
-      fetch(`${base}/schema/tables`),
-      fetch(`${base}/data/sys_users`),
-      fetch(`${base}/data/post`, json('POST', { records: [{ title: 'x' }] })),
+      fetch(`${base}/system/users`, json('POST', user)),
+      fetch(`${base}/system/roles`, json('POST', { name: 'eve' })),
+      fetch(`${base}/system/endpoints`, json('POST', { name: 'open', table: 'post' })),
+      fetch(`${base}/system/schema/tables`),
+      fetch(`${base}/system/data/sys_users`),
+      fetch(`${base}/system/data/post`, json('POST', { records: [{ title: 'x' }] })),
     ]);
     expect(answers.map((answer) => answer.status)).toEqual([401, 401, 401, 401, 401, 401]);
     await expect(services.records.list(administrator, 'sys_users')).resolves.toEqual([]);
@@ -109,7 +111,7 @@ describe.skipIf(url === undefined)('who a request is from', () => {
     const base = await listen(app);
 
     expect((await fetch(`${base}/anything`)).status).toBe(401);
-    expect((await fetch(`${base}/data/post`)).status).toBe(401);
+    expect((await fetch(`${base}/system/data/post`)).status).toBe(401);
   });
 
   it('gives a stranger on a public endpoint no right but the endpoint', async () => {
